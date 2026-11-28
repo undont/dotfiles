@@ -205,6 +205,15 @@ function M.setup()
   })
   apply_markdown_code_highlights()
 
+  -- ftplugins reset formatoptions, so a plain option in options.lua gets overwritten
+  vim.api.nvim_create_autocmd('FileType', {
+    desc = 'Stop o/O continuing comments',
+    group = vim.api.nvim_create_augroup('no-comment-continuation', { clear = true }),
+    callback = function()
+      vim.opt_local.formatoptions:remove 'o'
+    end,
+  })
+
   -- `User RealDotnetFile` fires only for real cs/razor files. roslyn.nvim
   -- lazy-loads on it instead of `ft = 'cs'`, so diff buffers don't load it
   vim.api.nvim_create_autocmd('FileType', {
