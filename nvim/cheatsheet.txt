@@ -311,6 +311,7 @@ Preview in browser | <leader>mp
 Toggle inline render | <leader>mr
 Next/prev heading | ]] / [[
 Follow link or anchor / go back | <C-]> / <BS>
+Follow [[wiki]] or [text](target) link | gf
 
 ## obsidian @obsidian
 New note | <leader>on
