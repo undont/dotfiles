@@ -97,9 +97,6 @@ brew "oven-sh/bun/bun" # >= 1.0
 # Go
 brew "go"
 
-# Zig
-brew "zig"
-
 # Python
 brew "python@3.13"
 brew "uv"            # python package and tool manager (`uv tool install`, `uvx`)
