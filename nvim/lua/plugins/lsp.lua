@@ -289,6 +289,13 @@ return {
       -- leftover mason zls would win
       vim.lsp.config('zls', {
         cmd = { vim.fs.joinpath(vim.env.HOME, '.local/bin/zls') },
+        -- enable build on save for live build diagnostics
+        settings = {
+          zls = {
+            enable_build_on_save = true,
+            build_on_save_step = 'check',
+          },
+        },
       })
       vim.lsp.enable 'zls'
 
