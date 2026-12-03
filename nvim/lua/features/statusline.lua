@@ -56,6 +56,18 @@ local function project_relative_path()
   return full
 end
 
+-- which-key reads its prefix keys itself, so they never reach showcmd; while
+-- it waits, %S holds its internal callback key instead. show its prefix there
+local function pending_keys()
+  local wk = package.loaded['which-key.state']
+  local state = wk and wk.state
+  local keys = state and state.node and state.node.keys
+  if type(keys) ~= 'string' then
+    return '%S'
+  end
+  return (keys:gsub('%%', '%%%%'):gsub('<Space>', '␣'))
+end
+
 -- section colours derived from groups the active theme defines. the git
 -- branch gets a solid background block; diff counts and diagnostics are
 -- foreground only (StatusLine.bg == Devinfo.bg in every theme)
@@ -152,7 +164,7 @@ function M.setup()
 
         -- the filename group is set again before %= so the gap fills neutral
         -- when the filename section is empty (qf, [No Name], terminal)
-        return left .. '%<' .. block(filename, 'MiniStatuslineFilename') .. '%#MiniStatuslineFilename#%=' .. right
+        return left .. '%<' .. block(filename, 'MiniStatuslineFilename') .. '%#MiniStatuslineFilename#%=' .. pending_keys() .. ' ' .. right
       end,
     },
   }
