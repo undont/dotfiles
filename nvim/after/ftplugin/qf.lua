@@ -1,3 +1,7 @@
+vim.keymap.set('n', '<C-c>', function()
+  require('features.build').cancel()
+end, { buffer = true, desc = 'Cancel the running :Run or picked build' })
+
 -- in a zoomed qf list, <CR> leaves the zoom and jumps from the original tab, so
 -- the entry opens in the normal layout. a loclist belongs to a window in the
 -- zoom tab, so it keeps the default
