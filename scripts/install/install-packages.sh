@@ -255,11 +255,12 @@ fi
 
 # zig and zls: anyzig picks the version per project, in place of the brew formula
 if should_install "core"; then
-    if command_exists brew && brew list zig &>/dev/null; then
+    "$SCRIPT_DIR/install-anyzig.sh" || warn "anyzig install failed — see output above."
+    # brew zig stays until anyzig answers: install-anyzig.sh exits 0 when it skips
+    if "$HOME/.local/bin/zig" any version &>/dev/null && command_exists brew && brew list zig &>/dev/null; then
         echo "Removing Homebrew zig (switching to anyzig)..."
         brew uninstall zig || warn "Failed to uninstall brew zig"
     fi
-    "$SCRIPT_DIR/install-anyzig.sh" || warn "anyzig install failed — see output above."
 fi
 
 # fzf keybindings and completion
