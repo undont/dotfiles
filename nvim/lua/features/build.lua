@@ -623,8 +623,8 @@ local function open_window(job)
   end
   job.opened = true
   open_qf_window()
-  local win = qf_window()
-  if win then
+  local win = vim.fn.getqflist({ winid = 0 }).winid
+  if win ~= 0 then
     vim.api.nvim_win_set_cursor(win, { vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(win)), 0 })
   end
 end

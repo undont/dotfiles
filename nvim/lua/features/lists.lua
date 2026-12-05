@@ -8,21 +8,17 @@ local M = {}
 local neotest_ns = vim.api.nvim_create_namespace 'neotest'
 
 local function toggle_quickfix()
-  for _, win in ipairs(vim.fn.getwininfo()) do
-    if win.quickfix == 1 and win.loclist == 0 then
-      vim.cmd 'cclose'
-      return
-    end
+  if vim.fn.getqflist({ winid = 0 }).winid ~= 0 then
+    vim.cmd 'cclose'
+    return
   end
   vim.cmd 'botright copen'
 end
 
 local function toggle_loclist()
-  for _, win in ipairs(vim.fn.getwininfo()) do
-    if win.loclist == 1 then
-      vim.cmd 'lclose'
-      return
-    end
+  if vim.fn.getloclist(0, { winid = 0 }).winid ~= 0 then
+    vim.cmd 'lclose'
+    return
   end
   local ok = pcall(vim.cmd.lopen)
   if not ok then
@@ -470,13 +466,9 @@ function M.setup()
   -- changed; their republished diagnostics arrive through the sync above
   vim.keymap.set('n', '<leader>xx', function()
     local qf = vim.fn.getqflist { title = 0 }
-    if qf.title == DIAG_QF_TITLE then
-      for _, win in ipairs(vim.fn.getwininfo()) do
-        if win.quickfix == 1 and win.loclist == 0 then
-          vim.cmd 'cclose'
-          return
-        end
-      end
+    if qf.title == DIAG_QF_TITLE and vim.fn.getqflist({ winid = 0 }).winid ~= 0 then
+      vim.cmd 'cclose'
+      return
     end
     pcall(vim.cmd, 'checktime')
     local items = diags_to_items(vim.diagnostic.get(nil))
