@@ -141,6 +141,8 @@ function M.setup()
 
   -- the ui2 msg window shows messages
   vim.o.cmdheight = 0
+  -- the cmdline is hidden, so pending keys go to the statusline's %S
+  vim.o.showcmdloc = 'statusline'
 
   -- `targets` is the key on both 0.12 and 0.13: the singular `target` is
   -- ignored on 0.13, leaving messages in the cmdline

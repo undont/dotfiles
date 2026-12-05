@@ -6,6 +6,7 @@ local M = {}
 ---@class RunEntry
 ---@field name string `<kind>: <label>`, also the history key
 ---@field run fun()
+---@field untracked? boolean kept out of history and `<leader>Q`
 
 local HISTORY_PATH = vim.fn.stdpath 'state' .. '/run-history.json'
 local HISTORY_LIMIT = 50
@@ -129,8 +130,13 @@ local function collect()
   return entries
 end
 
+--- records the entry in history and as the `<leader>Q` target, then runs it
 ---@param entry RunEntry
-local function run_entry(entry)
+function M.run(entry)
+  if entry.untracked then
+    entry.run()
+    return
+  end
   last = entry
   record(entry.name)
   entry.run()
@@ -161,7 +167,7 @@ local function pick()
     end,
   }, function(entry)
     if entry then
-      run_entry(entry)
+      M.run(entry)
     end
   end)
 end
@@ -170,14 +176,14 @@ end
 --- resolved against what is runnable now
 local function rerun()
   if last then
-    run_entry(last)
+    M.run(last)
     return
   end
   local recent = (read_history()[vim.fn.getcwd()] or {})[1]
   if recent then
     for _, entry in ipairs(collect()) do
       if entry.name == recent then
-        run_entry(entry)
+        M.run(entry)
         return
       end
     end

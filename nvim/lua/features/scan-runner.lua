@@ -67,6 +67,16 @@ function M.qf_text(d)
   return d.message or ''
 end
 
+--- a rerun of the same scan replaces its list; any other scan pushes a new one,
+--- so the list it lands on (a build log, an earlier scan) stays on the stack
+--- for `<leader>x[`
+---@param title string
+---@param items table[]
+function M.set_scan_list(title, items)
+  local action = vim.fn.getqflist({ title = 0 }).title == title and 'r' or ' '
+  vim.fn.setqflist({}, action, { title = title, items = items })
+end
+
 --- used in place of vim.diagnostic.toqflist for the source prefix in `text`
 function M.diag_to_item(d)
   return {
@@ -229,7 +239,7 @@ function M.start(opts)
       return
     end
 
-    vim.fn.setqflist({}, 'r', { title = opts.qf_title, items = items })
+    M.set_scan_list(opts.qf_title, items)
 
     if opts.progress then
       pcall(function()

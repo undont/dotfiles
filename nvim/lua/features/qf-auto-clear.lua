@@ -6,43 +6,40 @@ local M = {}
 
 local scan_runner = require 'features.scan-runner'
 
---- qf/loclist titles starting "<Kind>:" are pruned on DiagnosticChanged.
---- 'line' drops an item when its line has no live diagnostic (Build items come
---- from compiler output and lack the `[source]` text prefix). 'line_text' drops
---- it unless a live diagnostic has the same (lnum, text), the shape
---- scan_runner.diag_to_item builds. `Diagnostics: all` is absent: lists.lua's
---- debounced rebuild owns that list
-local AUTO_CLEAR_KINDS = {
-  Build = { label = 'Build errors resolved', match = 'line' },
-  Sonar = { label = 'Sonar issues resolved', match = 'line_text' },
-  Modified = { label = 'Modified file diagnostics resolved', match = 'line_text' },
-  Branch = { label = 'Branch diagnostics resolved', match = 'line_text' },
-  Ticket = { label = 'Ticket diagnostics resolved', match = 'line_text' },
-  Project = { label = 'Project diagnostics resolved', match = 'line_text' },
-  Buffer = { label = 'Buffer diagnostics resolved', match = 'line_text' },
+--- qf/loclist titles starting "<Kind>:" are pruned on DiagnosticChanged: an
+--- item is dropped unless a live diagnostic has the same (lnum, text), the
+--- shape scan_runner.diag_to_item builds. `Diagnostics: all` is absent:
+--- lists.lua's debounced rebuild owns that list. `Run:` lists are absent too:
+--- they hold the build's output as printed
+local AUTO_CLEAR_LABELS = {
+  Sonar = 'Sonar issues resolved',
+  Modified = 'Modified file diagnostics resolved',
+  Branch = 'Branch diagnostics resolved',
+  Ticket = 'Ticket diagnostics resolved',
+  Project = 'Project diagnostics resolved',
+  Buffer = 'Buffer diagnostics resolved',
 }
 
 --- returns (kind, label) when the list ends up empty, nil when nothing was
---- dropped or the title isn't in AUTO_CLEAR_KINDS. the current entry stays
+--- dropped or the title isn't in AUTO_CLEAR_LABELS. the current entry stays
 --- current when it survives, otherwise idx moves to the nearest surviving
 --- predecessor (setqflist resets idx to the first entry on replace)
-local function prune_diag_list(list, replace, set_idx, bufnr, lookups)
+local function prune_diag_list(list, replace, set_idx, bufnr, diag_keys)
   if not list.title then
     return
   end
   local kind = list.title:match '^(%w+):'
-  local info = kind and AUTO_CLEAR_KINDS[kind]
-  if not info then
+  local label = kind and AUTO_CLEAR_LABELS[kind]
+  if not label then
     return
   end
-  local lookup = lookups[info.match]
 
   local kept = {}
   local old_to_new = {}
   local dropped = 0
   for i, item in ipairs(list.items) do
-    local key = info.match == 'line_text' and (item.lnum .. '\0' .. (item.text or '')) or item.lnum
-    if item.bufnr == bufnr and item.valid == 1 and not lookup[key] then
+    local key = item.lnum .. '\0' .. (item.text or '')
+    if item.bufnr == bufnr and item.valid == 1 and not diag_keys[key] then
       dropped = dropped + 1
     else
       table.insert(kept, item)
@@ -57,7 +54,7 @@ local function prune_diag_list(list, replace, set_idx, bufnr, lookups)
   replace { title = list.title, items = kept }
 
   if #kept == 0 then
-    return kind, info.label
+    return kind, label
   end
 
   if list.idx and list.idx > 0 then
@@ -112,21 +109,17 @@ function M.setup()
         return
       end
 
-      local lines_with_diag = {}
       local diag_keys = {}
       for _, d in ipairs(vim.diagnostic.get(bufnr)) do
-        local lnum = d.lnum + 1
-        lines_with_diag[lnum] = true
-        diag_keys[lnum .. '\0' .. scan_runner.qf_text(d)] = true
+        diag_keys[(d.lnum + 1) .. '\0' .. scan_runner.qf_text(d)] = true
       end
-      local lookups = { line = lines_with_diag, line_text = diag_keys }
 
       local qf = vim.fn.getqflist { title = 0, items = 0, idx = 0 }
       local qf_kind, qf_label = prune_diag_list(qf, function(d)
         vim.fn.setqflist({}, 'r', d)
       end, function(idx)
         vim.fn.setqflist({}, 'a', { idx = idx })
-      end, bufnr, lookups)
+      end, bufnr, diag_keys)
       if qf_kind then
         for _, win in ipairs(vim.api.nvim_list_wins()) do
           local b = vim.api.nvim_win_get_buf(win)
@@ -147,7 +140,7 @@ function M.setup()
             vim.fn.setloclist(win, {}, 'r', d)
           end, function(idx)
             vim.fn.setloclist(win, {}, 'a', { idx = idx })
-          end, bufnr, lookups)
+          end, bufnr, diag_keys)
           if loc_kind then
             vim.api.nvim_win_call(win, function()
               vim.cmd 'lclose'

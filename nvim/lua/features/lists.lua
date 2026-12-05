@@ -8,21 +8,17 @@ local M = {}
 local neotest_ns = vim.api.nvim_create_namespace 'neotest'
 
 local function toggle_quickfix()
-  for _, win in ipairs(vim.fn.getwininfo()) do
-    if win.quickfix == 1 and win.loclist == 0 then
-      vim.cmd 'cclose'
-      return
-    end
+  if vim.fn.getqflist({ winid = 0 }).winid ~= 0 then
+    vim.cmd 'cclose'
+    return
   end
   vim.cmd 'botright copen'
 end
 
 local function toggle_loclist()
-  for _, win in ipairs(vim.fn.getwininfo()) do
-    if win.loclist == 1 then
-      vim.cmd 'lclose'
-      return
-    end
+  if vim.fn.getloclist(0, { winid = 0 }).winid ~= 0 then
+    vim.cmd 'lclose'
+    return
   end
   local ok = pcall(vim.cmd.lopen)
   if not ok then
@@ -30,7 +26,7 @@ local function toggle_loclist()
   end
 end
 
--- mini.bracketed advances from the list's current-entry idx, which only
+-- ]q/[q advance from the list's current-entry idx, which only
 -- :cc/:cnext/<CR>-in-qf update. idx is set to the entry at the cursor's
 -- file:line (or the cursor row inside the qf window) before stepping. when
 -- several entries share that line and idx already points at one, idx is kept
@@ -98,20 +94,56 @@ local function with_list_nav_win(fn)
   fn()
 end
 
--- mini.bracketed no-ops without a message on an empty list. :silent! because
--- :cnext's "(N of M)" echo becomes a ui2 notification
+--- the [count]th valid entry from idx, wrapping at the ends like
+--- mini.bracketed. text entries (a build log's plain lines) are stepped over,
+--- which mini.bracketed's own quickfix/location targets don't do
+---@param items table[]
+---@param idx integer
+---@param step 1|-1
+---@return integer|nil
+local function valid_entry_from(items, idx, step)
+  local n = #items
+  for _ = 1, vim.v.count1 do
+    local found
+    for _ = 1, n do
+      idx = (idx - 1 + step) % n + 1
+      if items[idx].valid == 1 then
+        found = idx
+        break
+      end
+    end
+    if not found then
+      return nil
+    end
+  end
+  return idx
+end
+
+--- :silent! because :cc's "(N of M)" echo becomes a ui2 notification
+---@param list { items: table[], idx: integer }
+---@param direction 'forward'|'backward'
+---@param goto_cmd 'cc'|'ll'
+local function goto_valid_entry(list, direction, goto_cmd)
+  local idx = valid_entry_from(list.items, list.idx, direction == 'forward' and 1 or -1)
+  if not idx then
+    vim.notify('No valid entries', vim.log.levels.WARN)
+    return
+  end
+  vim.cmd('silent! ' .. goto_cmd .. ' ' .. idx)
+  vim.cmd 'normal! zvzz'
+end
+
 local function bracketed_qf(direction)
   return function()
     with_list_nav_win(function()
-      local list = vim.fn.getqflist { items = 0, idx = 0 }
-      if #list.items == 0 then
+      if #vim.fn.getqflist() == 0 then
         vim.notify('Quickfix list is empty', vim.log.levels.WARN)
         return
       end
-      sync_list_idx_to_cursor(list, function(idx)
+      sync_list_idx_to_cursor(vim.fn.getqflist { items = 0, idx = 0 }, function(idx)
         vim.fn.setqflist({}, 'a', { idx = idx })
       end)
-      vim.cmd(string.format([[silent! lua require('mini.bracketed').quickfix(%q)]], direction))
+      goto_valid_entry(vim.fn.getqflist { items = 0, idx = 0 }, direction, 'cc')
     end)
   end
 end
@@ -119,15 +151,14 @@ end
 local function bracketed_loc(direction)
   return function()
     with_list_nav_win(function()
-      local list = vim.fn.getloclist(0, { items = 0, idx = 0 })
-      if #list.items == 0 then
+      if #vim.fn.getloclist(0) == 0 then
         vim.notify('Location list is empty', vim.log.levels.WARN)
         return
       end
-      sync_list_idx_to_cursor(list, function(idx)
+      sync_list_idx_to_cursor(vim.fn.getloclist(0, { items = 0, idx = 0 }), function(idx)
         vim.fn.setloclist(0, {}, 'a', { idx = idx })
       end)
-      vim.cmd(string.format([[silent! lua require('mini.bracketed').location(%q)]], direction))
+      goto_valid_entry(vim.fn.getloclist(0, { items = 0, idx = 0 }), direction, 'll')
     end)
   end
 end
@@ -265,7 +296,7 @@ local function bracketed_failed_test(direction)
 end
 
 -- diagnostics into native lists. the titles are what qf-auto-clear.lua
--- matches (`^(%w+):` against AUTO_CLEAR_KINDS). items come from
+-- matches (`^(%w+):` against AUTO_CLEAR_LABELS). items come from
 -- scan_runner.diag_to_item, not vim.diagnostic.setqflist: its `[source]` text
 -- prefix is what the auto-clear's (lnum, text) match compares
 local function diags_to_items(diagnostics)
@@ -435,13 +466,9 @@ function M.setup()
   -- changed; their republished diagnostics arrive through the sync above
   vim.keymap.set('n', '<leader>xx', function()
     local qf = vim.fn.getqflist { title = 0 }
-    if qf.title == DIAG_QF_TITLE then
-      for _, win in ipairs(vim.fn.getwininfo()) do
-        if win.quickfix == 1 and win.loclist == 0 then
-          vim.cmd 'cclose'
-          return
-        end
-      end
+    if qf.title == DIAG_QF_TITLE and vim.fn.getqflist({ winid = 0 }).winid ~= 0 then
+      vim.cmd 'cclose'
+      return
     end
     pcall(vim.cmd, 'checktime')
     local items = diags_to_items(vim.diagnostic.get(nil))
@@ -540,10 +567,16 @@ function M.setup()
   -- the last filter (or any other push). counts honoured: 3<leader>x[ → :3colder
   local function qf_history(cmd, edge_msg)
     return function()
-      local ok = pcall(vim.cmd, vim.v.count1 .. cmd)
+      -- silent: the command's "error list N of M; K errors" echo counts a build
+      -- log's text lines as errors
+      local ok = pcall(vim.cmd, 'silent ' .. vim.v.count1 .. cmd)
       if not ok then
         vim.notify(edge_msg, vim.log.levels.WARN)
+        return
       end
+      local list = vim.fn.getqflist { title = 0, nr = 0 }
+      local last = vim.fn.getqflist({ nr = '$' }).nr
+      vim.notify(string.format('%s (%d of %d)', list.title, list.nr, last), vim.log.levels.INFO)
     end
   end
   vim.keymap.set('n', '<leader>x[', qf_history('colder', 'At oldest quickfix list'), { desc = 'Quickfix stack older (undo Cfilter)' })

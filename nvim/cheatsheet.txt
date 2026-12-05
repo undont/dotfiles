@@ -115,6 +115,8 @@ Open LazyGit | <leader>g
 Format file | <leader>f
 Run picker (build, make, scripts, tests, dotnet, scans) | <leader>q
 Rerun last pick | <leader>Q
+Run any command into quickfix | :Run/:R [cmd]
+Cancel a :Run or build (qf) | <C-c>, or <leader>q, then run: cancel
 Notification history | <leader>Nn
 Sort JSON keys | :JsonSort
 Reload theme | :ThemeReload
@@ -311,6 +313,7 @@ Preview in browser | <leader>mp
 Toggle inline render | <leader>mr
 Next/prev heading | ]] / [[
 Follow link or anchor / go back | <C-]> / <BS>
+Follow [[wiki]] or [text](target) link | gf
 
 ## obsidian @obsidian
 New note | <leader>on

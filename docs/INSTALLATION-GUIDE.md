@@ -163,21 +163,22 @@ Step 1: Setting up Homebrew...
   - **fzf**: Installs shell keybindings (Ctrl+R for history, Ctrl+T for files)
   - **fnm**: Reminds you to install Node.js (macOS via brew; Linux via manual install)
   - **uv**: Python package + tool manager (`uv tool install`, `uvx`)
+- **anyzig**: `zig` and `zls` in `~/.local/bin`, each running the version the project's `build.zig.zon` asks for
 - On Linux: fixes gcc/cc symlinks for native builds, installs Ghostty and fnm via system package manager or manual install
 
 **Categories of packages installed**:
 
-| Category            | Examples                                                          |
-| ------------------- | ----------------------------------------------------------------- |
-| Shell & Terminal    | zsh, tmux, powerlevel10k, fzf, direnv, carapace, zoxide           |
-| Editors             | neovim                                                            |
-| AI Tools            | opencode, pi-coding-agent; Claude Code and Codex native installs  |
-| Git Tools           | git, gh (GitHub CLI), lazygit, diffnav, act                       |
-| Search & Navigation | ripgrep, fd, tree, jq, yq, bat, zoxide                            |
-| Languages           | fnm (Node.js), bun, Go, Python 3.13 + uv, openjdk, dotnet-sdk     |
-| Databases           | postgresql@17, mongosh, sqld                                      |
-| macOS Apps          | ghostty, hammerspoon, karabiner-elements, raycast, music-presence |
-| Fonts               | Meslo LG Nerd Font, JetBrains Mono Nerd Font                      |
+| Category            | Examples                                                                    |
+| ------------------- | --------------------------------------------------------------------------- |
+| Shell & Terminal    | zsh, tmux, powerlevel10k, fzf, direnv, carapace, zoxide                     |
+| Editors             | neovim                                                                      |
+| AI Tools            | opencode, pi-coding-agent; Claude Code and Codex native installs            |
+| Git Tools           | git, gh (GitHub CLI), lazygit, diffnav, act                                 |
+| Search & Navigation | ripgrep, fd, tree, jq, yq, bat, zoxide                                      |
+| Languages           | fnm (Node.js), bun, Go, zig (anyzig), Python 3.13 + uv, openjdk, dotnet-sdk |
+| Databases           | postgresql@17, mongosh, sqld                                                |
+| macOS Apps          | ghostty, hammerspoon, karabiner-elements, raycast, music-presence           |
+| Fonts               | Meslo LG Nerd Font, JetBrains Mono Nerd Font                                |
 
 **What you'll see**:
 

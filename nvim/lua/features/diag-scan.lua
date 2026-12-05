@@ -205,7 +205,7 @@ local function scan_files(paths, opts)
         progress:finish()
       end)
     end
-    vim.fn.setqflist({}, 'r', { title = opts.qf_title, items = all_items })
+    scan_runner.set_scan_list(opts.qf_title, all_items)
     if #all_items > 0 then
       vim.notify(opts.qf_label .. ': ' .. #all_items .. ' issue(s)', vim.log.levels.WARN)
       vim.cmd 'botright copen'

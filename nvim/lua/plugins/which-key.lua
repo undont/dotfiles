@@ -151,6 +151,20 @@ return {
       })
 
       vim.schedule(update_filetype_groups)
+
+      -- features/statusline.lua shows the pending prefix from which-key's
+      -- state, which changes inside its getchar loop without a redraw. hide
+      -- runs inside the trigger mapping, before nvim clears showcmd
+      local view = require 'which-key.view'
+      local update, hide = view.update, view.hide
+      view.update = function(...)
+        update(...)
+        vim.cmd.redrawstatus()
+      end
+      view.hide = function(...)
+        hide(...)
+        vim.schedule(vim.cmd.redrawstatus)
+      end
     end,
   },
 }

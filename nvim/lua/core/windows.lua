@@ -24,15 +24,29 @@ local function resize_height(cmd)
   end
 end
 
+--- closes the zoom tab and returns to the tab it was opened from. after/ftplugin/qf.lua
+--- calls it so `<CR>` in a zoomed qf list jumps in the original layout
+---@return boolean false when the current tab isn't a zoom tab
+function M.unzoom()
+  if not vim.t.zoomed then
+    return false
+  end
+  -- closing the tab discards its `zoomed` flag; a bare `tabclose` lands on the tab to the right.
+  -- not `tab close`: that is `:close` under the `:tab` modifier, which closes only the
+  -- window once the zoomed tab has gained a split (a `]q` jump from a zoomed qf list)
+  local origin = vim.t.zoom_origin
+  vim.cmd 'tabclose'
+  if origin and vim.api.nvim_tabpage_is_valid(origin) then
+    vim.api.nvim_set_current_tabpage(origin)
+  end
+  return true
+end
+
 local function toggle_zoom()
-  if vim.t.zoomed then
-    -- closing the tab discards its `zoomed` flag; a bare `tab close` lands on the tab to the right
-    local origin = vim.t.zoom_origin
-    vim.cmd 'tab close'
-    if origin and vim.api.nvim_tabpage_is_valid(origin) then
-      vim.api.nvim_set_current_tabpage(origin)
-    end
-  elseif vim.fn.winnr '$' > 1 then
+  if M.unzoom() then
+    return
+  end
+  if vim.fn.winnr '$' > 1 then
     local origin = vim.api.nvim_get_current_tabpage()
     vim.cmd 'tab split'
     vim.t.zoomed = true

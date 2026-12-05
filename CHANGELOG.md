@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.171] - 2026-12-05
+
+### Added
+
+- `:Run`/`:R` streams any command's output into a quickfix log, and `<C-c>` cancels it. `nvim/lua/features/build.lua`, `nvim/lua/features/run.lua`, `nvim/after/ftplugin/qf.lua`, `nvim/after/syntax/qf.lua`
+- The statusline shows pending keys and the which-key prefix. `nvim/lua/features/statusline.lua`, `nvim/lua/plugins/which-key.lua`, `nvim/lua/core/options.lua`
+
+### Changed
+
+- `zig` and `zls` come from anyzig, replacing brew zig and mason zls. `scripts/install/install-anyzig.sh`, `scripts/install/install-packages.sh`, `Brewfile`, `nvim/lua/plugins/lsp.lua`
+- A new scan pushes its own quickfix list and a rerun replaces it; `]q`/`[q` skip text entries. `nvim/lua/features/scan-runner.lua`, `nvim/lua/features/diag-scan.lua`, `nvim/lua/features/lists.lua`, `nvim/lua/features/qf-auto-clear.lua`
+- `<CR>` in a zoomed quickfix list jumps from the original layout. `nvim/after/ftplugin/qf.lua`, `nvim/lua/core/windows.lua`
+- `gf` follows markdown links from anywhere inside them. `nvim/lua/wiki.lua`, `nvim/after/ftplugin/markdown.lua`
+- `o`/`O` no longer continue comments in any filetype. `nvim/lua/core/autocmds.lua`
+
+### Fixed
+
+- Quickfix toggles no longer mistake a location list for the quickfix window. `nvim/lua/features/lists.lua`
+
 ## [0.2.170] - 2026-11-28
 
 ### Added

@@ -284,6 +284,21 @@ return {
         end,
       })
 
+      -- anyzls from scripts/install/install-anyzig.sh, which runs the zls built for
+      -- the project's zig. an absolute path, since mason's bin leads PATH and a
+      -- leftover mason zls would win
+      vim.lsp.config('zls', {
+        cmd = { vim.fs.joinpath(vim.env.HOME, '.local/bin/zls') },
+        -- enable build on save for live build diagnostics
+        settings = {
+          zls = {
+            enable_build_on_save = true,
+            build_on_save_step = 'check',
+          },
+        },
+      })
+      vim.lsp.enable 'zls'
+
       local servers = {
         astro = {},
         basedpyright = {},
@@ -334,9 +349,6 @@ return {
             'ts_ls',
             'rust_analyzer',
             'yamlls',
-            -- zls only attaches to its own zig minor series, and the servers
-            -- list above takes no version, so zls is pinned here
-            { 'zls', version = '0.17.0' },
             -- from Crashdummyy/mason-registry
             'roslyn',
             -- configured in plugins/sonarlint.lua
