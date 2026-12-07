@@ -365,6 +365,9 @@ else
     }
     server() {
         command tmux -L "$1" -f /dev/null new-session -d -s keep -x 200 -y 50
+        # the launchers type nvim and claude into their panes; a bare PATH keeps
+        # them from starting there and outliving the server
+        command tmux -L "$1" set -g default-command 'exec env PATH=/usr/bin:/bin /bin/sh'
         command tmux -L "$1" set -g base-index 1
         command tmux -L "$1" set -g pane-base-index 1
     }
@@ -394,8 +397,14 @@ else
         else
             fail "$name differs from its bash original: $(tr '\n' ' ' <"$TEST_DIR/$name.diff")"
         fi
-        command tmux -L "$a" kill-server 2>/dev/null || true
-        command tmux -L "$b" kill-server 2>/dev/null || true
+        for socket in "$a" "$b"; do
+            socket_path=$(command tmux -L "$socket" display-message -p '#{socket_path}' 2>/dev/null || true)
+            command tmux -L "$socket" kill-server 2>/dev/null || true
+            # kill-server leaves the socket file behind
+            if [[ -n "$socket_path" ]]; then
+                rm -f "$socket_path"
+            fi
+        done
         rm -rf "$root"
     done
 fi
