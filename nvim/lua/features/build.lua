@@ -572,6 +572,9 @@ function M.cancel()
   kill_build(current)
 end
 
+-- an unterminated line this long is flushed as it stands
+local MAX_PARTIAL = 64 * 1024
+
 --- splits stream chunks into whole, non-empty lines. runs in a luv callback,
 --- so it only does string work
 ---@param on_lines fun(lines: string[])
@@ -579,16 +582,22 @@ end
 local function line_reader(on_lines)
   local partial = ''
   return function(_, data)
-    local text = partial .. (data or '')
-    partial = ''
-    if data then
-      local last_nl = text:match '.*()\n'
-      if not last_nl then
-        partial = text
-        return
+    local text
+    if not data then
+      text, partial = partial, ''
+    else
+      -- partial never holds a newline, so only the new chunk is searched
+      local last_nl = data:find '\n[^\n]*$'
+      if last_nl then
+        text = partial .. data:sub(1, last_nl - 1)
+        partial = data:sub(last_nl + 1)
+      else
+        partial = partial .. data
+        if #partial < MAX_PARTIAL then
+          return
+        end
+        text, partial = partial, ''
       end
-      partial = text:sub(last_nl + 1)
-      text = text:sub(1, last_nl - 1)
     end
     local lines = {}
     for line in (text .. '\n'):gmatch '(.-)\n' do
