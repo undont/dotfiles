@@ -7,6 +7,33 @@ local function git_root()
   return vim.fs.root(buf ~= '' and buf or vim.fn.getcwd(), '.git')
 end
 
+-- differ's buffer-name layout is internal to differ, not API:
+-- differ://[old/|new/|merge/<side>/]<repo-relative path>[#<bufnr>]
+local differ_views = { panel = true, history = true, overview = true, blank = true }
+
+---@param name string buffer name after `differ://`
+---@return string?
+local function differ_file_path(name)
+  local rel = name:gsub('#%d+$', '')
+  if differ_views[rel] then
+    return nil
+  end
+  rel = rel:match '^merge/[^/]+/(.+)$' or rel:match '^old/(.+)$' or rel:match '^new/(.+)$' or rel
+  local cwd = vim.fn.getcwd()
+  return vim.fs.joinpath(vim.fs.root(cwd, '.git') or cwd, rel)
+end
+
+---@return string?
+local function buffer_file_path()
+  local path = vim.fn.expand '%:p'
+  local differ = path:match '^differ://(.*)$'
+  if differ then
+    return differ_file_path(differ)
+  end
+  -- oil:// and similar schemes wrap an absolute path
+  return path:match '://(.*)' or path
+end
+
 function M.setup()
   vim.keymap.set('n', '<Esc>', '<cmd>nohlsearch<CR>')
 
@@ -46,7 +73,11 @@ function M.setup()
   end, { desc = 'Open URL/file under cursor (strip wrappers)' })
 
   vim.keymap.set('n', '<leader>by', function()
-    local path = vim.fn.expand '%:p'
+    local path = buffer_file_path()
+    if not path then
+      vim.notify('no file path for this buffer', vim.log.levels.WARN)
+      return
+    end
     vim.fn.setreg('+', path)
     vim.notify(path, vim.log.levels.INFO)
   end, { desc = '[Y]ank file path' })
