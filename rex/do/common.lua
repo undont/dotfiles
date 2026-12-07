@@ -1,12 +1,12 @@
 -- helpers shared by the picker modules: env, view lookups, client focus,
--- recent order, undo snapshots
+-- recent order, tab snapshots
 
 local M = {}
 
 M.TERMINAL = "com.superlogical.terminal"
 M.SHELL_FLAVOR = "com.superlogical.terminal.shell"
 M.CACHE = (os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") .. "/.cache")) .. "/rex"
-local UNDO_SCROLLBACK_LINES = 2000
+local SNAPSHOT_SCROLLBACK_LINES = 2000
 local SHELLS = { zsh = true, bash = true, fish = true, sh = true }
 
 -- set by picker_start in _lib.sh
@@ -336,29 +336,6 @@ function M.last_lines(text, count)
     return table.concat(lines, "\n", first)
 end
 
--- write text to a file only its owner can read
-function M.write_private(path, text)
-    rex.exec({ "/bin/sh", "-c", 'umask 077 && cat >"$1"', "sh", path }, { stdin = text })
-end
-
--- undo files hold { killed_at, args }; a file without killed_at is from an
--- older format and reads as none
-function M.write_undo(path, args)
-    M.write_private(path, rex.json.encode({ killed_at = os.time(), args = args }))
-end
-
-function M.read_undo(path)
-    local text = M.read_file(path)
-    if not text or text == "" then
-        return nil
-    end
-    local ok, undo = pcall(rex.json.decode, text)
-    if not ok or type(undo) ~= "table" or not undo.killed_at then
-        return nil
-    end
-    return undo
-end
-
 function M.write_file(path, text)
     local f = io.open(path, "w")
     if f then
@@ -391,7 +368,7 @@ local function tail_bytes(text, max)
 end
 
 -- block_id -> { cwd, scrollback } for the tiled blocks of windows: the cwd of
--- each block's foreground process, and its last UNDO_SCROLLBACK_LINES of
+-- each block's foreground process, and its last SNAPSHOT_SCROLLBACK_LINES of
 -- screen and scrollback
 local function snapshot_blocks(session_id, windows)
     local blocks = {}
@@ -401,7 +378,7 @@ local function snapshot_blocks(session_id, windows)
             local entry = { cwd = process and process.foreground and process.foreground.cwd }
             local content = M.capture(session_id, block_id)
             if content ~= "" then
-                entry.scrollback = tail_bytes(M.last_lines(content, UNDO_SCROLLBACK_LINES), MAX_SCROLLBACK_BYTES)
+                entry.scrollback = tail_bytes(M.last_lines(content, SNAPSHOT_SCROLLBACK_LINES), MAX_SCROLLBACK_BYTES)
             end
             blocks[block_id] = entry
         end

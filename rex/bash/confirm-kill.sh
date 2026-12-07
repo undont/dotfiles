@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # confirm, then kill the session, tab or pane the popup was opened over.
-# run inside a floating layer by the kill_* actions; sessions and tabs save an
-# undo snapshot (u in their pickers, or undo_kill, restores it)
+# run inside a floating layer by the kill_* actions
 # usage: confirm-kill.sh <client_id> <origin_session_id> <origin_block_id> <origin_zoomed> session|tab|pane
 set -euo pipefail
 

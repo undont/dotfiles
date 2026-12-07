@@ -1,4 +1,4 @@
--- custom actions and their keys: pickers, y/n kills, duplicate tab, undo
+-- custom actions and their keys: pickers, y/n kills, duplicate tab
 
 local layers = require("layers")
 local hosts = require("hosts")
@@ -48,17 +48,6 @@ action("alt+shift+d", "duplicate_tab", "Duplicate Tab", function(ctx)
         "session=" .. ctx.session_id,
         "block=" .. ctx.block_id,
     }, ctx.server)
-end)
-
--- restores the session or tab killed last, from the kill keys or the pickers.
--- a kill over another host's session saved its snapshot on that host, so that
--- host's own undo_kill runs there
-action("alt+u", "undo_kill", "Undo Last Kill", function(ctx)
-    if ctx.server then
-        rex.server(ctx.server).call("client.action", { action = "undo_kill" })
-        return
-    end
-    run_pick({ "cmd=undo", "client=" .. ctx.client_id })
 end)
 
 -- kills ask y/n first, like the tmux binds. the last session and a session's

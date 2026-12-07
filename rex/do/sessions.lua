@@ -4,8 +4,6 @@ local common = require("common")
 
 local M = {}
 
-local UNDO_FILE = common.CACHE .. "/session-undo.json"
-
 -- rows are session_id, block_id to preview, label
 function M.list()
     common.logo_header(3)
@@ -89,30 +87,11 @@ function M.kill(args)
     if not other then
         return
     end
-    local view = common.view(session_id)
-    local snapshot = {
-        label = common.session_label(session_id),
-        initial_windows = common.snapshot_windows(session_id, view.windows),
-    }
-    common.write_undo(UNDO_FILE, snapshot)
     -- this picker runs inside the origin session, so killing it ends the picker too
     if session_id == common.origin_session then
         common.show_in_client(other)
     end
     rex.call("session.destroy", { session_id = session_id })
 end
-
----@return string|nil session_id
-function M.undo()
-    local undo = common.read_undo(UNDO_FILE)
-    if not undo then
-        return nil
-    end
-    local created = rex.call("session.create", undo.args)
-    os.remove(UNDO_FILE)
-    return created.session_id
-end
-
-M.UNDO_FILE = UNDO_FILE
 
 return M
