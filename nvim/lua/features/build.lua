@@ -603,6 +603,8 @@ local function line_reader(on_lines)
     for line in (text .. '\n'):gmatch '(.-)\n' do
       -- a progress bar redraws over itself with `\r`; a terminal shows the last draw
       line = strip_ansi(line):match '([^\r]*)\r*$'
+      -- a lua string with a NUL crosses into vimscript as a Blob, which setqflist rejects
+      line = line:gsub('%z', '^@')
       if line ~= '' then
         table.insert(lines, line)
       end
