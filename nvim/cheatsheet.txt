@@ -106,7 +106,7 @@ Toggle inlay hints | <leader>lh
 Code lens run | <leader>ll
 Format buffer | <leader>f
 LSP restart | <leader>lr
-Refresh Neovim | <leader>lR
+Restart Neovim (fresh, :restart!) | <leader>lR
 Refresh Treesitter + semantic tokens | <leader>lt
 Sonar scans (modified, branch, ticket, project) | <leader>q, then sonar:
 Sonar issue details / silence rule | gra (on sonar finding)
