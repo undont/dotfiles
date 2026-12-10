@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # open or copy a URL from the origin pane's scrollback, run inside a floating
 # layer by the pick_url action. the URLs come from do/urls.lua, newest first
-# usage: pick-url.sh <client_id> <origin_session_id> <origin_block_id> <origin_zoomed>
+# usage: pick-url.sh <client_id> <origin_session_id> <origin_block_id>
 set -euo pipefail
 
 # shellcheck source=/dev/null
 source "${BASH_SOURCE%/*}/_lib.sh"
 
-picker_start "$1" "$2" "$3" "$4"
+picker_start "$1" "$2" "$3"
 [[ -n "$PICK_ORIGIN_BLOCK" ]] || exit 0
 
 urls=$(pick cmd=urls.list) || true

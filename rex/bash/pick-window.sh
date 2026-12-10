@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # fzf window (tab) picker, run inside a floating layer by the pick_window action.
 # rows and actions are in do/tabs.lua
-# usage: pick-window.sh <client_id> <origin_session_id> <origin_block_id> <origin_zoomed>
+# usage: pick-window.sh <client_id> <origin_session_id> <origin_block_id>
 set -euo pipefail
 
 scripts="${BASH_SOURCE%/*}"
 # shellcheck source=/dev/null
 source "$scripts/_lib.sh"
 
-picker_start "$1" "$2" "$3" "$4"
+picker_start "$1" "$2" "$3"
 rows=$(pick cmd=tabs.list)
 wait_for_resize
 

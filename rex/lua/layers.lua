@@ -135,12 +135,7 @@ function M.open(ctx, script, bounds, args)
     if ctx.block_id and M.is_picker(ctx.block_id) then
         return
     end
-    -- focusing the popup undoes a zoom, so the script re-zooms the pane on exit
     local win = M.active_window()
-    local zoomed = ""
-    if ctx.block_id and win.zoomed_block_id == ctx.block_id then
-        zoomed = "1"
-    end
     -- the pickers sort by the visits recent.lua logs
     hosts.start_recent()
     -- the layer's terminal runs on the session's host, which may not be the one
@@ -153,7 +148,6 @@ function M.open(ctx, script, bounds, args)
         ctx.client_id,
         ctx.session_id,
         ctx.block_id or "",
-        zoomed,
     }
     for _, arg in ipairs(args or {}) do
         table.insert(command, arg)

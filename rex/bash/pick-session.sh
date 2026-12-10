@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # fzf session picker, run inside a floating layer by the pick_session action.
 # rows and actions are in do/sessions.lua
-# usage: pick-session.sh <client_id> <origin_session_id> <origin_block_id> <origin_zoomed>
+# usage: pick-session.sh <client_id> <origin_session_id> <origin_block_id>
 set -euo pipefail
 
 scripts="${BASH_SOURCE%/*}"
 # shellcheck source=/dev/null
 source "$scripts/_lib.sh"
 
-picker_start "$1" "$2" "$3" "$4"
+picker_start "$1" "$2" "$3"
 rows=$(pick cmd=sessions.list)
 wait_for_resize
 

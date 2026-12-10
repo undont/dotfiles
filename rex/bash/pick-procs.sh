@@ -2,13 +2,13 @@
 # fzf picker over commands running in rex panes and the last hour's finished
 # ones, run inside a floating layer by the pick_procs action. rows and actions
 # are in do/procs.lua
-# usage: pick-procs.sh <client_id> <origin_session_id> <origin_block_id> <origin_zoomed>
+# usage: pick-procs.sh <client_id> <origin_session_id> <origin_block_id>
 set -euo pipefail
 
 # shellcheck source=/dev/null
 source "${BASH_SOURCE%/*}/_lib.sh"
 
-picker_start "$1" "$2" "$3" "$4"
+picker_start "$1" "$2" "$3"
 
 rows=$(pick cmd=procs.list)
 wait_for_resize

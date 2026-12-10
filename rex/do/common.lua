@@ -13,7 +13,6 @@ local SHELLS = { zsh = true, bash = true, fish = true, sh = true }
 M.client = os.getenv("PICK_CLIENT") or ""
 M.origin_session = os.getenv("PICK_ORIGIN_SESSION") or ""
 M.origin_block = os.getenv("PICK_ORIGIN_BLOCK") or ""
-M.origin_zoomed = os.getenv("PICK_ORIGIN_ZOOMED") == "1"
 -- the picker's own block, when this runs inside one
 M.popup = os.getenv("REX_BLOCK") or ""
 
@@ -248,17 +247,12 @@ function M.show_in_client(session_id, window_id, host)
 end
 
 -- focus the origin pane again: if the popup still has focus when its layer
--- closes, rex moves focus to another pane. focusing the popup also undoes a
--- zoom, so a zoomed origin is zoomed again (which focuses it too)
+-- closes, rex moves focus to another pane
 function M.restore_focus()
     if M.origin_block == "" then
         return
     end
     M.view(M.origin_session)
-    if M.origin_zoomed then
-        rex.session.zoom_block({ session_id = M.origin_session, block_id = M.origin_block, zoom = true })
-        return
-    end
     rex.session.focus_block({ session_id = M.origin_session, block_id = M.origin_block })
 end
 
