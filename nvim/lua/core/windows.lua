@@ -2,18 +2,6 @@
 
 local M = {}
 
--- native multicursor (nvim 0.13) keeps its cursors as extmarks in this
--- namespace and clears them from the default <C-l> map, which is window nav here
-local mc_ns = vim.api.nvim_create_namespace 'nvim.multicursor'
-
-local function clear_multicursors()
-  if #vim.api.nvim_buf_get_extmarks(0, mc_ns, 0, -1, { limit = 1 }) == 0 then
-    return false
-  end
-  vim.api.nvim_buf_clear_namespace(0, mc_ns, 0, -1)
-  return true
-end
-
 -- with cmdheight=0, a height resize on a window with no vertical neighbour
 -- grows the command line and shows the last ':' command again
 local function resize_height(cmd)
@@ -56,11 +44,7 @@ end
 
 function M.setup()
   vim.keymap.set('n', '<C-h>', '<C-w><C-h>', { desc = 'Move focus to the left window' })
-  vim.keymap.set('n', '<C-l>', function()
-    if not clear_multicursors() then
-      vim.cmd.wincmd 'l'
-    end
-  end, { desc = 'Clear multicursors, else move focus to the right window' })
+  vim.keymap.set('n', '<C-l>', '<C-w><C-l>', { desc = 'Move focus to the right window' })
   vim.keymap.set('n', '<C-j>', '<C-w><C-j>', { desc = 'Move focus to the lower window' })
   vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper window' })
 

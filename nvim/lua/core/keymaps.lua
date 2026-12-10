@@ -34,8 +34,20 @@ local function buffer_file_path()
   return path:match '://(.*)' or path
 end
 
+-- native multicursor keeps its cursors as extmarks in this namespace
+local multicursor_ns = vim.api.nvim_create_namespace 'nvim.multicursor'
+
+local function clear_multicursors_or_highlight()
+  if #vim.api.nvim_buf_get_extmarks(0, multicursor_ns, 0, -1, { limit = 1 }) > 0 then
+    vim.api.nvim_buf_clear_namespace(0, multicursor_ns, 0, -1)
+    return
+  end
+  vim.cmd.nohlsearch()
+end
+
 function M.setup()
-  vim.keymap.set('n', '<Esc>', '<cmd>nohlsearch<CR>')
+  -- stands in for the default <C-l> multicursor clear, since <C-l> is window nav here
+  vim.keymap.set('n', '<Esc>', clear_multicursors_or_highlight, { desc = 'Clear multicursors, else search highlight' })
 
   -- `unnamedplus` routes deletes through + too; "0 only holds the last yank
   vim.keymap.set({ 'n', 'x' }, '<leader>v', '"0p', { desc = 'Paste last yank' })
