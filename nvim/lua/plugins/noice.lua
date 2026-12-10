@@ -19,7 +19,7 @@ local function open_link(url)
   end
 
   leave_hover()
-  vim.cmd.edit(vim.fn.fnameescape(vim.uri_to_fname(path)))
+  vim.cmd.edit(vim.fn.fnameescape(vim.uri.to_fname(path)))
   if line then
     vim.api.nvim_win_set_cursor(0, { tonumber(line), 0 })
   end

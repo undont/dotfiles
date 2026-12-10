@@ -30,7 +30,7 @@ function M.patch_show_document()
     local uri = location.uri or location.targetUri
     -- a stale server index (clangd after a file move) points at deleted paths
     if uri and uri:match '^file://' then
-      local fname = vim.uri_to_fname(uri)
+      local fname = vim.uri.to_fname(uri)
       if not vim.uv.fs_stat(fname) and vim.fn.bufloaded(fname) == 0 then
         vim.notify('LSP target not on disk: ' .. vim.fn.fnamemodify(fname, ':~:.'), vim.log.levels.WARN)
         return false
@@ -42,7 +42,7 @@ function M.patch_show_document()
     end
     if ret:match 'Cursor position outside buffer' or ret:match 'Invalid cursor line' then
       if uri then
-        vim.cmd('edit ' .. vim.uri_to_fname(uri))
+        vim.cmd('edit ' .. vim.uri.to_fname(uri))
         vim.notify('Jumped to file (cursor position was invalid)', vim.log.levels.WARN)
         return true
       end

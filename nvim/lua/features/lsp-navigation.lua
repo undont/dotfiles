@@ -89,7 +89,7 @@ function M.dedup(method)
         local line = items[1].lnum - 1
         local character = items[1].col - 1
         vim.lsp.util.show_document({
-          uri = vim.uri_from_fname(items[1].filename),
+          uri = vim.uri.from_fname(items[1].filename),
           range = {
             start = { line = line, character = character },
             ['end'] = { line = line, character = character },

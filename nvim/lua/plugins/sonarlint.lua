@@ -203,7 +203,7 @@ return {
             local compiled = client.config and client.config._sonarlint_overrides
             if compiled and result and result.uri and result.diagnostics then
               local root = client.config._sonarlint_root
-              local path = vim.uri_to_fname(result.uri)
+              local path = vim.uri.to_fname(result.uri)
               local kept = {}
               for _, d in ipairs(result.diagnostics) do
                 if not rules.is_overridden(compiled, root, path, d.code) then
