@@ -491,7 +491,14 @@ function M.quickfix_text(info)
     printed_lines[info.id] = nil
     return {}
   end
-  return vim.list_slice(lines, info.start_idx, info.end_idx)
+  local shown = vim.list_slice(lines, info.start_idx, info.end_idx)
+  for i, line in ipairs(shown) do
+    -- an empty string gets quickfix's default layout for that entry
+    if line == '' then
+      shown[i] = ' '
+    end
+  end
+  return shown
 end
 
 --- replaces a previous build list in place, otherwise pushes a new list so
@@ -575,7 +582,7 @@ end
 -- an unterminated line this long is flushed as it stands
 local MAX_PARTIAL = 64 * 1024
 
---- splits stream chunks into whole, non-empty lines. runs in a luv callback,
+--- splits stream chunks into whole lines. runs in a luv callback,
 --- so it only does string work
 ---@param on_lines fun(lines: string[])
 ---@return fun(err: string?, data: string?)
@@ -584,6 +591,9 @@ local function line_reader(on_lines)
   return function(_, data)
     local text
     if not data then
+      if partial == '' then
+        return
+      end
       text, partial = partial, ''
     else
       -- partial never holds a newline, so only the new chunk is searched
@@ -605,13 +615,9 @@ local function line_reader(on_lines)
       line = strip_ansi(line):match '([^\r]*)\r*$'
       -- a lua string with a NUL crosses into vimscript as a Blob, which setqflist rejects
       line = line:gsub('%z', '^@')
-      if line ~= '' then
-        table.insert(lines, line)
-      end
+      table.insert(lines, line)
     end
-    if #lines > 0 then
-      on_lines(lines)
-    end
+    on_lines(lines)
   end
 end
 
