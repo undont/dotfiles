@@ -17,7 +17,6 @@ repo-owned base config:
 | Ghostty     | `~/.config/ghostty/local`         |
 | gh-dash     | `~/.config/gh-dash/local.yml`     |
 | LazyGit     | `~/.config/lazygit/local.yml`     |
-| Hammerspoon | `~/.hammerspoon/local.lua`        |
 | Zsh         | `~/.zshrc` (your personal config) |
 
 The layer also covers personal launchers and the copy-on-install configs (btop,

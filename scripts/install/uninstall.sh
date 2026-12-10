@@ -268,11 +268,6 @@ if [[ -f "$zed_settings" ]]; then
     warn "Kept $zed_settings (personal config — remove manually if desired)"
 fi
 
-hammerspoon_dir="$HOME/.hammerspoon"
-if [[ -d "$hammerspoon_dir" && ! -L "$hammerspoon_dir" ]]; then
-    warn "Kept $hammerspoon_dir/ (personal config — remove manually if desired)"
-fi
-
 if [[ "$(uname)" == "Darwin" ]]; then
     lazygit_conf="$HOME/Library/Application Support/lazygit/config.yml"
     lazydocker_conf="$HOME/Library/Application Support/lazydocker/config.yml"

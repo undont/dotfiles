@@ -38,7 +38,7 @@ cd ~/dotfiles
 | ----------- | ------------------------------------------------- | --------------------------------- |
 | `--minimal` | zsh, tmux                                         | servers, remote machines, SSH     |
 | `--core`    | + nvim, ghostty, AI/CLI tools, launchers          | Linux desktop, cross-platform dev |
-| `--full`    | + Hammerspoon, Karabiner, Raycast, music-presence | macOS power user (default)        |
+| `--full`    | + Karabiner, Raycast, music-presence              | macOS power user (default)        |
 
 The installer backs up existing configs, installs Homebrew packages filtered by preset, creates symlinks, sets up plugin managers, and runs a health check. Your preset is saved so `dotfiles update` remembers it.
 
@@ -48,7 +48,7 @@ Other flags: `--skip-brew`, `--skip-backup`, `--check-only`. See the [Installati
 
 ## How it works
 
-The setup is layered: a shared base lives in this repo and gets symlinked into place, and tools that support it (tmux, ghostty, nvim, lazygit, gh-dash, hammerspoon) load a `local.*` file on top that `dotfiles update` never touches. Clone the repo, keep your tweaks in the local files, and run `dotfiles update` to pull upstream changes; your overrides survive. Fork it if you really want to make it your own or take the base in a different direction.
+The setup is layered: a shared base lives in this repo and gets symlinked into place, and tools that support it (tmux, ghostty, nvim, lazygit, gh-dash) load a `local.*` file on top that `dotfiles update` never touches. Clone the repo, keep your tweaks in the local files, and run `dotfiles update` to pull upstream changes; your overrides survive. Fork it if you really want to make it your own or take the base in a different direction.
 
 Version-gated scripts in [`scripts/migrations/`](scripts/migrations) run automatically during `dotfiles update` to handle changes the normal installer can't. They're idempotent and only run once per version range.
 
@@ -156,7 +156,7 @@ My own tools installed by it (gh-bench as a `gh` extension, the rest from the Br
 
 Homebrew requires explicit trust for non-official taps. The taps these tools come from are trusted during install; to add your own, approve it once with `brew trust --tap <user/repo>`.
 
-The full preset adds macOS-only pieces (Hammerspoon window management, Karabiner remapping, Raycast) and Linux picks up keyd as the Karabiner equivalent.
+The full preset adds macOS-only pieces (Karabiner remapping, Raycast) and Linux picks up keyd as the Karabiner equivalent.
 
 ---
 

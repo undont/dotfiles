@@ -558,23 +558,23 @@ setup_cli_sandbox
 seed_preset minimal
 seed_gitconfig
 seed_local_files
-mkdir -p "$TEST_HOME/.hammerspoon"
-printf 'print("local")\n' >"$TEST_HOME/.hammerspoon/local.lua"
+mkdir -p "$TEST_HOME/.config/karabiner"
+printf '{}\n' >"$TEST_HOME/.config/karabiner/karabiner.json"
 dotfiles_run local init >/dev/null
 dotfiles_run export >/dev/null
 
-if [[ ! -e "$TEST_HOME/.dotfiles-local/hammerspoon/local.lua" ]]; then
+if [[ ! -e "$TEST_HOME/.dotfiles-local/config/karabiner/karabiner.json" ]]; then
     pass "minimal preset does not export full-preset files"
 else
-    fail "hammerspoon local.lua must not export on minimal preset"
+    fail "karabiner.json must not export on minimal preset"
 fi
 
 seed_preset full
 dotfiles_run export >/dev/null
-if [[ -f "$TEST_HOME/.dotfiles-local/hammerspoon/local.lua" ]]; then
-    pass "full preset exports hammerspoon local.lua"
+if [[ -f "$TEST_HOME/.dotfiles-local/config/karabiner/karabiner.json" ]]; then
+    pass "full preset exports karabiner.json"
 else
-    fail "hammerspoon local.lua should export on full preset"
+    fail "karabiner.json should export on full preset"
 fi
 
 cleanup_sandbox

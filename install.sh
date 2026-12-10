@@ -14,7 +14,7 @@ source "$DOTFILES_DIR/scripts/_lib/rollback.sh"
 # preset definitions:
 #   minimal - zsh + tmux only (servers, remote machines)
 #   core    - minimal + nvim + ghostty + AI/CLI tools + session launch scripts (cross-platform dev)
-#   full    - core + hammerspoon + karabiner on macOS, keyd on linux
+#   full    - core + karabiner on macOS, keyd on linux
 
 # prints rollback instructions on failure
 on_error() {
@@ -202,7 +202,7 @@ if [[ $UPDATE_MODE -eq 0 ]]; then
             ;;
         full)
             if is_macos; then
-                echo "Components: Everything (core + Hammerspoon, Karabiner)"
+                echo "Components: Everything (core + Karabiner)"
             else
                 echo "Components: Everything (core + keyd keyboard remapping)"
             fi

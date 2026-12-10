@@ -44,13 +44,6 @@ preset = "core"
 link = [{ source = "nvim", dest = "$cfg/nvim" }]
 local = [{ source = "nvim/local.lua.template", dest = "$cfg/nvim/local.lua" }]
 
-[hammerspoon]
-preset = "full"
-link = [{ source = "hammerspoon/init.lua", dest = "~/.hammerspoon/init.lua" }]
-local = [
-    { source = "hammerspoon/local.lua.template", dest = "~/.hammerspoon/local.lua" },
-]
-
 [ghostty]
 preset = "core"
 local = [{ source = "ghostty/local.template", dest = "$cfg/ghostty/local" }]

@@ -32,7 +32,6 @@ Theme configuration follows XDG Base Directory standard to avoid git conflicts.
 - `~/.config/nvim/local.lua` -- personal Neovim settings via `dofile()` (cursor, options, keymaps)
 - `~/.config/gh-dash/local.yml` -- deep-merged on top of generated config via `yq`
 - `~/.config/lazygit/local.yml` -- loaded via `LG_CONFIG_FILE` env var
-- `~/.hammerspoon/local.lua` -- loaded via `pcall(require, "local")` at end of init.lua
 
 These files are created from templates on first install and never overwritten by `dotfiles theme` or `dotfiles update`.
 

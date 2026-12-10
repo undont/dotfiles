@@ -49,11 +49,6 @@ if should_install "core"; then
     backup_if_exists "$HOME/.config/nvim" "$BACKUP_DIR/.config/nvim" && BACKED_UP=1
 fi
 
-# hammerspoon (full)
-if should_install "full"; then
-    backup_if_exists "$HOME/.hammerspoon" "$BACKUP_DIR/.hammerspoon" && BACKED_UP=1
-fi
-
 # ghostty (core)
 if should_install "core"; then
     backup_if_exists "$HOME/.config/ghostty" "$BACKUP_DIR/.config/ghostty" && BACKED_UP=1
