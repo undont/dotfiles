@@ -311,7 +311,7 @@ runtime_placeholders="CLIPBOARD_CMD PLATFORM_CONFIG PLATFORM_MOD"
 if [[ -f "$TMUX_TEMPLATE" ]]; then
     template_placeholders=()
     while IFS= read -r placeholder; do
-        echo "$runtime_placeholders" | grep -qw "$placeholder" && continue
+        grep -qw "$placeholder" <<<"$runtime_placeholders" && continue
         template_placeholders+=("$placeholder")
     done < <(grep -oE '\{\{[A-Z_]+\}\}' "$TMUX_TEMPLATE" | sed 's/[{}]//g' | sort -u)
 
@@ -345,7 +345,7 @@ fi
 if [[ -f "$GHOSTTY_TEMPLATE" ]]; then
     template_placeholders=()
     while IFS= read -r placeholder; do
-        echo "$runtime_placeholders" | grep -qw "$placeholder" && continue
+        grep -qw "$placeholder" <<<"$runtime_placeholders" && continue
         template_placeholders+=("$placeholder")
     done < <(grep -oE '\{\{[A-Z_]+\}\}' "$GHOSTTY_TEMPLATE" | sed 's/[{}]//g' | sort -u)
 
@@ -377,13 +377,13 @@ for theme_file in "$THEMES_DIR"/*.theme; do
         theme_name=$(basename "$theme_file" .theme)
 
         # theme files are sourced data, not executed; they carry no shebang
-        if head -1 "$theme_file" | grep -q "^#!"; then
+        if grep -q "^#!" < <(head -1 "$theme_file"); then
             fail "$theme_name: sourced theme file should not have a shebang"
         else
             pass "$theme_name: no shebang (sourced data file)"
         fi
 
-        if head -5 "$theme_file" | grep -q "^#"; then
+        if grep -q "^#" < <(head -5 "$theme_file"); then
             pass "$theme_name: has comment header"
         else
             fail "$theme_name: should have descriptive comment header"

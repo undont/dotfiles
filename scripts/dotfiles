@@ -149,12 +149,12 @@ _compute_skip_steps() {
     # install-packages.sh skips the install when `brew bundle check` passes
 
     local symlink_patterns='^scripts/install/create-symlinks\.sh|\.template$|^zsh/|^tmux/|^nvim/|^ghostty/|^karabiner/|^launchers/|^scripts/manifest\.toml$|^scripts/_lib/(manifest|symlink)\.sh$|^lazygit/|^lazydocker/|^formatters/|^gh-dash/|^btop/|^themes/|^keyd/|^rex/|^yazi/|^zed/|^imagemagick/'
-    if ! printf '%s\n' "$changed_files" | grep -qE "$symlink_patterns"; then
+    if ! grep -qE "$symlink_patterns" <<<"$changed_files"; then
         skippable+=(symlinks)
     fi
 
     # linux only; macOS uses karabiner
-    if is_linux && ! printf '%s\n' "$changed_files" | grep -q '^keyd/'; then
+    if is_linux && ! grep -q '^keyd/' <<<"$changed_files"; then
         skippable+=(keyd)
     fi
 

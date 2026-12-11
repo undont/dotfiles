@@ -740,7 +740,7 @@ agent_state_sweep opencode $'%71\n%73\n%74\n' $'%71\n'
 _ASS_LEFT=""
 for _ass_f in "$AGENT_STATE_DIR"/*; do _ASS_LEFT+="${_ass_f##*/} "; done
 assert_equals "  agent_state_sweep keeps live records and drops stale ones" "%71 %74 " "$_ASS_LEFT"
-rm -f "$AGENT_STATE_DIR"/*
+rm -f "${AGENT_STATE_DIR:?}"/*
 
 # ─────────────────────────────────────────
 # test state file parsing (panes/undo.sh logic)

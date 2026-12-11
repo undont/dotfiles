@@ -322,7 +322,7 @@ build_state_from_capture() {
         # split, every pane in the project directory) stays simple, so it can
         # still be edited as one; anything else is rich
         local simple=1
-        if [[ ${#ids[@]} -gt 2 ]] || printf '%s\n' "${renumbered:-}" | grep -q ' v '; then
+        if [[ ${#ids[@]} -gt 2 ]] || grep -q ' v ' <<<"${renumbered:-}"; then
             simple=0
         fi
 

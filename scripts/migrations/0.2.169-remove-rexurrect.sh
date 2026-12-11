@@ -25,7 +25,7 @@ if command -v brew >/dev/null; then
         brew uninstall cemcatik/tap/rexurrect
         echo "    Uninstalled rexurrect"
     fi
-    if brew tap | grep -qx cemcatik/tap; then
+    if grep -qx cemcatik/tap < <(brew tap); then
         brew untap cemcatik/tap
         echo "    Removed the cemcatik/tap tap"
     fi

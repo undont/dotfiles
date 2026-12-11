@@ -40,7 +40,7 @@ else
     fail "uninstall.sh missing --remove-brew-packages support"
 fi
 
-if bash "$UNINSTALL_SCRIPT" --help 2>&1 | grep -qi "uninstall\|usage\|remove" 2>/dev/null; then
+if grep -qi "uninstall\|usage\|remove" 2>/dev/null < <(bash "$UNINSTALL_SCRIPT" --help 2>&1); then
     pass "uninstall.sh has help output"
 else
     skip "uninstall.sh has no --help flag"

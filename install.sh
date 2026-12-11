@@ -530,7 +530,7 @@ fi
 # a non-empty secrets file, or an export in secrets.zsh other than an old
 # template placeholder
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
-if [[ -s "$config_home/dotfiles/secrets" ]] || grep '^export ' "$config_home/zsh/secrets.zsh" 2>/dev/null | grep -qv '="your_'; then
+if [[ -s "$config_home/dotfiles/secrets" ]] || grep -qv '="your_' < <(grep '^export ' "$config_home/zsh/secrets.zsh" 2>/dev/null); then
     has_secrets_content=true
 fi
 

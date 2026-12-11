@@ -55,13 +55,13 @@ EOF
 ghdash_merge_local --quiet
 
 # *+ appends arrays: local entries follow base entries
-if yq '.prSections[] | .title' "$GHDASH_CONFIG" 2>/dev/null | grep -q "Team PRs"; then
+if grep -q "Team PRs" < <(yq '.prSections[] | .title' "$GHDASH_CONFIG" 2>/dev/null); then
     pass "local.yml entries merged into base config"
 else
     fail "local.yml entries not found in merged config"
 fi
 
-if yq '.prSections[] | .title' "$GHDASH_CONFIG" 2>/dev/null | grep -q "My PRs"; then
+if grep -q "My PRs" < <(yq '.prSections[] | .title' "$GHDASH_CONFIG" 2>/dev/null); then
     pass "base config entries preserved after merge"
 else
     fail "base config entries lost after merge"
@@ -77,7 +77,7 @@ rm -f "$GHDASH_LOCAL"
 
 ghdash_merge_local --quiet
 
-if yq '.prSections[0].title' "$GHDASH_CONFIG" 2>/dev/null | grep -q "My PRs"; then
+if grep -q "My PRs" < <(yq '.prSections[0].title' "$GHDASH_CONFIG" 2>/dev/null); then
     pass "missing local.yml preserves base config"
 else
     fail "base config was corrupted when local.yml absent"
@@ -93,7 +93,7 @@ touch "$GHDASH_LOCAL"
 
 ghdash_merge_local --quiet
 
-if yq '.prSections[0].title' "$GHDASH_CONFIG" 2>/dev/null | grep -q "My PRs"; then
+if grep -q "My PRs" < <(yq '.prSections[0].title' "$GHDASH_CONFIG" 2>/dev/null); then
     pass "empty local.yml preserves base config"
 else
     fail "base config was corrupted with empty local.yml"

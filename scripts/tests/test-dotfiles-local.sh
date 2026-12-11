@@ -304,7 +304,7 @@ fi
 
 rm "$TEST_HOME/.config/dotfiles/launchers/foo"
 dotfiles_run export >/dev/null
-if git -C "$repo" ls-files | grep -q "launchers/foo"; then
+if grep -q "launchers/foo" < <(git -C "$repo" ls-files); then
     fail "deleted launcher should be removed from the repo"
 else
     pass "system-side deletion propagates on re-export"

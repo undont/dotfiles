@@ -73,7 +73,7 @@ has_real_uti() {
 
 # duti -x prints the handler bundle id on its own line
 handler_is_zed() {
-    duti -x "$1" 2>/dev/null | grep -qx "$ZED_BUNDLE"
+    grep -qx "$ZED_BUNDLE" < <(duti -x "$1" 2>/dev/null)
 }
 
 declined_before() {

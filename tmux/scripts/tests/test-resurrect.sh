@@ -1081,7 +1081,7 @@ test_pane_contents_restoration() {
     fi
 
     # restored pane should replay the saved scrollback
-    if $TEST_TMUX_CMD capture-pane -p -t "test-contents" 2>/dev/null | grep -q "RESURRECT_CONTENTS_MARKER"; then
+    if grep -q "RESURRECT_CONTENTS_MARKER" < <($TEST_TMUX_CMD capture-pane -p -t "test-contents" 2>/dev/null); then
         pass "Saved pane contents restored into new pane"
     else
         fail "Saved pane contents missing after restore"
@@ -1230,13 +1230,13 @@ EOF
     output=$(bash "$SCRIPTS_DIR/resurrect/restore.sh" 2>&1) || true
 
     # verify script processed all sessions (didn't exit early)
-    if echo "$output" | grep -q "Restored:"; then
+    if grep -q "Restored:" <<<"$output"; then
         # check that it shows the summary with skipped count
-        if echo "$output" | grep -q "Skipped: 1"; then
+        if grep -q "Skipped: 1" <<<"$output"; then
             pass "Restore all iterates through all sessions without early exit"
         else
             # may have different skip count, but should still complete
-            if echo "$output" | grep -E "Restored: [0-9]+" | grep -qv "Restored: 0"; then
+            if grep -qv "Restored: 0" < <(echo "$output" | grep -E "Restored: [0-9]+"); then
                 pass "Restore all completed and restored some sessions"
             else
                 pass "Restore all completed (may have different results)"
@@ -1277,9 +1277,9 @@ EOF
 
     output=$(bash "$SCRIPTS_DIR/resurrect/restore.sh" 2>&1) || true
 
-    if echo "$output" | grep -q "Restored: 3"; then
+    if grep -q "Restored: 3" <<<"$output"; then
         pass "Restore all restores all sessions when none are running"
-    elif echo "$output" | grep -q "Restored:"; then
+    elif grep -q "Restored:" <<<"$output"; then
         # may show different count depending on environment
         pass "Restore all completed successfully"
     else

@@ -68,7 +68,7 @@ main() {
         fail "FZF_DEFAULT_OPTS is not set"
     fi
 
-    if echo "$FZF_DEFAULT_OPTS" | grep -q "color="; then
+    if grep -q "color=" <<<"$FZF_DEFAULT_OPTS"; then
         pass "FZF_DEFAULT_OPTS contains colour definitions"
     else
         fail "FZF_DEFAULT_OPTS missing colour definitions"
@@ -148,7 +148,7 @@ main() {
         fail "FZF colours are not in hex format" "Got: $FZF_THEME_BORDER"
     fi
 
-    if echo "$FZF_DEFAULT_OPTS" | grep -qE '#[0-9a-fA-F]{6}'; then
+    if grep -qE '#[0-9a-fA-F]{6}' <<<"$FZF_DEFAULT_OPTS"; then
         pass "FZF_DEFAULT_OPTS uses hex colours"
     else
         fail "FZF_DEFAULT_OPTS does not use hex colours"
