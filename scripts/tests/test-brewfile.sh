@@ -23,7 +23,7 @@ brew "neovim"
 cask "ghostty"
 # @preset: full
 brew "full-only-formula"
-cask "hammerspoon"
+cask "karabiner-elements"
 EOF
 
 section "filter_brewfile Function"
@@ -46,10 +46,10 @@ if [[ "$core_output" == *'brew "neovim"'* ]]; then
 else
     fail "core preset should include neovim"
 fi
-if [[ "$core_output" != *'cask "hammerspoon"'* ]]; then
-    pass "core preset excludes hammerspoon"
+if [[ "$core_output" != *'cask "karabiner-elements"'* ]]; then
+    pass "core preset excludes karabiner"
 else
-    fail "core preset should exclude hammerspoon"
+    fail "core preset should exclude karabiner"
 fi
 
 full_output=$(filter_brewfile "full" "$TEST_BREWFILE")
@@ -59,19 +59,19 @@ else
     fail "full preset should include full-tier formula"
 fi
 
-# casks are stripped on linux in every preset, so hammerspoon appears in the
+# casks are stripped on linux in every preset, so karabiner appears in the
 # "full" output on macOS only
 if is_macos; then
-    if [[ "$full_output" == *'cask "hammerspoon"'* ]]; then
-        pass "full preset includes hammerspoon (macOS)"
+    if [[ "$full_output" == *'cask "karabiner-elements"'* ]]; then
+        pass "full preset includes karabiner (macOS)"
     else
-        fail "full preset should include hammerspoon on macOS"
+        fail "full preset should include karabiner on macOS"
     fi
 else
-    if [[ "$full_output" != *'cask "hammerspoon"'* ]]; then
-        pass "full preset excludes hammerspoon (casks stripped on Linux)"
+    if [[ "$full_output" != *'cask "karabiner-elements"'* ]]; then
+        pass "full preset excludes karabiner (casks stripped on Linux)"
     else
-        fail "full preset should exclude hammerspoon on Linux (casks are macOS-only)"
+        fail "full preset should exclude karabiner on Linux (casks are macOS-only)"
     fi
 fi
 

@@ -491,7 +491,14 @@ function M.quickfix_text(info)
     printed_lines[info.id] = nil
     return {}
   end
-  return vim.list_slice(lines, info.start_idx, info.end_idx)
+  local shown = vim.list_slice(lines, info.start_idx, info.end_idx)
+  for i, line in ipairs(shown) do
+    -- an empty string gets quickfix's default layout for that entry
+    if line == '' then
+      shown[i] = ' '
+    end
+  end
+  return shown
 end
 
 --- replaces a previous build list in place, otherwise pushes a new list so
@@ -572,35 +579,45 @@ function M.cancel()
   kill_build(current)
 end
 
---- splits stream chunks into whole, non-empty lines. runs in a luv callback,
+-- an unterminated line this long is flushed as it stands
+local MAX_PARTIAL = 64 * 1024
+
+--- splits stream chunks into whole lines. runs in a luv callback,
 --- so it only does string work
 ---@param on_lines fun(lines: string[])
 ---@return fun(err: string?, data: string?)
 local function line_reader(on_lines)
   local partial = ''
   return function(_, data)
-    local text = partial .. (data or '')
-    partial = ''
-    if data then
-      local last_nl = text:match '.*()\n'
-      if not last_nl then
-        partial = text
+    local text
+    if not data then
+      if partial == '' then
         return
       end
-      partial = text:sub(last_nl + 1)
-      text = text:sub(1, last_nl - 1)
+      text, partial = partial, ''
+    else
+      -- partial never holds a newline, so only the new chunk is searched
+      local last_nl = data:find '\n[^\n]*$'
+      if last_nl then
+        text = partial .. data:sub(1, last_nl - 1)
+        partial = data:sub(last_nl + 1)
+      else
+        partial = partial .. data
+        if #partial < MAX_PARTIAL then
+          return
+        end
+        text, partial = partial, ''
+      end
     end
     local lines = {}
     for line in (text .. '\n'):gmatch '(.-)\n' do
       -- a progress bar redraws over itself with `\r`; a terminal shows the last draw
       line = strip_ansi(line):match '([^\r]*)\r*$'
-      if line ~= '' then
-        table.insert(lines, line)
-      end
+      -- a lua string with a NUL crosses into vimscript as a Blob, which setqflist rejects
+      line = line:gsub('%z', '^@')
+      table.insert(lines, line)
     end
-    if #lines > 0 then
-      on_lines(lines)
-    end
+    on_lines(lines)
   end
 end
 

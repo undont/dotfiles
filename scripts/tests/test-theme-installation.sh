@@ -85,19 +85,19 @@ section "Error Handling"
 theme_switch_calls=$(printf '%s\n' "$create_symlinks_content" |
     grep -E '^[[:space:]]*"\$DOTFILES_DIR/scripts/theme-switch"' || true)
 if [[ -n "$theme_switch_calls" ]] &&
-    ! printf '%s\n' "$theme_switch_calls" | grep -qvE -- '--quiet|>/dev/null|2>/dev/null'; then
+    ! grep -qvE -- '--quiet|>/dev/null|2>/dev/null' <<<"$theme_switch_calls"; then
     pass "create-symlinks suppresses theme-switch output"
 else
     fail "create-symlinks should suppress theme-switch output"
 fi
 
-if echo "$create_symlinks_content" | grep -A5 "theme-switch" | grep -q "warn"; then
+if grep -q "warn" < <(echo "$create_symlinks_content" | grep -A5 "theme-switch"); then
     pass "create-symlinks warns on theme application failure"
 else
     fail "create-symlinks should warn on theme application failure"
 fi
 
-if echo "$create_symlinks_content" | grep -A10 "theme-switch" | grep -q "dracula"; then
+if grep -q "dracula" < <(echo "$create_symlinks_content" | grep -A10 "theme-switch"); then
     pass "create-symlinks falls back to dracula on failure"
 else
     fail "create-symlinks should fall back to dracula on failure"

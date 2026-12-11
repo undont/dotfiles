@@ -492,7 +492,7 @@ assert_equals "lists each changed value and each added or removed window" \
     $'pinned  auto_rename: true → —\n− window gone\n+ window added' "$changes"
 assert_equals "listing the changes writes nothing" "true" \
     "$(yq -p toml -o json "$USER_LAUNCHERS/drift.toml" | jq '.window[0].auto_rename')"
-if update_message drift | grep -qF 'pinned  auto_rename: true → —'; then
+if grep -qF 'pinned  auto_rename: true → —' < <(update_message drift); then
     pass "the update confirmation shows the changes"
 else
     fail "the update confirmation should list the changes"
@@ -507,7 +507,7 @@ name = "only"
 EOF
 tmux new-session -d -s same -n only -c "$TEST_DIR/proj" -x 200 -y 50
 build_state_from_capture "$("$CAPTURE" same)"
-if update_message same | grep -qF 'Nothing in the file changes.'; then
+if grep -qF 'Nothing in the file changes.' < <(update_message same); then
     pass "an update that changes nothing says so"
 else
     fail "an unchanged launcher should say nothing changes"

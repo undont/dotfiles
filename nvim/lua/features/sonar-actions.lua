@@ -49,7 +49,7 @@ local function build_silence_actions(params)
   if not uri then
     return {}
   end
-  local bufnr = vim.uri_to_bufnr(uri)
+  local bufnr = vim.uri.to_buf(uri)
   if not vim.api.nvim_buf_is_loaded(bufnr) then
     return {}
   end

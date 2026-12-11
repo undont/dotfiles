@@ -70,7 +70,40 @@ local function nav_visit(tab)
     common.write_file(nav_position, "0")
 end
 
--- the window ids open in every session, or nil when a lookup fails, so a
+-- rewrite this host's history entries: fn gets an entry's session and window
+-- and returns the session it belongs to now, or nil to drop it. an entry that
+-- repeats the one before it is dropped too, since stepping onto it goes nowhere.
+-- the position keeps pointing at the same entry, or the next older one when
+-- that entry goes
+---@param fn fun(session: string, window: string): string?
+local function nav_edit(fn)
+    local lines = read_lines(nav_history)
+    local position = tonumber(common.read_file(nav_position)) or 0
+    local kept, newer = {}, 0
+    for i, line in ipairs(lines) do
+        local entry_host, session, window = line:match("^([^\t]*)\t([^\t]*)\t(.*)$")
+        local entry = line
+        if entry_host == host then
+            local now = fn(session, window)
+            entry = now and host .. "\t" .. now .. "\t" .. window
+        end
+        if entry and entry ~= kept[#kept] then
+            table.insert(kept, entry)
+            if i > #lines - position then
+                newer = newer + 1
+            end
+        end
+    end
+    if table.concat(kept, "\n") == table.concat(lines, "\n") then
+        return
+    end
+    -- another host's watcher writes the same file, so it's replaced whole
+    common.write_file(nav_history .. ".tmp", table.concat(kept, "\n") .. "\n")
+    os.rename(nav_history .. ".tmp", nav_history)
+    common.write_file(nav_position, tostring(newer))
+end
+
+-- each open window's session, or nil when a lookup fails, so a
 -- failed lookup drops nothing
 local function open_windows()
     local ok, sessions = pcall(common.sessions)
@@ -84,7 +117,7 @@ local function open_windows()
             return nil
         end
         for _, window in ipairs(view.windows) do
-            open[window.window_id] = true
+            open[window.window_id] = session.session_id
         end
     end
     return open
@@ -92,8 +125,8 @@ end
 
 -- rewrite the log keeping only the latest line for each entry, in order,
 -- and dropping entries for tabs that have closed
-local function compact()
-    local open = open_windows()
+---@param open table<string, string>?
+local function compact(open)
     local lines, latest = {}, {}
     for _, line in ipairs(read_lines(log_path)) do
         local window = line:match("^[^\t]*\t([^\t]*)")
@@ -164,7 +197,7 @@ local function record(session)
     out:close()
     appended = appended + 1
     if appended >= MAX_LINES then
-        compact()
+        compact(open_windows())
     end
 end
 
@@ -177,6 +210,31 @@ rex.on("terminal.size_changed", function(_, ev)
     last_session, last_seen = ev.session_id, now
     common.write_file(nav_current, host .. "\t" .. ev.session_id)
     record(ev.session_id)
+end)
+
+-- a moved tab closes in one session and opens, with the same id, in another,
+-- so the close is acted on after the open has had a chance to claim the entries
+rex.on("window_created", function(_, ev)
+    nav_edit(function(session, window)
+        return window == ev.window_id and ev.session_id or session
+    end)
+end)
+
+rex.on("window_closed", function(_, ev)
+    rex.after(1, function()
+        nav_edit(function(session, window)
+            if session == ev.session_id and window == ev.window_id then
+                return nil
+            end
+            return session
+        end)
+    end)
+end)
+
+rex.on("session_destroyed", function(_, ev)
+    nav_edit(function(session)
+        return session ~= ev.session_id and session or nil
+    end)
 end)
 
 -- tab and pane focus changes; only for the session on screen, on whichever
@@ -206,8 +264,16 @@ local function supervise()
     end
 end
 
+-- closes while no watcher ran leave entries behind
+local open_at_start = open_windows()
+if open_at_start then
+    nav_edit(function(_, window)
+        return open_at_start[window]
+    end)
+end
+
 if host == "" then
-    compact()
+    compact(open_at_start)
 end
 
 if host == "" and rex.args.rex then

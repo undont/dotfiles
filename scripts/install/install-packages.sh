@@ -120,8 +120,8 @@ if is_linux && command_exists brew && brew list postgresql@17 &>/dev/null; then
     PG_DATADIR="$(brew --prefix)/var/postgresql@17"
     if [[ -d "$PG_DATADIR" ]] && [[ ! -f "$PG_DATADIR/PG_VERSION" ]]; then
         # grep exits 1 when the locale is absent, which would abort under set -e
-        PG_LOCALE=$(locale -a | grep -im1 '^en_US\.utf-\?8$' || true)
-        PG_LOCALE="${PG_LOCALE:-$(locale -a | grep -im1 'utf-\?8$' || true)}"
+        PG_LOCALE=$(grep -im1 '^en_US\.utf-\?8$' < <(locale -a) || true)
+        PG_LOCALE="${PG_LOCALE:-$(grep -im1 'utf-\?8$' < <(locale -a) || true)}"
         PG_LOCALE="${PG_LOCALE:-C}"
         echo "Initializing postgresql@17 data cluster (locale: $PG_LOCALE)..."
         if LC_ALL="$PG_LOCALE" "$(brew --prefix)/opt/postgresql@17/bin/initdb" \

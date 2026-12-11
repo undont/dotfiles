@@ -38,7 +38,7 @@ if [[ "$count" -eq 0 ]]; then
 fi
 
 # explicit opt-out for intentional non-release commits
-if git log --format='%B' "${tag}..HEAD" | grep -qiF '[skip release]'; then
+if grep -qiF '[skip release]' < <(git log --format='%B' "${tag}..HEAD"); then
     echo "::notice::${count} commit(s) since ${tag} with no version bump, but [skip release] is present; allowed"
     exit 0
 fi

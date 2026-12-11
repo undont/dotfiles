@@ -5,7 +5,9 @@
 local M = {}
 
 local dir = vim.fn.stdpath 'state' .. '/rex-sessions'
-local max_age = 30 * 24 * 60 * 60
+-- a file is only read when rex resumes it after a server restart; past this
+-- age with its owner gone, the block it belonged to was closed
+local max_age = 7 * 24 * 60 * 60
 
 local token
 local owner
@@ -35,12 +37,21 @@ local function save()
   vim.o.sessionoptions = sessionoptions
 end
 
+---@param pid integer?
+local function running(pid)
+  if not pid then
+    return false
+  end
+  local _, _, err = vim.uv.kill(pid, 0)
+  return err ~= 'ESRCH'
+end
+
 local function prune()
   local now = os.time()
   for name, kind in vim.fs.dir(dir) do
     local path = dir .. '/' .. name
     local stat = vim.uv.fs_stat(path)
-    if kind == 'file' and stat and now - stat.mtime.sec > max_age then
+    if kind == 'file' and stat and now - stat.mtime.sec > max_age and not running(tonumber(name:match '^(%d+)%.vim$')) then
       os.remove(path)
     end
   end

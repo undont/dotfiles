@@ -17,6 +17,9 @@ source "$SCRIPT_DIR/_test-helpers.sh"
 trap 'cleanup_test_server' EXIT INT TERM
 
 setup_test_server
+# new.sh types the program name into its pane; a bare PATH keeps a real nvim or
+# claude from starting there and outliving the server
+test_tmux set -g default-command 'exec env PATH=/usr/bin:/bin /bin/sh'
 
 NEW_SCRIPT="$SCRIPTS_DIR/instances/new.sh"
 

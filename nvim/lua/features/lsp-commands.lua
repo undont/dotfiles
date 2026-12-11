@@ -51,7 +51,7 @@ function M.rename_and_save(_, result, ctx)
   end
 
   for uri in pairs(uris) do
-    local buf = vim.uri_to_bufnr(uri)
+    local buf = vim.uri.to_buf(uri)
     if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].modified and vim.bo[buf].modifiable and vim.bo[buf].buftype == '' then
       vim.api.nvim_buf_call(buf, function()
         vim.cmd 'silent! write'

@@ -26,11 +26,9 @@ header_count() {
 }
 
 # export the origin for child scripts and focus it again on exit: if the popup
-# still has focus when its layer closes, rex moves focus to another pane.
-# focusing the popup also undoes a zoom, so a zoomed origin is zoomed again
-# (which focuses it too); PICK_ORIGIN_ZOOMED is 1 when it was zoomed
+# still has focus when its layer closes, rex moves focus to another pane
 picker_start() {
-    export PICK_CLIENT PICK_ORIGIN_SESSION="$2" PICK_ORIGIN_BLOCK="$3" PICK_ORIGIN_ZOOMED="${4:-}"
+    export PICK_CLIENT PICK_ORIGIN_SESSION="$2" PICK_ORIGIN_BLOCK="$3"
     PICK_CLIENT=$(local_client "$1" "$2")
     trap restore_focus EXIT
 }

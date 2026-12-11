@@ -286,7 +286,7 @@ else
         pass "Runs successfully"
 
         # should at least output the logo
-        if echo "$output" | grep -q "▛▀▖"; then
+        if grep -q "▛▀▖" <<<"$output"; then
             pass "Outputs NVIM logo"
         else
             fail "Should output NVIM logo"
@@ -351,10 +351,10 @@ else
             buffers=""
             for _ in {1..20}; do
                 buffers=$(nvim --headless --server "$TEST_SOCKET" --remote-expr "join(map(getbufinfo(), 'v:val.name'), '\n')" 2>/dev/null || echo "")
-                echo "$buffers" | grep -q "$TEST_FILE" && break
+                grep -q "$TEST_FILE" <<<"$buffers" && break
                 sleep 0.1
             done
-            if echo "$buffers" | grep -q "$TEST_FILE"; then
+            if grep -q "$TEST_FILE" <<<"$buffers"; then
                 pass "File was added to nvim buffer list"
             elif ! kill -0 "$NVIM_PID" 2>/dev/null; then
                 skip "nvim process exited during test (environment issue)"

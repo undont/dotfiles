@@ -91,14 +91,18 @@ return {
     },
     config = function()
       local augend = require 'dial.augend'
-      require('dial.config').augends:register_group {
-        default = {
-          augend.integer.alias.decimal,
-          augend.integer.alias.hex,
-          augend.constant.alias.bool,
-          augend.date.alias['%Y-%m-%d'],
-          augend.semver.alias.semver,
-        },
+      local config = require 'dial.config'
+      local default = {
+        augend.integer.alias.decimal,
+        augend.integer.alias.hex,
+        augend.constant.alias.bool,
+        augend.date.alias['%Y-%m-%d'],
+        augend.semver.alias.semver,
+      }
+      config.augends:register_group { default = default }
+      -- a filetype list replaces default rather than extending it
+      config.augends:on_filetype {
+        zig = vim.list_extend({ augend.constant.new { elements = { 'const', 'var' } } }, default),
       }
     end,
   },

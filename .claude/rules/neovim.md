@@ -13,7 +13,7 @@ self-contained bespoke features (each owns its keymaps via `setup()`);
 runs `{ import = 'plugins' }`, so a lazy spec placed anywhere else never loads.
 
 `core/keymaps.lua` is a slim entry point: it defines a few fundamental
-editing tweaks (`<Esc>` hl-clear, `<leader>v`/`<leader>V` paste-last-yank,
+editing tweaks (`<Esc>` multicursor + hl-clear, `<leader>v`/`<leader>V` paste-last-yank,
 smart `i`/`a`, `<leader>i` insert-space, `m`/`M`/`gm` line nav, count-free
 `<C-^>`, `gx`, terminal
 escape, `<leader>by`/`<leader>g`/`<leader>u`)

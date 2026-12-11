@@ -309,7 +309,7 @@ win_id=$(tmux list-windows -t pipefail-test -F '#D' | head -1)
     else
         echo "FAIL"
     fi
-) | grep -q "PASS" && pass "Clear window alerts is pipefail-safe" || fail "Clear window alerts failed with pipefail"
+) | grep "PASS" >/dev/null && pass "Clear window alerts is pipefail-safe" || fail "Clear window alerts failed with pipefail"
 
 cleanup_test_server
 

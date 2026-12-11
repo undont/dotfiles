@@ -384,7 +384,7 @@ if [[ "$order" == "alpha beta wide gamma " ]]; then
 else
     fail "entries should keep source order, got: $order"
 fi
-if printf '%s\n' "$stripped" | grep -q '^  wide .*at all$'; then
+if grep -q '^  wide .*at all$' <<<"$stripped"; then
     pass "a wide entry gets a line of its own"
 else
     fail "the wide entry should be alone on its line"

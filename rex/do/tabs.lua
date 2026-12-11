@@ -4,8 +4,6 @@ local common = require("common")
 
 local M = {}
 
-local UNDO_FILE = common.CACHE .. "/window-undo.json"
-
 -- every pane's name in layout order, after the tab's own label when it has one
 local function tab_title(session_id, window)
     local names = {}
@@ -155,38 +153,13 @@ function M.popup_moved()
     end
 end
 
--- new_window args that rebuild the window, with its scrollback
-local function snapshot(session_id, window)
-    local args = common.snapshot_windows(session_id, { window })[1]
-    args.session_id = session_id
-    args.focus = false
-    return args
-end
-
 function M.kill(args)
     local view, window = find(args)
     if not window or #view.windows <= 1 then
         return
     end
-    common.write_undo(UNDO_FILE, snapshot(args.session, window))
     -- killing the tab this picker floats over ends the picker too
     rex.session.close_window({ session_id = args.session, window_id = window.window_id })
-end
-
----@return string|nil session_id, string|nil window_id
-function M.undo()
-    local undo = common.read_undo(UNDO_FILE)
-    if not undo then
-        return nil
-    end
-    local args = undo.args
-    if not common.session_label(args.session_id) then
-        return nil
-    end
-    common.view(args.session_id)
-    local created = rex.session.new_window(args)
-    os.remove(UNDO_FILE)
-    return args.session_id, created.window_id
 end
 
 -- a copy of the tab holding block beside it: same layout, directories and
@@ -197,12 +170,11 @@ function M.duplicate(args)
     if not window then
         return
     end
-    local new = snapshot(args.session, window)
+    local new = common.snapshot_windows(args.session, { window })[1]
+    new.session_id = args.session
     new.focus = true
     local created = rex.session.new_window(new)
     common.show_in_client(args.session, created.window_id)
 end
-
-M.UNDO_FILE = UNDO_FILE
 
 return M

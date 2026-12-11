@@ -227,9 +227,9 @@ else
         pass "Runs successfully in fzf mode"
 
         # check output format: rows end with a hidden tab-separated jump target
-        if echo "$output" | grep -qE $'\t''[a-zA-Z0-9_.-]+:[0-9]+\.[0-9]+$'; then
+        if grep -qE $'\t''[a-zA-Z0-9_.-]+:[0-9]+\.[0-9]+$' <<<"$output"; then
             pass "FZF output format is correct (tab-delimited, target last)"
-        elif [[ -z "$output" ]] || echo "$output" | grep -q "▐▛███▜▌"; then
+        elif [[ -z "$output" ]] || grep -q "▐▛███▜▌" <<<"$output"; then
             pass "FZF output is empty or has header only (no Claude instances)"
         else
             fail "Unexpected FZF output format"

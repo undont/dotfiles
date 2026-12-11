@@ -66,7 +66,7 @@ The installer supports three presets to customise what gets installed:
 | ----------- | ----------- | ------------------------------------------------------------------------ | ------------------------------------------ |
 | **Minimal** | `--minimal` | zsh, tmux                                                                | Servers, remote machines, SSH environments |
 | **Core**    | `--core`    | + nvim, ghostty, AI/CLI tools, session launch scripts                    | Linux desktop, cross-platform development  |
-| **Full**    | `--full`    | + Hammerspoon, Karabiner, Raycast, music-presence (macOS) / keyd (Linux) | Primary workstation (default)              |
+| **Full**    | `--full`    | + Karabiner, Raycast, music-presence (macOS) / keyd (Linux)              | Primary workstation (default)              |
 
 ### Preset Details
 
@@ -89,7 +89,7 @@ The installer supports three presets to customise what gets installed:
 **Full** (`--full`, default):
 
 - Everything in Core, plus:
-- macOS: Hammerspoon (window automation), Karabiner Elements (keyboard customisation), Raycast, music-presence
+- macOS: Karabiner Elements (keyboard customisation), Raycast, music-presence
 - Linux: keyd (keyboard remapping daemon, Karabiner equivalent)
 - Ideal for: Primary workstations (macOS or Linux)
 
@@ -177,7 +177,7 @@ Step 1: Setting up Homebrew...
 | Search & Navigation | ripgrep, fd, tree, jq, yq, bat, zoxide                                      |
 | Languages           | fnm (Node.js), bun, Go, zig (anyzig), Python 3.13 + uv, openjdk, dotnet-sdk |
 | Databases           | postgresql@17, mongosh, sqld                                                |
-| macOS Apps          | ghostty, hammerspoon, karabiner-elements, raycast, music-presence           |
+| macOS Apps          | ghostty, karabiner-elements, raycast, music-presence                        |
 | Fonts               | Meslo LG Nerd Font, JetBrains Mono Nerd Font                                |
 
 **What you'll see**:
@@ -242,7 +242,6 @@ Step 3: Checking prerequisites...
 | Tmux        | minimal | `.tmux.conf`, `.tmux/`                      |
 | Neovim      | core    | `.config/nvim/`                             |
 | Ghostty     | core    | `.config/ghostty/`                          |
-| Hammerspoon | full    | `.hammerspoon/`                             |
 | Karabiner   | full    | `.config/karabiner/`                        |
 
 **What you'll see**:
@@ -344,10 +343,6 @@ ImageMagick (core, macOS only):
 
 statusline theme resolver (core):
   ~/.config/dotfiles/statusline-theme.sh -> ~/dotfiles/scripts/_lib/statusline-theme.sh
-
-hammerspoon (full):
-  ~/.hammerspoon/init.lua  -> ~/dotfiles/hammerspoon/init.lua
-  ~/.hammerspoon/local.lua    Created from template (local overrides)
 
 karabiner (full):
   ~/.config/karabiner/karabiner.json   Copy from ~/dotfiles/karabiner/karabiner.json (copy-on-install)
@@ -517,7 +512,7 @@ Step 10: Setting up secrets...
 | Files     | minimal | `.p10k.zsh` and generated `tmux.conf` exist                                                              |
 | Symlinks  | core    | `nvim` config, `lazygit` config, `dash-repo-sync`, `zed/keymap.json`, `zed/tasks.json`                   |
 | Files     | core    | generated `ghostty/config`, `ghostty/local`, `gh-dash/config.yml`, `zed/settings.json` (copy-on-install) |
-| Symlinks  | full    | `hammerspoon/init.lua`; `karabiner.json` (file check)                                                    |
+| Symlinks  | full    | `karabiner.json` (file check)                                                                            |
 | TPM       | minimal | `~/.tmux/plugins/tpm` exists                                                                             |
 | lazy.nvim | core    | `~/.local/share/nvim/lazy` exists (after first nvim launch)                                              |
 | Secrets   | minimal | `~/.config/zsh/secrets.zsh` or `~/.config/dotfiles/secrets` exists                                       |
@@ -756,7 +751,6 @@ dotfiles set projects ~/playground
 **macOS (Casks)**:
 
 - **Ghostty**: Fast, GPU-accelerated terminal emulator
-- **Hammerspoon**: Lua-based automation (window management, etc.)
 - **Karabiner Elements**: Keyboard customisation
 
 **Linux**:

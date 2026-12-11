@@ -187,7 +187,7 @@ brew "tmux"
 brew "neovim"
 cask "ghostty"
 # @preset: full
-cask "hammerspoon"
+cask "karabiner-elements"
 EOF
 
 minimal_output=$(filter_brewfile "minimal" "$TEST_BREWFILE")
@@ -208,24 +208,24 @@ if [[ "$core_output" == *'brew "neovim"'* ]]; then
 else
     fail "core preset should include neovim"
 fi
-if [[ "$core_output" != *'cask "hammerspoon"'* ]]; then
-    pass "core preset excludes hammerspoon"
+if [[ "$core_output" != *'cask "karabiner-elements"'* ]]; then
+    pass "core preset excludes karabiner"
 else
-    fail "core preset should exclude hammerspoon"
+    fail "core preset should exclude karabiner"
 fi
 
 full_output=$(filter_brewfile "full" "$TEST_BREWFILE")
 if [[ "$(uname)" == "Darwin" ]]; then
-    if [[ "$full_output" == *'cask "hammerspoon"'* ]]; then
-        pass "full preset includes hammerspoon"
+    if [[ "$full_output" == *'cask "karabiner-elements"'* ]]; then
+        pass "full preset includes karabiner"
     else
-        fail "full preset should include hammerspoon"
+        fail "full preset should include karabiner"
     fi
 else
-    if [[ "$full_output" != *'cask "hammerspoon"'* ]]; then
-        pass "full preset excludes hammerspoon cask on Linux"
+    if [[ "$full_output" != *'cask "karabiner-elements"'* ]]; then
+        pass "full preset excludes karabiner cask on Linux"
     else
-        fail "full preset should exclude hammerspoon cask on Linux"
+        fail "full preset should exclude karabiner cask on Linux"
     fi
 fi
 

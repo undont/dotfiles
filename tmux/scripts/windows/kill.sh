@@ -43,7 +43,7 @@ if [[ -n "$WINDOW_TARGET" ]]; then
         exit 1
     }
 
-    tmux list-windows -t "$TARGET_SESSION" -F '#{window_index}' | grep -q "^${TARGET_WINDOW}$" || {
+    grep -q "^${TARGET_WINDOW}$" < <(tmux list-windows -t "$TARGET_SESSION" -F '#{window_index}') || {
         error "Window '$TARGET_WINDOW' does not exist in session '$TARGET_SESSION'"
         exit 1
     }

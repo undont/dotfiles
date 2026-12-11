@@ -49,7 +49,7 @@ local function deprecation_hover(bufnr, position, cb)
     return finish(nil)
   end
 
-  local params = { textDocument = { uri = vim.uri_from_bufnr(bufnr) }, position = position }
+  local params = { textDocument = { uri = vim.uri.from_buf(bufnr) }, position = position }
   local remaining = #clients
   for _, client in ipairs(clients) do
     client:request('textDocument/hover', params, function(_, result)

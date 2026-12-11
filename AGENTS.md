@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Personal dotfiles for macOS/Linux development environment. Manages configuration for zsh, tmux, neovim, zed, hammerspoon, ghostty, karabiner, and keyd.
+Personal dotfiles for macOS/Linux development environment. Manages configuration for zsh, tmux, neovim, zed, ghostty, karabiner, and keyd.
 
 ## Quick Reference
 
@@ -90,8 +90,8 @@ never overwritten by `dotfiles update`.
 
 The base takes one of two forms:
 
-- **Symlinked base** (nvim, rex, lazygit, hammerspoon): the installed base is a
-  symlink into the repo (`nvim/`, `rex/`, `lazygit/config.yml`, `hammerspoon/init.lua`),
+- **Symlinked base** (nvim, rex, lazygit): the installed base is a
+  symlink into the repo (`nvim/`, `rex/`, `lazygit/config.yml`),
   so a repo edit is live immediately.
 - **Generated base** (tmux, ghostty, gh-dash): `scripts/theme-switch` renders the
   base from a repo `*.template` into the XDG location
@@ -100,7 +100,7 @@ The base takes one of two forms:
   a template edit reaches the installed config on the next theme generation
   (`dotfiles theme switch`, or the installer run).
 
-**Used for:** tmux, ghostty, nvim, rex, lazygit, hammerspoon, gh-dash.
+**Used for:** tmux, ghostty, nvim, rex, lazygit, gh-dash.
 
 | Tool        | Local override                | Mechanism                                         |
 | ----------- | ----------------------------- | ------------------------------------------------- |
@@ -109,7 +109,6 @@ The base takes one of two forms:
 | nvim        | `~/.config/nvim/local.lua`    | `dofile(local_config)` in init.lua                |
 | rex         | `~/.config/rex/local.lua`     | `dofile` at end of init.lua; returns `font_size`  |
 | lazygit     | `~/.config/lazygit/local.yml` | `LG_CONFIG_FILE="base,local"` env var             |
-| hammerspoon | `~/.hammerspoon/local.lua`    | `pcall(require, "local")` at end of init.lua      |
 | gh-dash     | `~/.config/gh-dash/local.yml` | `yq` deep-merge after `dotfiles theme` generation |
 
 ### 3. Copy-on-install

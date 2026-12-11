@@ -39,7 +39,7 @@ if ! tmux has-session -t "$SESSION_NAME" 2>/dev/null; then
     exit 0
 fi
 
-if tmux list-windows -t "$SESSION_NAME" -F '#{window_index}' | grep -q "^${WINDOW_INDEX}$"; then
+if grep -q "^${WINDOW_INDEX}$" < <(tmux list-windows -t "$SESSION_NAME" -F '#{window_index}'); then
     # window index exists, find next available
     WINDOW_INDEX=$(tmux list-windows -t "$SESSION_NAME" -F '#{window_index}' | sort -n | tail -1)
     WINDOW_INDEX=$((WINDOW_INDEX + 1))

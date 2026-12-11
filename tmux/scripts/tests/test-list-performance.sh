@@ -57,7 +57,7 @@ fi
 section "Tmux hooks call clear.sh on session and window switch"
 TMUX_CONF="$REPO_ROOT/tmux/tmux.conf.template"
 for hook in after-select-window client-session-changed; do
-    if grep "$hook" "$TMUX_CONF" | grep -q "clear.sh"; then
+    if grep -q "clear.sh" < <(grep "$hook" "$TMUX_CONF"); then
         pass "$hook hook calls clear.sh"
     else
         fail "$hook hook missing clear.sh (alerts won't clear on switch)"
@@ -68,7 +68,7 @@ section "Tmux hooks GC alerts on both rename paths"
 # automatic-rename never runs the rename-window command, so it fires
 # window-renamed only; an agent's window name changes that way throughout a turn
 for hook in after-rename-window window-renamed; do
-    if grep "^set-hook -g $hook " "$TMUX_CONF" | grep -q "cleanup.sh"; then
+    if grep -q "cleanup.sh" < <(grep "^set-hook -g $hook " "$TMUX_CONF"); then
         pass "$hook hook calls cleanup.sh"
     else
         fail "$hook hook missing cleanup.sh (renamed windows keep stale alerts)"

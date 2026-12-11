@@ -22,7 +22,7 @@ else
     fail "health-check.sh missing or not executable"
 fi
 
-if bash "$HEALTH_SCRIPT" --help 2>&1 | grep -qi "health\|check\|usage" 2>/dev/null; then
+if grep -qi "health\|check\|usage" 2>/dev/null < <(bash "$HEALTH_SCRIPT" --help 2>&1); then
     pass "health-check.sh has help output"
 else
     skip "health-check.sh has no --help flag"

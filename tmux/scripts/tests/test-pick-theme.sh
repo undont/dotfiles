@@ -150,7 +150,7 @@ for theme_file in "$THEMES_DIR"/*.theme; do
         # shellcheck disable=SC2001
         plain_output=$(echo "$output" | sed 's/\x1b\[[0-9;]*m//g')
 
-        if echo "$plain_output" | grep -q "$theme_name"; then
+        if grep -q "$theme_name" <<<"$plain_output"; then
             pass "$theme_name is present in plain text (fzf compatible)"
         else
             fail "$theme_name should be in plain text output"
@@ -208,7 +208,7 @@ fi
 
 # check that colours are actually used in output
 # look for ANSI escape sequences using od to check raw bytes
-if echo "$output" | head -1 | od -c | grep -q "033"; then
+if grep -q "033" < <(echo "$output" | head -1 | od -c); then
     pass "output contains ANSI colour codes"
 else
     fail "output should contain ANSI colour codes for visual appeal"
@@ -242,7 +242,7 @@ echo "nord" >"$TEST_CURRENT_THEME"
 test_output=$("$THEME_PICKER" 2>&1) || true
 
 # should mark nord as current (● symbol)
-if echo "$test_output" | grep "nord" | grep -q "●"; then
+if grep -q "●" < <(echo "$test_output" | grep "nord"); then
     pass "script marks saved theme as current"
 else
     fail "script should mark saved theme (nord) as current"

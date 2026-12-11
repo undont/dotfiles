@@ -186,7 +186,6 @@ cask "font-monaspace-nf"            # Monaspace Neon NF
 # =============================================================================
 
 # Automation
-cask "hammerspoon"
 cask "karabiner-elements"  # keyboard customisation
 
 # Music

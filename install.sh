@@ -14,7 +14,7 @@ source "$DOTFILES_DIR/scripts/_lib/rollback.sh"
 # preset definitions:
 #   minimal - zsh + tmux only (servers, remote machines)
 #   core    - minimal + nvim + ghostty + AI/CLI tools + session launch scripts (cross-platform dev)
-#   full    - core + hammerspoon + karabiner on macOS, keyd on linux
+#   full    - core + karabiner on macOS, keyd on linux
 
 # prints rollback instructions on failure
 on_error() {
@@ -202,7 +202,7 @@ if [[ $UPDATE_MODE -eq 0 ]]; then
             ;;
         full)
             if is_macos; then
-                echo "Components: Everything (core + Hammerspoon, Karabiner)"
+                echo "Components: Everything (core + Karabiner)"
             else
                 echo "Components: Everything (core + keyd keyboard remapping)"
             fi
@@ -530,7 +530,7 @@ fi
 # a non-empty secrets file, or an export in secrets.zsh other than an old
 # template placeholder
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
-if [[ -s "$config_home/dotfiles/secrets" ]] || grep '^export ' "$config_home/zsh/secrets.zsh" 2>/dev/null | grep -qv '="your_'; then
+if [[ -s "$config_home/dotfiles/secrets" ]] || grep -qv '="your_' < <(grep '^export ' "$config_home/zsh/secrets.zsh" 2>/dev/null); then
     has_secrets_content=true
 fi
 

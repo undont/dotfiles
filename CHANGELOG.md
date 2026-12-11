@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.172] - 2026-12-11
+
+### Added
+
+- File links in an LSP hover open in the window the hover came from, and `K` on a hover runs `:Man` there. `nvim/lua/plugins/noice.lua`
+- `dial` toggles `const` and `var` in zig. `nvim/lua/plugins/dial.lua`
+
+### Changed
+
+- nvim 0.13 APIs replace hand-rolled code: `<leader>lR` runs `:restart!`, `<Esc>` clears native multicursors, and `vim.uri.*` replaces the `vim.uri_to_*` helpers. `nvim/lua/core/refresh.lua`, `nvim/lua/core/keymaps.lua`, `nvim/lua/core/windows.lua`, `nvim/lua/features/lsp-commands.lua`, `nvim/lua/features/lsp-patches.lua`, `nvim/lua/features/sonar-actions.lua`, `nvim/lua/features/sonar-rule-popup.lua`, `nvim/lua/features/lsp-navigation.lua`, `nvim/lua/plugins/sonarlint.lua`
+- Rex's native undo close and zoom handling replace the custom kill undo and the picker re-zoom. `rex/do/`, `rex/bash/`, `rex/lua/`
+- Ghostty no longer pins its window size and position. `ghostty/config.template`
+- Hammerspoon support is removed. `hammerspoon/`, `ghostty/config.template`, `Brewfile`, `install.sh`, `scripts/manifest.toml`
+
+### Fixed
+
+- Closed tabs and destroyed sessions leave the tab history, and moved tabs keep theirs. `rex/do/recent.lua`
+- `:Run` shows NUL bytes as `^@`, keeps blank lines and caps unterminated lines in build output. `nvim/lua/features/build.lua`
+- `rex-resume` prunes session files of closed blocks after 7 days. `nvim/lua/features/rex-resume.lua`
+- `<leader>by` yanks the real file path in differ and oil buffers. `nvim/lua/core/keymaps.lua`
+- `<Tab>` jumps snippet placeholders over an unselected completion menu. `nvim/lua/plugins/completion.lua`
+- The statuscolumn no longer overwrites differ's history and diff windows. `nvim/lua/plugins/statuscol.lua`
+
 ## [0.2.171] - 2026-12-05
 
 ### Added

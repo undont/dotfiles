@@ -115,7 +115,7 @@ section "Instance pickers must not use fzf become() in pipelines"
 TMUX_TEMPLATE="$REPO_ROOT/tmux/tmux.conf.template"
 if [[ -f "$TMUX_TEMPLATE" ]]; then
     # find lines with both 'become(' and a pipe to another process on instance pickers
-    if grep -A2 'instances/.*\.sh |' "$TMUX_TEMPLATE" | grep -q 'become('; then
+    if grep -q 'become(' < <(grep -A2 'instances/.*\.sh |' "$TMUX_TEMPLATE"); then
         fail "Instance picker uses become() in pipeline (use execute-silent+abort)"
     else
         pass "Instance pickers avoid become() in pipeline context"
@@ -126,7 +126,7 @@ fi
 
 section "Agent-agnostic terminology"
 for file in sessions/kill.sh sessions/rename.sh windows/rename.sh alerts/update-timestamp.sh; do
-    if grep -i "claude.*alert" "$SCRIPTS_DIR/$file" | grep -qv "ALERTS_FILE\|^#"; then
+    if grep -qv "ALERTS_FILE\|^#" < <(grep -i "claude.*alert" "$SCRIPTS_DIR/$file"); then
         fail "$file has claude-specific alert references"
     else
         pass "$file uses agent-agnostic terminology"

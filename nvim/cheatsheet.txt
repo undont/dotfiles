@@ -71,6 +71,7 @@ Open all folds | zr
 Close fold recursively | zc
 Close all folds | zm
 Exit terminal mode | <Esc><Esc>
+Clear multicursors, else search highlight | <Esc>
 
 ## text-objects @text-objects
 Inner/around word | iw / aw
@@ -105,7 +106,7 @@ Toggle inlay hints | <leader>lh
 Code lens run | <leader>ll
 Format buffer | <leader>f
 LSP restart | <leader>lr
-Refresh Neovim | <leader>lR
+Restart Neovim (fresh, :restart!) | <leader>lR
 Refresh Treesitter + semantic tokens | <leader>lt
 Sonar scans (modified, branch, ticket, project) | <leader>q, then sonar:
 Sonar issue details / silence rule | gra (on sonar finding)
@@ -146,7 +147,6 @@ Qf stack newer (redo filter) | <leader>x]
 
 ## windows @windows
 Move to window | <C-hjkl>
-Clear multicursors (nvim 0.13) | <C-l>
 Split vertical | :vs (or <C-v> in Telescope)
 Split horizontal | :sp (or <C-x> in Telescope)
 Zoom toggle | <leader>z

@@ -110,7 +110,7 @@ install-minimal: ## Run minimal installation (zsh + tmux)
 install-core: ## Run core installation (+ nvim, ghostty, AI tools)
 	@./install.sh --core
 
-install-full: ## Run full installation (+ Hammerspoon, Karabiner)
+install-full: ## Run full installation (+ Karabiner)
 	@./install.sh --full
 
 check: ## Run installation checks only

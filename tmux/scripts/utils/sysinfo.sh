@@ -68,7 +68,7 @@ cpu_scripts="$plugin_root/tmux-cpu/scripts"
 # battery hardware
 has_battery() {
     if command -v pmset >/dev/null 2>&1; then
-        pmset -g batt 2>/dev/null | grep -q "No batteries available" && return 1
+        grep -q "No batteries available" < <(pmset -g batt 2>/dev/null) && return 1
         return 0
     else
         compgen -G "/sys/class/power_supply/BAT*" >/dev/null 2>&1

@@ -78,7 +78,6 @@ _edit_targets() {
         "btop|$cfg/btop/btop.conf" \
         "gh-dash|$cfg/gh-dash/local.yml" \
         "ghostty|$cfg/ghostty/local" \
-        "hammerspoon|$HOME/.hammerspoon/local.lua" \
         "karabiner|$cfg/karabiner/karabiner.json" \
         "launchers|$cfg/dotfiles/launchers" \
         "lazydocker|$lazydocker" \
@@ -149,13 +148,13 @@ _compute_skip_steps() {
     # homebrew and packages always run so upstream upgrades flow in;
     # install-packages.sh skips the install when `brew bundle check` passes
 
-    local symlink_patterns='^scripts/install/create-symlinks\.sh|\.template$|^zsh/|^tmux/|^nvim/|^ghostty/|^hammerspoon/|^karabiner/|^launchers/|^scripts/manifest\.toml$|^scripts/_lib/(manifest|symlink)\.sh$|^lazygit/|^lazydocker/|^formatters/|^gh-dash/|^btop/|^themes/|^keyd/|^rex/|^yazi/|^zed/|^imagemagick/'
-    if ! printf '%s\n' "$changed_files" | grep -qE "$symlink_patterns"; then
+    local symlink_patterns='^scripts/install/create-symlinks\.sh|\.template$|^zsh/|^tmux/|^nvim/|^ghostty/|^karabiner/|^launchers/|^scripts/manifest\.toml$|^scripts/_lib/(manifest|symlink)\.sh$|^lazygit/|^lazydocker/|^formatters/|^gh-dash/|^btop/|^themes/|^keyd/|^rex/|^yazi/|^zed/|^imagemagick/'
+    if ! grep -qE "$symlink_patterns" <<<"$changed_files"; then
         skippable+=(symlinks)
     fi
 
     # linux only; macOS uses karabiner
-    if is_linux && ! printf '%s\n' "$changed_files" | grep -q '^keyd/'; then
+    if is_linux && ! grep -q '^keyd/' <<<"$changed_files"; then
         skippable+=(keyd)
     fi
 
@@ -180,7 +179,6 @@ _preview_changed_files() {
         ["Theme definitions"]="^themes/"
         ["Installer/scripts"]="^scripts/|^install\.sh"
         [Launchers]="^launchers/"
-        [Hammerspoon]="^hammerspoon/"
         [Karabiner]="^karabiner/"
         [Keyd]="^keyd/"
         [LazyGit]="^lazygit/"
@@ -189,7 +187,7 @@ _preview_changed_files() {
 
     local -a order=(
         "Brewfile/packages" "Zsh config" "Tmux config" "Neovim config"
-        "Ghostty config" "Theme definitions" "Launchers" "Hammerspoon"
+        "Ghostty config" "Theme definitions" "Launchers"
         "Karabiner" "Keyd" "LazyGit" "Installer/scripts" "Documentation"
     )
 

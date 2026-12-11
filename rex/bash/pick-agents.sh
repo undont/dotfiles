@@ -2,7 +2,7 @@
 # fzf picker over one agent's panes in every session, run inside a floating
 # layer by the pick_<agent> actions, and over nvim's by pick_nvim. rows and
 # actions are in do/panes.lua
-# usage: pick-agents.sh <client_id> <origin_session_id> <origin_block_id> <origin_zoomed> <program>
+# usage: pick-agents.sh <client_id> <origin_session_id> <origin_block_id> <program>
 #   program: claude, codex, opencode, pi or nvim
 set -euo pipefail
 
@@ -10,12 +10,12 @@ scripts="${BASH_SOURCE%/*}"
 # shellcheck source=/dev/null
 source "$scripts/_lib.sh"
 
-picker_start "$1" "$2" "$3" "$4"
-program="${5:-}"
+picker_start "$1" "$2" "$3"
+program="${4:-}"
 case "$program" in
 claude | codex | opencode | pi | nvim) ;;
 *)
-    printf 'usage: %s <client> <session> <block> <zoomed> claude|codex|opencode|pi|nvim\n' "${0##*/}" >&2
+    printf 'usage: %s <client> <session> <block> claude|codex|opencode|pi|nvim\n' "${0##*/}" >&2
     exit 2
     ;;
 esac

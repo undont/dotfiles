@@ -75,12 +75,17 @@ return {
             return true
           end,
         },
-        -- while the menu is open <Tab> takes the highlighted item, or the top
-        -- one. with no menu it goes to copilot ghost text, then snippet
-        -- jumps, then a jump past a closing tail
+        -- while the menu is open <Tab> takes the highlighted item; with none
+        -- highlighted it jumps to the next snippet placeholder if there is one,
+        -- else takes the top item. with no menu it goes to copilot ghost text,
+        -- then snippet jumps, then a jump past a closing tail
         ['<Tab>'] = {
           function(cmp)
             if cmp.is_visible() then
+              if not cmp.get_selected_item() and cmp.snippet_active { direction = 1 } then
+                cmp.hide()
+                return cmp.snippet_forward()
+              end
               return cmp.select_and_accept()
             end
             local ok, suggestion = pcall(require, 'copilot.suggestion')

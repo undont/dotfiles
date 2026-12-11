@@ -189,7 +189,7 @@ cp -R ~/.dotfiles-backup/<backup-dir>/. ~/
 | Feature         | macOS                  | Linux                                       |
 | --------------- | ---------------------- | ------------------------------------------- |
 | Homebrew path   | `/opt/homebrew`        | `/home/linuxbrew/.linuxbrew`                |
-| Cask apps       | Hammerspoon, Karabiner | Not available (macOS-only casks)            |
+| Cask apps       | Karabiner              | Not available (macOS-only casks)            |
 | Clipboard       | `clip` (`pbcopy`)      | `clip` (`wl-copy`, `xclip`, or `xsel`)      |
 | Package manager | `brew`                 | `brew` (Linuxbrew) or native (`apt`, `yum`) |
 
@@ -210,7 +210,7 @@ cp -R ~/.dotfiles-backup/<backup-dir>/. ~/
 2. **Cask applications**:
 
    The installer filters the Brewfile by platform, so macOS-only casks
-   (Hammerspoon, Karabiner, the macOS Ghostty cask) are skipped on Linux with no
+   (Karabiner, the macOS Ghostty cask) are skipped on Linux with no
    Brewfile edits. On Linux, Ghostty is installed through the system package
    manager and keyd replaces Karabiner. Re-run the installer with:
 

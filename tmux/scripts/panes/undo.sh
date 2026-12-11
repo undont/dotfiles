@@ -41,7 +41,7 @@ fi
 # fall back to HOME when the directory is gone
 [[ -d "$DIR" ]] || DIR="$HOME"
 
-if tmux list-windows -t "$SESSION" -F '#{window_index}' | grep -q "^${WINDOW}$"; then
+if grep -q "^${WINDOW}$" < <(tmux list-windows -t "$SESSION" -F '#{window_index}'); then
     # window exists, split to create new pane
     tmux split-window -t "${SESSION}:${WINDOW}" -c "$DIR"
 

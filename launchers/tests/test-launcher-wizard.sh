@@ -57,7 +57,7 @@ screen() { tmux capture-pane -p -t "=wiz:"; }
 wait_for() {
     local text="$1" i
     for ((i = 0; i < 100; i++)); do
-        screen | grep -qF -- "$text" && return 0
+        grep -qF -- "$text" < <(screen) && return 0
         sleep 0.1
     done
     fail "timed out waiting for: $text (screen: $(screen | grep -v '^ *$' | tail -3 | tr '\n' '|'))"
