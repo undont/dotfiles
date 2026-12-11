@@ -19,8 +19,9 @@ return {
     config = function()
       require('statuscol').setup {
         -- oil draws two git status columns in its own signcolumn (see plugins/oil.lua).
-        -- the rest are ui2's cmdline and message windows, which exist before this loads
-        ft_ignore = { 'oil', 'cmd', 'msg', 'pager', 'dialog', 'differpanel' },
+        -- cmd/msg/pager/dialog are ui2's windows, which exist before this loads. differ's
+        -- windows set their own columns, which a late load would overwrite
+        ft_ignore = { 'oil', 'cmd', 'msg', 'pager', 'dialog', 'differpanel', 'differhistory', 'differdiff' },
         segments = {
           -- highest priority wins the cell: neotest, then dotnet, then diagnostics
           { sign = { name = { '.*' }, namespace = { '.*' }, colwidth = 2 }, click = 'v:lua.ScSa' },
