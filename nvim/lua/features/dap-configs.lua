@@ -80,7 +80,7 @@ local function go_main_packages(root)
   return vim.split(vim.trim(result.stdout or ''), '\n', { trimempty = true })
 end
 
----@return string? dir of the picked main package, nil when none or cancelled
+---@return string? dir of the picked main package, the current file's listed first; nil when none or cancelled
 local function pick_go_main_package()
   local root = vim.fs.root(0, 'go.mod')
   if not root then
@@ -91,6 +91,13 @@ local function pick_go_main_package()
   if #dirs == 0 then
     vim.notify('no main package in this module', vim.log.levels.WARN)
     return nil
+  end
+  local buf_dir = vim.fn.expand '%:p:h'
+  for i, dir in ipairs(dirs) do
+    if dir == buf_dir then
+      table.insert(dirs, 1, table.remove(dirs, i))
+      break
+    end
   end
   return require('dap.ui').pick_if_many(dirs, 'Main package: ', function(dir)
     return vim.fs.relpath(root, dir) or dir
