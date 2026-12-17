@@ -213,8 +213,10 @@ function M.setup()
     desc = 'Highlight Go format verbs',
     group = group,
     pattern = 'go',
+    -- deferred: on a reload FileType fires before treesitter's on_reload, so
+    -- a synchronous parse returns the tree of the old file contents
     callback = function(ev)
-      refresh(ev.buf)
+      schedule(ev.buf)
     end,
   })
 
