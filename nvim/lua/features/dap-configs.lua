@@ -4,6 +4,12 @@ local M = {}
 
 local mason_packages = vim.fn.stdpath 'data' .. '/mason/packages'
 
+--- paths complete against nvim's cwd
+---@return string[]
+local function prompt_args()
+  return require('dap.utils').splitstr(vim.fn.input { prompt = 'Args: ', completion = 'file' })
+end
+
 --- argv that opens a pane beside nvim's in the multiplexer nvim runs in, with
 --- the command to run appended. tmux wins when nvim's tmux runs inside rex.
 --- nil outside both
@@ -118,7 +124,7 @@ local function go_main_package_launch()
       end
       return vim.tbl_extend('force', config, {
         program = program,
-        args = require('dap.utils').splitstr(vim.fn.input 'Args: '),
+        args = prompt_args(),
         outputMode = 'remote',
       })
     end,
@@ -172,7 +178,7 @@ local function go_tui_launch()
       if not program then
         return aborted
       end
-      local args = require('dap.utils').splitstr(vim.fn.input 'Args: ')
+      local args = prompt_args()
       local port = free_port()
       local mason_dlv = vim.fn.stdpath 'data' .. '/mason/bin/dlv'
       local dlv = vim.fn.executable(mason_dlv) == 1 and mason_dlv or 'dlv'
@@ -406,7 +412,7 @@ local function native_configs()
       __call = function(config)
         return vim.tbl_extend('force', config, {
           program = prompt_native_program(),
-          args = require('dap.utils').splitstr(vim.fn.input 'Args: '),
+          args = prompt_args(),
           cwd = '${workspaceFolder}',
           -- runInTerminal: nvim-dap gives the program a real terminal, so TUIs work
           terminal = 'integrated',
@@ -441,7 +447,7 @@ local function native_configs()
       __call = function(config)
         return vim.tbl_extend('force', config, {
           program = prompt_native_program(),
-          args = require('dap.utils').splitstr(vim.fn.input 'Args: '),
+          args = prompt_args(),
           cwd = '${workspaceFolder}',
           terminal = 'external',
         })
