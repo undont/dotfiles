@@ -77,13 +77,7 @@ Ghostty's `selection-background` does not reach the Neovim output. It is tuned f
 5. Current theme name is saved to `~/.config/dotfiles/current-theme`
 6. Running applications are reloaded (tmux, ghostty, rex, fzf); gh-dash and yazi read their config at launch time
 
-The tmux reload runs in the background, since TPM re-initialisation takes about 2s. Rex receives the theme as a Ghostty-format file through `client.theme.import`, and is skipped when `rex` is not installed. `THEME_SWITCH_TIMING=1 dotfiles theme switch <theme>` prints the time taken by each step.
-
-### Other Rex Hosts
-
-A switch also reaches every host in `rex hosts`: `reload-rex.sh` calls each host's `dotfiles_theme` action (`rex/lua/app-actions.lua`) in the background with the theme name, the `.theme` file contents and, for a generated theme, its nvim colourscheme, which a host without ghostty's theme sources can't build. The host runs its own `theme-switch`. A host that is down, or lacks the action, is skipped.
-
-The host writes the theme to `themes/generated/` unless a tracked theme of that name exists, and switches with `DOTFILES_THEME_FROM_HOST=1`, which skips its fan-out. Each host imports the theme only into a Rex app running on the same machine, since the app reads the imported file from its own disk.
+The tmux reload runs in the background, since TPM re-initialisation takes about 2s. Rex receives the theme as a Ghostty-format file through `client.theme.import`, only into a Rex app on the same machine (the app reads the file from its own disk), and is skipped when `rex` is not installed. `THEME_SWITCH_TIMING=1 dotfiles theme switch <theme>` prints the time taken by each step.
 
 ### Neovim Theme Integration
 
