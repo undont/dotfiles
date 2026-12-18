@@ -94,6 +94,18 @@ if [[ -z "$ZSH_EXECUTION_STRING" ]]; then
         source "$HOMEBREW_PREFIX/share/powerlevel10k/powerlevel10k.zsh-theme"
     fi
     [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+    # colours are terminal palette indexes, which the dotfiles theme sets, so the
+    # prompt follows a theme switch. 8 is the theme's secondary text
+    typeset -g POWERLEVEL9K_DIR_FOREGROUND=4
+    typeset -g POWERLEVEL9K_PROMPT_CHAR_OK_{VIINS,VICMD,VIVIS}_FOREGROUND=6
+    typeset -g POWERLEVEL9K_PROMPT_CHAR_ERROR_{VIINS,VICMD,VIVIS}_FOREGROUND=1
+    typeset -g POWERLEVEL9K_{VCS,VIRTUALENV,TIME}_FOREGROUND=8
+    typeset -g POWERLEVEL9K_VCS_{INCOMING,OUTGOING}_CHANGESFORMAT_FOREGROUND=6
+    typeset -g POWERLEVEL9K_COMMAND_EXECUTION_TIME_FOREGROUND=8
+    typeset -g POWERLEVEL9K_CONTEXT_ROOT_TEMPLATE='%F{7}%n%f%F{8}@%m%f'
+    # user@host, hidden on DOTFILES_MAIN_HOST. expanded at each prompt, so
+    # ~/.zshrc can set it after this file. %8F not %F{8}: a brace ends the ${...}
+    typeset -g POWERLEVEL9K_CONTEXT_{DEFAULT,SUDO,REMOTE,REMOTE_SUDO}_CONTENT_EXPANSION='${${${(%):-%m}:#${DOTFILES_MAIN_HOST:-}}:+%8F%n@%B%6F%m%f%b}'
 fi
 # a shell killed mid-startup leaves p10k's temp file behind; the age filter spares a live write
 rm -f "${XDG_CACHE_HOME:-$HOME/.cache}"/p10k-*.tmp.*(N.mh+24)
