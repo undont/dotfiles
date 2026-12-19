@@ -32,7 +32,10 @@ return {
           MkdnTablePrevCell = false,
           MkdnToggleToDo = { 'n', '<leader>mt' }, -- the default <C-Space> is blink's
           MkdnEnter = false, -- mangles numbered lists on <CR>
-          MkdnNewListItem = false, -- mangles links on <CR> in insert mode
+          -- <CR> continues lists (below) and o/O stay plain, as with comments in code files
+          MkdnNewListItem = false,
+          MkdnNewListItemBelowInsert = false,
+          MkdnNewListItemAboveInsert = false,
           MkdnFollowLink = { 'n', '<C-]>' },
           MkdnGoBack = { 'n', '<BS>' },
           MkdnGoForward = { 'n', '<Del>' },
@@ -80,6 +83,15 @@ return {
           local motion_opts = { buffer = ev.buf, silent = true, expr = true }
           map('n', 'j', "v:count == 0 ? 'gj' : 'j'", motion_opts)
           map('n', 'k', "v:count == 0 ? 'gk' : 'k'", motion_opts)
+
+          map('i', '<CR>', function()
+            local lists = require('mkdnflow').lists
+            if lists.hasListType(vim.api.nvim_get_current_line()) then
+              lists.newListItem(true, false, true, 'i')
+            else
+              vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(MiniPairs.cr(), true, true, true), 'ni', false)
+            end
+          end, { buffer = ev.buf, silent = true, desc = 'Continue list item' })
 
           vim.api.nvim_create_autocmd('TextChanged', {
             buffer = ev.buf,
