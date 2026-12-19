@@ -37,6 +37,7 @@ preset = "minimal"
 link = [
     { source = "formatters/prettierrc.json", dest = "~/.prettierrc" },
     { source = "formatters/editorconfig", dest = "~/.editorconfig" },
+    { source = "formatters/clang-format", dest = "~/.clang-format" },
 ]
 
 [neovim]

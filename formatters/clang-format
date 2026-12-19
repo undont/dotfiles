@@ -1,0 +1,8 @@
+---
+Language: Cpp
+DerivePointerAlignment: false
+PointerAlignment: Left
+---
+Language: C
+DerivePointerAlignment: false
+PointerAlignment: Right

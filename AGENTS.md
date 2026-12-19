@@ -33,7 +33,8 @@ dir (-> `~/.config/nvim`), the whole `rex/` dir (-> `~/.config/rex`), the
 `dotfiles` CLI (`scripts/dotfiles` -> `~/.local/bin/dotfiles`) and `secret`
 (`scripts/secret` -> `~/.local/bin/secret`), the formatter
 configs (`formatters/prettierrc.json` -> `~/.prettierrc`,
-`formatters/editorconfig` -> `~/.editorconfig`), the `dev` launcher wrapper
+`formatters/editorconfig` -> `~/.editorconfig`, `formatters/clang-format` ->
+`~/.clang-format`), the `dev` launcher wrapper
 (`launchers/bin/dev` -> `~/.local/launchers/dev`; the launcher files in
 `launchers/` are data and are not linked), `gh-dash/dash-repo-sync`,
 `lazydocker/format-logs.awk`, the statusline theme resolver
