@@ -1,3 +1,7 @@
+-- a build log's blank lines are a single space (features/build.lua's
+-- quickfix_text), which a trail listchar would draw
+vim.opt_local.listchars:remove 'trail'
+
 vim.keymap.set('n', '<C-c>', function()
   require('features.build').cancel()
 end, { buffer = true, desc = 'Cancel the running :Run or picked build' })
