@@ -559,6 +559,7 @@ end
 ---@field show_output boolean opens the qf window on a clean finish too
 ---@field started number `vim.uv.hrtime()` at start
 ---@field unterminated boolean the last line printed so far had no newline
+---@field printed boolean the build has printed a line
 
 ---@type BuildJob|nil
 local current
@@ -676,14 +677,18 @@ end
 
 local TIME_FORMAT = '%a %b %d %H:%M:%S'
 
---- `run <outcome> at <time>, duration <s>`, after a blank line unless the
---- output ended without a newline, as emacs's compilation buffer does
+--- `run <outcome> at <time>, duration <s>`, after a blank line when the
+--- output ended with a newline, as emacs's compilation buffer does. with no
+--- output, the header's blank line is the separator
 ---@param job BuildJob
 ---@param outcome string
 local function append_footer(job, outcome)
   local seconds = (vim.uv.hrtime() - job.started) / 1e9
   local footer = string.format('run %s at %s, duration %.2f s', outcome, os.date(TIME_FORMAT), seconds)
-  local lines = job.unterminated and { footer } or { '', footer }
+  local lines = { '', footer }
+  if job.unterminated or not job.printed then
+    lines = { footer }
+  end
   local items = vim.tbl_map(function(line)
     return { text = line, valid = 0 }
   end, lines)
@@ -701,6 +706,7 @@ local function add_lines(job, cfg, build_dir, lines, unterminated)
     table.insert(items, line_to_item(line, cfg.efm))
   end
   job.unterminated = unterminated
+  job.printed = true
   demote_duplicates(items, job.seen)
   -- a frame in a library (zig's std, node_modules) stays `<CR>`-able but out
   -- of `]q` and the counts, so a test failure's trace leads to your own code.
@@ -791,6 +797,7 @@ local function run_build(cfg)
     qf_id = 0,
     started = vim.uv.hrtime(),
     unterminated = false,
+    printed = false,
   }
 
   local function on_lines(lines, unterminated)
