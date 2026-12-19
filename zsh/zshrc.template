@@ -16,6 +16,14 @@
 # =============================================================================
 # must be at the top of ~/.zshrc. caches prompt for instant display.
 # disabled for SSH to avoid input issues with remote connections
+#
+# the prompt shows user@host on every machine but this one. set it here, above
+# instant prompt, or the cached prompt flashes user@host first:
+#   export DOTFILES_MAIN_HOST="host"   # short hostname, as `hostname -s` prints it
+#
+# the hostname takes palette 5 of this machine's dotfiles theme, also read
+# before instant prompt
+[[ -r "${DOTFILES_DIR:-$HOME/dotfiles}/zsh/host-colour.zsh" ]] && source "${DOTFILES_DIR:-$HOME/dotfiles}/zsh/host-colour.zsh"
 if [[ -z "$SSH_CONNECTION" && -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
   source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
 fi
@@ -48,6 +56,3 @@ fi
 #   export DEV_ROOT="$HOME/src"
 #   export PROJECTS_ROOT="$HOME/playground"
 #   export PROJECT_DIRS="$DEV_ROOT:$PROJECTS_ROOT"
-#
-# the prompt shows user@host on every machine but this one:
-#   export DOTFILES_MAIN_HOST="host"   # short hostname, as `hostname -s` prints it
