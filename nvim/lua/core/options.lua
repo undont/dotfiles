@@ -22,6 +22,7 @@ function M.setup()
 
   vim.o.tabstop = 4
   vim.o.breakindent = true
+  vim.o.linebreak = true
 
   -- sources a trusted .nvim.lua from the working directory
   vim.o.exrc = true
