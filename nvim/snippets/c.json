@@ -8,5 +8,91 @@
       "#endif /* ifndef $1 */"
     ],
     "description": "#ifndef snippet"
+  },
+  "go-style struct": {
+    "prefix": "tys",
+    "body": [
+      "typedef struct ${1:Name} {",
+      "\t$0",
+      "} $1;"
+    ],
+    "description": "typedef struct"
+  },
+  "go-style func type": {
+    "prefix": "tyf",
+    "body": "typedef ${1:void} (*${2:Name})(${3:void});",
+    "description": "function pointer typedef"
+  },
+  "go-style const": {
+    "prefix": "co",
+    "body": "const ${1:int} ${2:name} = ${3:value};",
+    "description": "const"
+  },
+  "go-style error return": {
+    "prefix": "ir",
+    "body": [
+      "if (${1:status} < 0) {",
+      "\treturn ${2:-1};",
+      "}"
+    ],
+    "description": "early error return"
+  },
+  "go-style make": {
+    "prefix": "make",
+    "body": "${1:T} *${2:p} = calloc(${3:1}, sizeof(*$2));",
+    "description": "calloc"
+  },
+  "go-style print": {
+    "prefix": "fp",
+    "body": "printf(\"$1\\n\");",
+    "description": "printf"
+  },
+  "go-style printf": {
+    "prefix": "ff",
+    "body": "printf(\"$1\\n\", ${2:var});",
+    "description": "printf with args"
+  },
+  "go-style log": {
+    "prefix": "lp",
+    "body": "fprintf(stderr, \"$1\\n\");",
+    "description": "stderr print"
+  },
+  "go-style logf": {
+    "prefix": "lf",
+    "body": "fprintf(stderr, \"$1\\n\", ${2:var});",
+    "description": "stderr printf"
+  },
+  "go-style fori": {
+    "prefix": "fori",
+    "body": [
+      "for (${1:size_t} ${2:i} = ${3:0}; $2 < ${4:count}; $2++) {",
+      "\t$0",
+      "}"
+    ],
+    "description": "counted for"
+  },
+  "go-style ife": {
+    "prefix": "ife",
+    "body": [
+      "if (${1:condition}) {",
+      "\t$2",
+      "} else {",
+      "\t$0",
+      "}"
+    ],
+    "description": "if else"
+  },
+  "go-style main": {
+    "prefix": "pkgm",
+    "body": [
+      "#include <stdio.h>",
+      "",
+      "int main(void)",
+      "{",
+      "\t$0",
+      "\treturn 0;",
+      "}"
+    ],
+    "description": "main with stdio"
   }
 }

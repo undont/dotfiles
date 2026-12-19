@@ -1,0 +1,109 @@
+{
+  "go-style struct": {
+    "prefix": "tys",
+    "body": [
+      "struct ${1:Name} {",
+      "\t$0",
+      "};"
+    ],
+    "description": "struct"
+  },
+  "go-style func type": {
+    "prefix": "tyf",
+    "body": "using ${1:Name} = std::function<${2:void()}>;",
+    "description": "std::function alias"
+  },
+  "go-style const": {
+    "prefix": "co",
+    "body": "constexpr auto ${1:name} = ${2:value};",
+    "description": "constexpr"
+  },
+  "go-style method": {
+    "prefix": [
+      "meth",
+      "fum"
+    ],
+    "body": [
+      "${1:void} ${2:Class}::${3:method}($4) ${5:const} {",
+      "\t$0",
+      "}"
+    ],
+    "description": "out-of-class member definition"
+  },
+  "go-style map lookup": {
+    "prefix": "om",
+    "body": [
+      "if (auto it = ${1:map}.find(${2:key}); it != $1.end()) {",
+      "\t$0",
+      "}"
+    ],
+    "description": "find with init-statement"
+  },
+  "go-style make": {
+    "prefix": "make",
+    "body": "std::make_unique<${1:T}>($2)",
+    "description": "make_unique"
+  },
+  "go-style print": {
+    "prefix": "fp",
+    "body": "std::cout << \"$1\" << '\\n';",
+    "description": "cout line"
+  },
+  "go-style printf": {
+    "prefix": "ff",
+    "body": "std::printf(\"$1\\n\", ${2:var});",
+    "description": "printf with args"
+  },
+  "go-style log": {
+    "prefix": "lp",
+    "body": "std::cerr << \"$1\" << '\\n';",
+    "description": "cerr line"
+  },
+  "go-style logf": {
+    "prefix": "lf",
+    "body": "std::fprintf(stderr, \"$1\\n\", ${2:var});",
+    "description": "stderr printf"
+  },
+  "go-style fori": {
+    "prefix": "fori",
+    "body": [
+      "for (${1:size_t} ${2:i} = ${3:0}; $2 < ${4:count}; $2++) {",
+      "\t$0",
+      "}"
+    ],
+    "description": "counted for"
+  },
+  "go-style forr": {
+    "prefix": "forr",
+    "body": [
+      "for (${1:auto&} ${2:v} : ${3:collection}) {",
+      "\t$0",
+      "}"
+    ],
+    "description": "range for"
+  },
+  "go-style ife": {
+    "prefix": "ife",
+    "body": [
+      "if (${1:condition}) {",
+      "\t$2",
+      "} else {",
+      "\t$0",
+      "}"
+    ],
+    "description": "if else"
+  },
+  "go-style main": {
+    "prefix": "pkgm",
+    "body": [
+      "#include <iostream>",
+      "",
+      "int main()",
+      "{",
+      "\t$0",
+      "\treturn 0;",
+      "}"
+    ],
+    "description": "main with iostream"
+  }
+}
