@@ -121,6 +121,9 @@ function M.setup()
   -- typemod carries it to reference sites
   local function lsp_semantic_token_hls()
     vim.api.nvim_set_hl(0, '@lsp.type.variable', {})
+    -- tree-sitter-go parses `a[p.x]` as a generic instantiation and captures
+    -- `p` as @module, so go variables take their colour from gopls
+    vim.api.nvim_set_hl(0, '@lsp.type.variable.go', { link = '@variable' })
     vim.api.nvim_set_hl(0, '@lsp.typemod.variable.readonly', { link = '@constant' })
     local call = vim.api.nvim_get_hl(0, { name = '@function.call', link = false })
     vim.api.nvim_set_hl(0, '@lsp.typemod.variable.signature', { fg = call.fg, italic = true })

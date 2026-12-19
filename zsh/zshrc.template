@@ -48,3 +48,6 @@ fi
 #   export DEV_ROOT="$HOME/src"
 #   export PROJECTS_ROOT="$HOME/playground"
 #   export PROJECT_DIRS="$DEV_ROOT:$PROJECTS_ROOT"
+#
+# the prompt shows user@host on every machine but this one:
+#   export DOTFILES_MAIN_HOST="host"   # short hostname, as `hostname -s` prints it

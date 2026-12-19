@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.173] - 2026-12-18
+
+### Added
+
+- The prompt shows `user@host` on every machine except the one named by `DOTFILES_MAIN_HOST`. `zsh/dotfiles.zsh`, `zsh/zshrc.template`
+- Projects on TypeScript 7 use the native `tsc` language server, and others keep `ts_ls`. `nvim/lua/plugins/lsp.lua`
+- css and html format with prettier. `nvim/lua/plugins/conform.lua`
+- The dap args prompt completes file paths. `nvim/lua/features/dap-configs.lua`
+- `bf` expands to a go benchmark. `nvim/snippets/go.json`
+
+### Changed
+
+- Prompt colours come from the theme's terminal palette, so they follow a theme switch. `zsh/dotfiles.zsh`
+- The dap main package picker lists the current file's package first. `nvim/lua/features/dap-configs.lua`
+- A theme switch only themes the rex app on the same machine, not other rex hosts. `rex/lua/app-actions.lua`, `tmux/scripts/themes/reload-rex.sh`, `scripts/theme-switch`
+
+### Fixed
+
+- Go variables used as an index no longer take the module colour. `nvim/lua/core/autocmds.lua`
+- Terminal buffers no longer get a statuscolumn. `nvim/lua/plugins/statuscol.lua`
+- Go format verb highlights no longer error when a go file reloads. `nvim/lua/features/go-format-verbs.lua`
+
 ## [0.2.172] - 2026-12-11
 
 ### Added

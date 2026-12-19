@@ -22,6 +22,8 @@ return {
         -- cmd/msg/pager/dialog are ui2's windows, which exist before this loads. differ's
         -- windows set their own columns, which a late load would overwrite
         ft_ignore = { 'oil', 'cmd', 'msg', 'pager', 'dialog', 'differpanel', 'differhistory', 'differdiff' },
+        -- the TermOpen defaults clear every gutter option but 'statuscolumn'
+        bt_ignore = { 'terminal' },
         segments = {
           -- highest priority wins the cell: neotest, then dotnet, then diagnostics
           { sign = { name = { '.*' }, namespace = { '.*' }, colwidth = 2 }, click = 'v:lua.ScSa' },

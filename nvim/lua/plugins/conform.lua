@@ -53,7 +53,9 @@ return {
           typescript = true,
           typescriptreact = true,
           yaml = true,
+          css = true,
           cs = true,
+          html = true,
           swift = true,
         }
         return {
@@ -66,10 +68,12 @@ return {
         c = { 'clang_format' },
         cpp = { 'clang_format' },
         cs = { 'csharpier' },
+        css = { 'prettier' },
         objc = { 'clang_format' },
         objcpp = { 'clang_format' },
         swift = { 'swift_format' },
         go = { 'goimports', 'gofumpt' },
+        html = { 'prettier' },
         javascript = { 'prettier' },
         javascriptreact = { 'prettier' },
         json = { 'prettier' },

@@ -299,6 +299,36 @@ return {
       })
       vim.lsp.enable 'zls'
 
+      -- tsc (native ts 7 server) attaches only where the project's typescript is >= 7; ts_ls covers the rest
+      local function project_ts_major(bufnr)
+        local manifest = vim.fs.find('node_modules/typescript/package.json', {
+          upward = true,
+          path = vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr)),
+        })[1]
+        if not manifest then
+          return nil
+        end
+        local ok, pkg = pcall(vim.json.decode, table.concat(vim.fn.readfile(manifest), '\n'))
+        local version = ok and pkg.version and vim.version.parse(pkg.version)
+        return version and version.major
+      end
+
+      for name, wants_ts7 in pairs { tsc = true, ts_ls = false } do
+        local base = vim.lsp.config[name]
+        local base_root_dir = base.root_dir
+        vim.lsp.config(name, {
+          -- root_dir fills a binary cache that cmd reads, so both come from the same load of the config
+          cmd = base.cmd,
+          root_dir = function(bufnr, on_dir)
+            local is_ts7 = (project_ts_major(bufnr) or 0) >= 7
+            if is_ts7 == wants_ts7 then
+              base_root_dir(bufnr, on_dir)
+            end
+          end,
+        })
+      end
+      vim.lsp.enable 'tsc'
+
       local servers = {
         astro = {},
         basedpyright = {},
