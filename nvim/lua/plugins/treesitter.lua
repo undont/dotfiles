@@ -8,6 +8,7 @@ return {
     build = ':TSUpdate',
     config = function()
       local parsers = {
+        'asm',
         'astro',
         'bash',
         'c',
