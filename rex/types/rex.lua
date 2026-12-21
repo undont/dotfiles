@@ -291,6 +291,17 @@ function rex.client.queue(name, args) end
 ---@return table?, string?
 function rex.call(method, args) end
 
+rex.ui = {}
+
+-- asks in the command palette; actions only. nil, reason on no answer
+---@param spec { title: string, placeholder?: string, value?: string, confirm?: string, timeout?: number }
+---@return string?, string?
+function rex.ui.input(spec) end
+
+---@param spec { title: string, placeholder?: string, value?: string, confirm?: string, timeout?: number, items: (string|{ id: string, title?: string, subtitle?: string, icon?: string, detail?: string, selected?: boolean })[], multiple?: boolean, allow_other?: boolean }
+---@return string|string[]|{ text: string }|nil, string?
+function rex.ui.pick(spec) end
+
 rex.layout = {}
 
 ---@param spec { flavor: string|"com.superlogical.terminal.shell", label?: string, options?: { command?: string[], shell?: string, cwd?: string, initial_input?: string, exit?: { on_completion?: boolean } } }
