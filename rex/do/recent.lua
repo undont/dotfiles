@@ -31,6 +31,9 @@ local appended = 0
 local nav_history = cache .. "/nav/history"
 local nav_position = cache .. "/nav/position"
 local nav_current = cache .. "/nav/current"
+local nav_jumps = cache .. "/nav/jumps"
+-- how long after a nav.lua jump its events can still arrive
+local JUMP_SECONDS = 2
 local NAV_MAX = 100
 rex.exec({ "mkdir", "-p", cache .. "/nav" })
 
@@ -45,6 +48,18 @@ local function read_lines(path)
     end
     f:close()
     return lines
+end
+
+-- several quick jumps can be made before the first one's events arrive, when
+-- the position is already past its tab
+local function just_jumped_to(session)
+    for _, line in ipairs(read_lines(nav_jumps)) do
+        local time, target = line:match("^(%d+)\t(.*)$")
+        if target == host .. "\t" .. session and os.time() - tonumber(time) <= JUMP_SECONDS then
+            return true
+        end
+    end
+    return false
 end
 
 -- a visit after stepping back drops the forward entries, as in a browser.
@@ -177,7 +192,9 @@ local function record(session)
     if not window then
         return
     end
-    nav_visit(host .. "\t" .. session .. "\t" .. window)
+    if not just_jumped_to(session) then
+        nav_visit(host .. "\t" .. session .. "\t" .. window)
+    end
     if host ~= "" then
         return
     end
@@ -202,13 +219,16 @@ local function record(session)
 end
 
 rex.on("terminal.size_changed", function(_, ev)
-    -- a switch resizes every pane in the session at once; one visit is enough
+    -- a switch resizes every pane in the session at once; one visit is enough,
+    -- unless another host's session was shown in between
     local now = os.time()
-    if ev.session_id == last_session and now - last_seen < 2 then
+    local current = host .. "\t" .. ev.session_id
+    local still_shown = common.read_file(nav_current) == current
+    if still_shown and ev.session_id == last_session and now - last_seen < 2 then
         return
     end
     last_session, last_seen = ev.session_id, now
-    common.write_file(nav_current, host .. "\t" .. ev.session_id)
+    common.write_file(nav_current, current)
     record(ev.session_id)
 end)
 

@@ -83,6 +83,11 @@ beyond rex's built-in ones: pi (reported from `~/.ai`) and nvim, which
 `nvim/lua/features/rex-resume.lua` keeps a session file for under
 `~/.local/state/nvim/rex-sessions/`.
 
+In a Rex action, `rex.call` goes to the host of the session the key was pressed
+in, not the machine running the config. Use `hosts.call` and
+`hosts.show_session` (`rex/lua/hosts.lua`) for anything that can run over a
+session on another host, and test it from both sides.
+
 ### 2. Layered (repo-owned base + local override)
 
 The base config is owned by the repo and the tool also loads a user-owned local
@@ -108,7 +113,7 @@ The base takes one of two forms:
 | tmux        | `~/.config/tmux/local.conf`   | `source-file -q` at end of config                 |
 | ghostty     | `~/.config/ghostty/local`     | `config-file =` at end of config                  |
 | nvim        | `~/.config/nvim/local.lua`    | `dofile(local_config)` in init.lua                |
-| rex         | `~/.config/rex/local.lua`     | `dofile` at end of init.lua; returns `font_size`  |
+| rex         | `~/.config/rex/local.lua`     | `dofile` at end of init.lua; returns `font_size`, `project_dirs` |
 | lazygit     | `~/.config/lazygit/local.yml` | `LG_CONFIG_FILE="base,local"` env var             |
 | gh-dash     | `~/.config/gh-dash/local.yml` | `yq` deep-merge after `dotfiles theme` generation |
 

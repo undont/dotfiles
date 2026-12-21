@@ -3,7 +3,7 @@
 -- =============================================================================
 -- your personal rex settings; this file is yours, add anything you want.
 -- it is loaded AFTER the base config, so bindings here override the base.
--- the returned table carries values the base reads (font_size).
+-- the returned table carries values the base reads (font_size, project_dirs).
 --
 -- this file survives dotfiles update (it's gitignored).
 -- after making changes, reload with: cmd+shift+r
@@ -13,5 +13,6 @@ local M = {}
 
 -- examples:
 --   M.font_size = 15
+--   M.project_dirs = { "~/private/notes", "~/work/acme", pi = { "~/homelab" } }
 
 return M

@@ -90,14 +90,6 @@ function M.sessions()
     return rex.call("session.list", {}).sessions
 end
 
----@param host? string a rex.servers() label; nil or "" for the server this script calls
-function M.api(host)
-    if not host or host == "" then
-        return rex
-    end
-    return rex.server(host)
-end
-
 -- a script only reads the sessions it's attached to; attaching returns the view
 function M.view(session_id)
     local attached = rex.session.attach({ session_id = session_id })
@@ -193,26 +185,19 @@ function M.tab_name(session_id, window)
     return name ~= "" and name or label
 end
 
--- the app's client on a host: an action passes the app's id on the server
--- that ran it, and another host knows the same app by another id: the app with
--- the same label, else the app showing the session, else any app
--- (local_client in bash/_lib.sh picks the same way)
-local clients = {}
+-- the app's client on this server: the one the action passed, but an action run
+-- on another host passes that host's id, so else the app with the same label,
+-- the app showing the session, or any app (local_client in bash/_lib.sh picks
+-- the same way)
+local app_client
 
----@param host? string
----@param session_id? string
-function M.client_for(host, session_id)
-    host = host or ""
-    if clients[host] then
-        return clients[host]
+---@param session_id string
+local function client_for(session_id)
+    if app_client then
+        return app_client
     end
     local label = os.getenv("PICK_CLIENT_LABEL") or ""
-    for _, client in ipairs(rex.call("client.list", {}).clients or {}) do
-        if client.client_id == M.client and client.info and client.info.label then
-            label = client.info.label
-        end
-    end
-    local list = M.api(host).call("client.list", {})
+    local list = rex.call("client.list", {})
     local apps, found = {}, nil
     for _, client in ipairs(list and list.clients or {}) do
         if client.client_id == M.client then
@@ -233,17 +218,15 @@ function M.client_for(host, session_id)
             end
         end
     end
-    clients[host] = found or (apps[1] and apps[1].client_id) or M.client
-    return clients[host]
+    app_client = found or (apps[1] and apps[1].client_id) or M.client
+    return app_client
 end
 
 -- show a session, and optionally one of its windows, in the client that opened the picker.
 -- the app ignores the server-side focus of a new window, so the client is told
----@param host? string the session's host, when it isn't the server this script calls
-function M.show_in_client(session_id, window_id, host)
+function M.show_in_client(session_id, window_id)
     local args = { session_id = session_id, window_id = window_id }
-    M.api(host)
-        .call("client.perform", { client_id = M.client_for(host, session_id), action = "session.select", args = args })
+    rex.call("client.perform", { client_id = client_for(session_id), action = "session.select", args = args })
 end
 
 -- focus the origin pane again: if the popup still has focus when its layer
