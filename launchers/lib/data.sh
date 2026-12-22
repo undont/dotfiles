@@ -13,8 +13,8 @@
 [[ -n "${_LAUNCHER_DATA_SH_LOADED:-}" ]] && return 0
 _LAUNCHER_DATA_SH_LOADED=1
 
-# shellcheck source=tmux/scripts/_lib/common.sh
-source "${BASH_SOURCE%/*}/../../tmux/scripts/_lib/common.sh"
+# shellcheck source=scripts/_lib/picker.sh
+source "${BASH_SOURCE%/*}/../../scripts/_lib/picker.sh"
 
 # usage: launcher_file NAME
 launcher_file() {

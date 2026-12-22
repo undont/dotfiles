@@ -80,7 +80,7 @@ function M.gradient(lines, from, to)
     return painted
 end
 
--- print_dotfiles_logo in tmux/scripts/_lib/common.sh
+-- print_dotfiles_logo in scripts/_lib/picker.sh
 local LOGO = {
     [[     _       _    __ _ _]],
     [[  __| | ___ | |_ / _(_) | ___  ___]],

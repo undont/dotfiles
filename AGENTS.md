@@ -185,8 +185,9 @@ A launcher is a TOML file: repo ones in `launchers/*.toml`, user ones in
 name). The schema is documented in `launchers/launcher.toml.template`. The
 code serves both tmux and Rex, so it lives beside the data rather than under
 `tmux/`: scripts in `launchers/bin/`, libraries in `launchers/lib/`, tests in
-`launchers/tests/` (they source `tmux/scripts/_lib/common.sh` and `ui.sh` and
-the tmux test helpers).
+`launchers/tests/` (they use the tmux test helpers). They share `scripts/_lib/picker.sh`
+with the tmux and Rex pickers; only `launchers/lib/tmux.sh` loads from `tmux/`,
+and `backend.sh` loads only the active backend.
 
 - `launchers/lib/data.sh` loads, validates, resolves (root,
   worktree instance, focus) and writes launcher files. A file has at most one

@@ -337,7 +337,7 @@ macos-option-as-alt = left"
         lap "reload ghostty"
 
         # themes a rex app on this machine; skipped when rex is absent
-        "$DOTFILES_ROOT/tmux/scripts/themes/reload-rex.sh" "$theme_name" "$theme_file"
+        "$DOTFILES_ROOT/scripts/reload-rex.sh" "$theme_name" "$theme_file"
         lap "reload rex"
 
         if [[ -f "$DOTFILES_ROOT/tmux/scripts/themes/reload-fzf.sh" ]]; then

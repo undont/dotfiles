@@ -4,9 +4,7 @@
 
 # ~/.config/rex links to the repo's rex/, so -P resolves to the repo root
 # shellcheck source=/dev/null
-source "$(cd -P "${BASH_SOURCE%/*}/../.." && pwd)/tmux/scripts/_lib/common.sh"
-# shellcheck source=/dev/null
-source "$DOTFILES_ROOT/tmux/scripts/_lib/ui.sh"
+source "$(cd -P "${BASH_SOURCE%/*}/../.." && pwd)/scripts/_lib/picker.sh"
 load_fzf_theme
 
 # scripts run by rex.exec get the server's environment, which may not have rex

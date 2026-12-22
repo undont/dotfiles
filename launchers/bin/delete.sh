@@ -11,10 +11,8 @@ set -euo pipefail
 
 SCRIPT_DIR="${BASH_SOURCE%/*}"
 
-# shellcheck source=tmux/scripts/_lib/common.sh
-source "$SCRIPT_DIR/../../tmux/scripts/_lib/common.sh"
-# shellcheck source=tmux/scripts/_lib/ui.sh
-source "$SCRIPT_DIR/../../tmux/scripts/_lib/ui.sh"
+# shellcheck source=scripts/_lib/picker.sh
+source "$SCRIPT_DIR/../../scripts/_lib/picker.sh"
 
 load_fzf_theme
 

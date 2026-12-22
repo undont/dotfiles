@@ -65,3 +65,9 @@ Full `cd` + `pwd` ensures absolute paths when tests are invoked from different d
 - Output functions (error, warn, info, success, print_header, print_step)
 - Platform detection (is_macos, get_homebrew_prefix)
 - Preset validation (should_install)
+
+**`scripts/_lib/picker.sh`**: helpers for the interactive scripts in `tmux/`, `rex/` and `launchers/`
+
+- Theme colours (load_fzf_theme, hex_fg), messages, dialog boxes (show_visual_confirm, show_notification)
+- Launcher and theme paths, and the `tmux` wrapper that respects `TMUX_TEST_SOCKET`
+- `tmux/scripts/_lib/common.sh` loads it; `rex/` and `launchers/` source it directly and load nothing from `tmux/` when run in rex
