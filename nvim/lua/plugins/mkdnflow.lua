@@ -89,7 +89,7 @@ return {
             if lists.hasListType(vim.api.nvim_get_current_line()) then
               lists.newListItem(true, false, true, 'i')
             else
-              vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(MiniPairs.cr(), true, true, true), 'ni', false)
+              vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(require('mini.pairs').cr(), true, true, true), 'ni', false)
             end
           end, { buffer = ev.buf, silent = true, desc = 'Continue list item' })
 
