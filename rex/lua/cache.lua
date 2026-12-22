@@ -19,11 +19,17 @@ function M.read_lines(name)
 end
 
 ---@param name string
+---@param text string
+function M.write(name, text)
+    local f = assert(io.open(DIR .. name, "w"))
+    f:write(text)
+    f:close()
+end
+
+---@param name string
 ---@param lines string[]
 function M.write_lines(name, lines)
-    local f = assert(io.open(DIR .. name, "w"))
-    f:write(table.concat(lines, "\n"), "\n")
-    f:close()
+    M.write(name, table.concat(lines, "\n") .. "\n")
 end
 
 return M
