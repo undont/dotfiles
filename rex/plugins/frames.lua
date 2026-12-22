@@ -51,6 +51,17 @@ function M.hints_width(hints)
     return width
 end
 
+-- the hints that fit, leaving out the first ones first
+---@param hints { key: string, label: string }[]
+---@param width integer
+---@return { key: string, label: string }[]
+function M.fitting(hints, width)
+    while M.hints_width(hints) > width and #hints > 1 do
+        table.remove(hints, 1)
+    end
+    return hints
+end
+
 ---@param hints { key: string, label: string }[]
 function M.centred_hints(frame, hints)
     local left = math.max(0, math.floor((frame.width - M.hints_width(hints)) / 2))

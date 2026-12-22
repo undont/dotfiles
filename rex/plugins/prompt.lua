@@ -8,9 +8,13 @@ local M = {}
 local WIDTH = 56
 local LIST_ROWS = 10
 local HINTS = {
-    confirm = { { key = "y/space/enter", label = "yes" }, { key = "n", label = "no" } },
+    confirm = { { key = "y/space/enter", label = "yes" }, { key = "n/q/esc", label = "no" } },
     input = { { key = "enter", label = "ok" }, { key = "esc", label = "cancel" } },
-    choose = { { key = "j/k", label = "move" }, { key = "enter", label = "pick" }, { key = "q", label = "cancel" } },
+    choose = {
+        { key = "j/k", label = "move" },
+        { key = "space/enter", label = "pick" },
+        { key = "q/esc", label = "cancel" },
+    },
     notice = { { key = "any key", label = "close" } },
 }
 

@@ -45,11 +45,18 @@ source "${BASH_SOURCE%/*}/data.sh"
 declare -ga win_panes=() win_layouts=() win_autonames=() win_dirs=()
 declare -gA pane_cmds=() pane_dirs=()
 
-# copy a user launcher to LAUNCHER_BACKUPS before it's rewritten, replacing
-# the previous copy
+# copy a user launcher to LAUNCHER_BACKUPS before it's rewritten: <name>.toml is
+# the newest of five, then <name>.toml.1 to .4
 backup_launcher() {
+    local backup="$LAUNCHER_BACKUPS/${1##*/}" i
     mkdir -p "$LAUNCHER_BACKUPS"
-    cp "$1" "$LAUNCHER_BACKUPS/${1##*/}"
+    # saving twice in a row without a change would push an older one out
+    cmp -s "$1" "$backup" && return 0
+    for i in 3 2 1; do
+        [[ -f "$backup.$i" ]] && command mv -f "$backup.$i" "$backup.$((i + 1))"
+    done
+    [[ -f "$backup" ]] && command mv -f "$backup" "$backup.1"
+    command cp "$1" "$backup"
 }
 
 # where a pane of a rich window sits, from the split that created it:
@@ -264,7 +271,8 @@ launcher_state_json() {
 # usage: launcher_state_json_for FILE [SESSION]
 #
 # with SESSION, the session the state was captured from, a command written
-# with {SESSION} stays written that way where it expands to the captured one
+# with {SESSION} stays written that way where it expands to the captured one,
+# and a window FILE leaves unnamed stays so while the capture's is auto-named
 # shellcheck disable=SC2016 # jq source
 launcher_state_json_for() {
     local new
@@ -286,7 +294,10 @@ launcher_state_json_for() {
         reduce ($old | paths(strings) | select(.[-1] == "cmd")) as $p (.;
             ($old | getpath($p)) as $c |
             if $session != "" and ($c | contains("{SESSION}")) and getpath($p) == ($c | expand_cmd($session))
-            then setpath($p; $c) else . end)' <<<"$new"
+            then setpath($p; $c) else . end) |
+        reduce ($old.window // [] | to_entries[] | select(.value | has("name") | not) | .key) as $i (.;
+            if $session != "" and .window[$i].auto_rename == true
+            then del(.window[$i].name, .window[$i].auto_rename) else . end)' <<<"$new"
 }
 
 # usage: write_launcher FILE [SESSION]   (SESSION as for launcher_state_json_for)

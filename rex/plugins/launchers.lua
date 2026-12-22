@@ -22,6 +22,7 @@ local theme = require("plugins.theme")
 ---@field look picklist.Look
 ---@field keys table<string, fun(self: table, item?: picklist.Item)>
 ---@field needs_no_row? table<string, boolean>
+---@field cancelled? fun() runs after q or esc leaves it
 
 local style = rex.tui.style
 local TITLE, WARNING = style({ fg = 2, bold = true }), style({ fg = 3 })
@@ -73,15 +74,19 @@ local function after_message(self, message, run)
     end)
 end
 
----@param env string[] NAME=value
+---@class launchers.Input
+---@field env? string[] NAME=value
+---@field stdin? string
+
+---@param input launchers.Input
 ---@param ... string query.sh's arguments
 ---@return string? output, string? err
-local function query(env, ...)
-    local command = { "/usr/bin/env", unpack(env) }
+local function query(input, ...)
+    local command = { "/usr/bin/env", unpack(input.env or {}) }
     for _, arg in ipairs(common.repo_script("launchers/bin/query.sh", ...)) do
         table.insert(command, arg)
     end
-    local result, err = rex.exec(command)
+    local result, err = rex.exec(command, { stdin = input.stdin })
     if not result then
         return nil, tostring(err)
     end
@@ -104,7 +109,7 @@ local function launch(self, launcher, folder, session)
         end
         -- before the app moves on, as in focus.jump
         focus.origin(self)
-        local _, err = query(env, "launch", launcher.name, folder)
+        local _, err = query({ env = env }, "launch", launcher.name, folder)
         if err then
             rex.call("session.focus_block", { session_id = self.options.session, block_id = self.id })
             prompt.notice(self, "Can't start " .. launcher.name, err)
@@ -310,10 +315,12 @@ local function show_folders(self, launcher)
     end)
 end
 
--- reads the launchers again, with the same one selected
+-- reads the launchers again
 ---@param self table
-local function load(self)
+---@param name? string the one to select, the selected one when nil
+local function load(self, name)
     local selected = picklist.selected(self)
+    name = name or selected and selected.name
     local output, err = query({}, "list")
     if not output then
         prompt.notice(self, "Launchers", err)
@@ -324,7 +331,7 @@ local function load(self)
         item.text = item.name .. " " .. item.description
     end
     picklist.set(self, items, function(item)
-        return selected ~= nil and item.name == selected.name
+        return item.name == name
     end)
 end
 
@@ -336,6 +343,142 @@ local function run(self, launcher)
     else
         launch(self, launcher)
     end
+end
+
+---@class launchers.Capture
+---@field rows string
+---@field session string
+---@field name string the one to offer
+---@field dir string
+---@field worktrees string
+---@field windows { name: string, commands: string[] }[]
+---@field notes string[]
+
+---@param self table
+---@param capture launchers.Capture
+---@param name string
+local function write(self, capture, name)
+    after_message(self, "Saving " .. name .. "…", function()
+        local _, err = query({ stdin = capture.rows }, "save", name)
+        if err then
+            prompt.notice(self, "Can't save " .. name, err)
+            return
+        end
+        while #self.cache.screens > 1 do
+            back(self)
+        end
+        load(self, name)
+    end)
+end
+
+-- what saving over a launcher changes in its file
+---@param self table
+---@param capture launchers.Capture
+---@param found { name: string, changes: string[], backup: string }
+---@param again fun()
+local function show_changes(self, capture, found, again)
+    local function save()
+        write(self, capture, found.name)
+    end
+    push(self, {
+        look = {
+            heading = {
+                { TITLE("Save over '" .. found.name .. "'?") },
+                { frames.DIM("Its folder, worktrees, description, instance setting and comments stay.") },
+                { frames.DIM("The original is copied to " .. found.backup .. ".") },
+            },
+            columns = { {} },
+            cells = function(item)
+                return { item.text }
+            end,
+            moves = MOVES,
+            hints = { { key = "y/space/enter", label = "save" } },
+        },
+        keys = { enter = save, space = save, y = save },
+        needs_no_row = { enter = true, space = true, y = true },
+        cancelled = again,
+    })
+    local items = {}
+    for _, change in ipairs(#found.changes > 0 and found.changes or { "Nothing in the file changes." }) do
+        table.insert(items, { text = change })
+    end
+    picklist.set(self, items)
+end
+
+---@param self table
+---@param capture launchers.Capture
+---@param value string
+local function ask_save_name(self, capture, value)
+    prompt.input(self, "Save '" .. capture.session .. "' as", value, function(typed)
+        local function again()
+            ask_save_name(self, capture, typed)
+        end
+        after_message(self, "Checking…", function()
+            local output, err = query({ stdin = capture.rows }, "check", typed == "" and " " or typed)
+            local found = output and rex.json.decode(output)
+            if not found then
+                prompt.notice(self, "Save", err, again)
+            elseif found.name == "" then
+                prompt.notice(self, "Save", "Type a name with letters or numbers.", again)
+            elseif found.state == "builtin" then
+                prompt.notice(self, "Save", "'" .. found.name .. "' is part of the dotfiles repo.", again)
+            elseif found.state == "update" then
+                show_changes(self, capture, found, again)
+            else
+                write(self, capture, found.name)
+            end
+        end)
+    end)
+end
+
+-- what the session this was opened over would be saved as
+---@param self table
+local function show_capture(self)
+    after_message(self, "Reading the session…", function()
+        local env = { "LAUNCHER_BACKEND=rex", "PICK_ORIGIN_BLOCK=" .. self.options.block }
+        local label = common.session_label(self.options.session) or ""
+        local output, err = query({ env = env }, "capture", label)
+        if not output then
+            prompt.notice(self, "Can't read the session", err)
+            return
+        end
+        local capture = rex.json.decode(output)
+        local heading = {
+            { TITLE("Save session '" .. capture.session .. "' as a launcher") },
+            { frames.DIM("folder  "), capture.dir },
+        }
+        if capture.worktrees ~= "" then
+            table.insert(heading, { frames.DIM("worktrees  "), capture.worktrees })
+        end
+        for _, note in ipairs(capture.notes) do
+            table.insert(heading, { WARNING(note) })
+        end
+        local function name_it()
+            ask_save_name(self, capture, capture.name)
+        end
+        push(self, {
+            look = {
+                heading = heading,
+                columns = { { max_width = 24 }, {} },
+                cells = function(item)
+                    return { item.name, item.commands }
+                end,
+                moves = MOVES,
+                hints = { { key = "space/enter", label = "name it and save" } },
+            },
+            keys = { enter = name_it, space = name_it },
+        })
+        local items = {}
+        for _, window in ipairs(capture.windows) do
+            local commands = {}
+            for i, command in ipairs(window.commands) do
+                commands[i] = command ~= "" and command or "shell"
+            end
+            local text = table.concat(commands, " · ")
+            table.insert(items, { text = window.name .. " " .. text, name = window.name, commands = text })
+        end
+        picklist.set(self, items)
+    end)
 end
 
 local function delete(self, launcher)
@@ -372,9 +515,14 @@ rex.block_type({
                     return { launcher.name, frames.DIM(launcher.description), source }
                 end,
                 moves = MOVES,
-                hints = { { key = "space/enter", label = "start" }, { key = "x", label = "delete" } },
+                hints = {
+                    { key = "space/enter", label = "start" },
+                    { key = "s", label = "save this session" },
+                    { key = "x", label = "delete" },
+                },
             },
-            keys = { enter = run, space = run, x = delete },
+            keys = { enter = run, space = run, s = show_capture, x = delete },
+            needs_no_row = { s = true },
         })
         after_message(self, "Loading…", function()
             load(self)
@@ -389,7 +537,12 @@ rex.block_type({
             prompt.key(self, ev)
         else
             local top = screen(self)
-            picklist.key(self, ev, top.keys, back, top.needs_no_row)
+            picklist.key(self, ev, top.keys, function()
+                back(self)
+                if top.cancelled then
+                    top.cancelled()
+                end
+            end, top.needs_no_row)
         end
         if not self.cache.closed then
             self:redraw()

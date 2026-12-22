@@ -378,7 +378,7 @@ end
 local function draw_footer(self, frame)
     local hints = {
         { key = "j/k", label = "move" },
-        { key = "enter", label = "jump" },
+        { key = "space/enter", label = "jump" },
         { key = "/", label = "search" },
         { key = "[/]", label = "view" },
     }
@@ -388,8 +388,8 @@ local function draw_footer(self, frame)
         end
     end
     table.insert(hints, { key = "t", label = self.cache.whole_tab and "pane only" or "whole tab" })
-    table.insert(hints, { key = "q", label = "close" })
-    frames.centred_hints(frame, hints)
+    table.insert(hints, { key = "q/esc", label = "close" })
+    frames.centred_hints(frame, frames.fitting(hints, frame.width))
 end
 
 local function draw(self, frame)

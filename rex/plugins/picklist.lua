@@ -163,10 +163,7 @@ local function draw_footer(frame, look)
     end
     table.insert(hints, { key = "/", label = look.search_label or "search" })
     table.insert(hints, { key = "q/esc", label = "close" })
-    while frames.hints_width(hints) > frame.width and #hints > 1 do
-        table.remove(hints, 1)
-    end
-    frames.centred_hints(frame, hints)
+    frames.centred_hints(frame, frames.fitting(hints, frame.width))
 end
 
 ---@param self table
