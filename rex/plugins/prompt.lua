@@ -8,7 +8,7 @@ local M = {}
 local WIDTH = 56
 local LIST_ROWS = 10
 local HINTS = {
-    confirm = { { key = "y", label = "yes" }, { key = "n", label = "no" } },
+    confirm = { { key = "y/space", label = "yes" }, { key = "n", label = "no" } },
     input = { { key = "enter", label = "ok" }, { key = "esc", label = "cancel" } },
     choose = { { key = "j/k", label = "move" }, { key = "enter", label = "pick" }, { key = "q", label = "cancel" } },
     notice = { { key = "any key", label = "close" } },
@@ -52,7 +52,7 @@ local MOVES = { j = 1, down = 1, ["ctrl+j"] = 1, k = -1, up = -1, ["ctrl+k"] = -
 local KEYS = {}
 
 function KEYS.confirm(self, prompt, ev)
-    if ev.key == "y" then
+    if ev.key == "y" or ev.key == "space" then
         self.cache.prompt = nil
         prompt.done()
     elseif ev.key == "n" or ev.key == "q" or ev.key == "esc" then
