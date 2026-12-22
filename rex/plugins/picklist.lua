@@ -18,6 +18,8 @@ local MIN_LIST_ROWS = 12
 ---@field moves { key: string, label: string }[] left out of a narrow footer first
 ---@field hints { key: string, label: string }[]
 ---@field art? string[]
+---@field heading? table[][] lines of spans above the rows
+---@field search_label? string
 ---@field message? string shown in place of the footer
 
 M.MOVES = {
@@ -115,9 +117,10 @@ end
 
 ---@param self table
 ---@param ev rex.KeyEvent
----@param keys table<string, fun(self: table, item: picklist.Item)> only enter's works in a search
+---@param keys table<string, fun(self: table, item?: picklist.Item)> only enter's works in a search
 ---@param close fun(self: table) for q and esc
-function M.key(self, ev, keys, close)
+---@param needs_no_row? table<string, boolean> the keys that run without a selected row
+function M.key(self, ev, keys, close, needs_no_row)
     local list = self.cache.list
     if ALWAYS[ev.key] then
         ALWAYS[ev.key](list)
@@ -125,7 +128,7 @@ function M.key(self, ev, keys, close)
         search_key(list, ev)
     elseif keys[ev.key] then
         local item = M.selected(self)
-        if item then
+        if item or needs_no_row and needs_no_row[ev.key] then
             keys[ev.key](self, item)
         end
     elseif ev.key == "q" or ev.key == "esc" then
@@ -158,7 +161,7 @@ local function draw_footer(frame, look)
             table.insert(hints, hint)
         end
     end
-    table.insert(hints, { key = "/", label = "search" })
+    table.insert(hints, { key = "/", label = look.search_label or "search" })
     table.insert(hints, { key = "q/esc", label = "close" })
     while frames.hints_width(hints) > frame.width and #hints > 1 do
         table.remove(hints, 1)
@@ -179,6 +182,11 @@ function M.draw(self, frame, look)
     if look.art and area.height - #look.art - 1 >= MIN_LIST_ROWS then
         local art, rest = area:cut_top(#look.art + 1)
         frames.lines(art, ansi.lines(table.concat(look.art, "\n")))
+        area = rest
+    end
+    if look.heading then
+        local heading, rest = area:cut_top(#look.heading + 1)
+        frames.lines(heading, look.heading)
         area = rest
     end
     list.rows = math.max(1, area.height)

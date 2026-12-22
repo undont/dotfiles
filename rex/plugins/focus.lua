@@ -3,7 +3,8 @@
 local M = {}
 
 -- focus leaves this block before it closes, or rex picks the pane to focus
-local function focus_origin(self)
+---@param self table
+function M.origin(self)
     local origin = self.options
     if origin.block then
         rex.call("session.focus_block", { session_id = origin.session, block_id = origin.block })
@@ -18,7 +19,7 @@ end
 
 ---@param self table
 function M.back(self)
-    focus_origin(self)
+    M.origin(self)
     M.close(self)
 end
 
@@ -43,7 +44,7 @@ end
 ---@param window_id? string
 ---@param block_id? string the tab's last focused pane when nil
 function M.jump(self, session_id, window_id, block_id)
-    focus_origin(self)
+    M.origin(self)
     M.select(self, session_id, window_id)
     -- session.select focuses the tab's last focused pane, so this comes after it
     if block_id then

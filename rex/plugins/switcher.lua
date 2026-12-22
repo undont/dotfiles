@@ -6,6 +6,7 @@
 package.path = os.getenv("HOME") .. "/.config/rex/do/?.lua;" .. package.path
 
 require("plugins.confirm")
+require("plugins.launchers")
 require("plugins.scrollback")
 require("plugins.themes")
 local ansi = require("plugins.ansi")

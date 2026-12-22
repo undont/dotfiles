@@ -28,18 +28,21 @@ launcher_file() {
     return 1
 }
 
-# "<name>\t<value of KEY>" for each launcher file in DIR, in one yq run when
+# "<name>\t<value of KEY>..." for each launcher file in DIR, in one yq run when
 # every file parses; a file that isn't valid TOML is skipped
-# usage: launcher_field DIR KEY
+# usage: launcher_field DIR KEY...
 # shellcheck disable=SC2016 # yq source
 launcher_field() {
-    local files=() file
-    for file in "$1"/*.toml; do
+    local dir="$1" files=() file key rows
+    shift
+    for file in "$dir"/*.toml; do
         [[ -f "$file" ]] && files+=("$file")
     done
     [[ ${#files[@]} -gt 0 ]] || return 0
-    local query='(filename | sub(".*/"; "") | sub("\\.toml$"; "")) + "\t" + (.'"$2"' // "" | sub("\n"; " "))'
-    local rows
+    local query='(filename | sub(".*/"; "") | sub("\\.toml$"; ""))'
+    for key in "$@"; do
+        query+=' + "\t" + (.'"$key"' // "" | sub("\n"; " "))'
+    done
     if rows=$(yq -p toml -o yaml "$query" "${files[@]}" 2>/dev/null); then
         printf '%s\n' "$rows"
         return
@@ -47,6 +50,48 @@ launcher_field() {
     for file in "${files[@]}"; do
         yq -p toml -o yaml "$query" "$file" 2>/dev/null || true
     done
+}
+
+# every launcher with a description, most recently used first, then by name. a
+# user launcher hides a repo one of the same name
+# rows are name, source (user or system), session, instance and description
+launchers_in_order() {
+    local name session instance description entry i
+    local -A entries=() listed=()
+    local -a history=() names=()
+    while IFS=$'\x1f' read -r name session instance description; do
+        [[ -n "$description" ]] || continue
+        entries[$name]="$name"$'\t'user$'\t'"$session"$'\t'"$instance"$'\t'"$description"
+    done < <(launcher_field "$USER_LAUNCHERS" session instance description | tr '\t' '\037')
+    while IFS=$'\x1f' read -r name session instance description; do
+        [[ -n "$description" && -z "${entries[$name]:-}" ]] || continue
+        entries[$name]="$name"$'\t'system$'\t'"$session"$'\t'"$instance"$'\t'"$description"
+    done < <(launcher_field "$DOTFILES_LAUNCHERS" session instance description | tr '\t' '\037')
+
+    [[ -f "$LAUNCHER_HISTORY" ]] && mapfile -t history <"$LAUNCHER_HISTORY"
+    for ((i = ${#history[@]} - 1; i >= 0; i--)); do
+        names+=("${history[i]}")
+    done
+    while IFS= read -r name; do
+        names+=("$name")
+    done < <(printf '%s\n' "${!entries[@]}" | sort)
+    for name in "${names[@]}"; do
+        [[ -n "$name" && -z "${listed[$name]:-}" ]] || continue
+        entry="${entries[$name]:-}"
+        [[ -n "$entry" ]] || continue
+        listed[$name]=1
+        printf '%s\n' "$entry"
+    done
+}
+
+# note a launch for the order above
+# usage: record_launch NAME
+record_launch() {
+    mkdir -p "$(dirname "$LAUNCHER_HISTORY")"
+    printf '%s\n' "$1" >>"$LAUNCHER_HISTORY"
+    if [[ $(wc -l <"$LAUNCHER_HISTORY") -gt 100 ]]; then
+        tail -100 "$LAUNCHER_HISTORY" >"$LAUNCHER_HISTORY.tmp" && mv "$LAUNCHER_HISTORY.tmp" "$LAUNCHER_HISTORY"
+    fi
 }
 
 # {SESSION} in a command is the session name in capitals (dana-1234 ->

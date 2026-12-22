@@ -41,8 +41,9 @@ REX
 chmod +x "$TEST_DIR/bin/rex"
 
 in_copy() {
-    env -u TMUX PATH="$TEST_DIR/bin:$PATH" REX_LOG="$TEST_DIR/rex.log" PICK_CLIENT=app \
-        LAUNCHER_BACKEND=rex XDG_CONFIG_HOME="$TEST_DIR/config" "$@"
+    env -u TMUX -u DEV_ROOT -u PROJECTS_ROOT PATH="$TEST_DIR/bin:$PATH" REX_LOG="$TEST_DIR/rex.log" PICK_CLIENT=app \
+        LAUNCHER_BACKEND=rex XDG_CONFIG_HOME="$TEST_DIR/config" XDG_DATA_HOME="$TEST_DIR/data" \
+        XDG_CACHE_HOME="$TEST_DIR/cache" "$@"
 }
 
 section "Rex without tmux/"
@@ -60,6 +61,19 @@ if output=$(in_copy bash "$COPY/launchers/bin/list.sh" 2>&1) && [[ "$output" == 
 else
     fail "list.sh should list launchers (got: $output)"
 fi
+
+assert_equals "query.sh lists launchers as JSON" \
+    '{"name":"acme","source":"user","session":"acme","instance":"","description":"acme"}' \
+    "$(in_copy bash "$COPY/launchers/bin/query.sh" list | jq -c '.[] | select(.name == "acme")')"
+in_copy bash "$COPY/launchers/bin/query.sh" launch btop >/dev/null 2>&1 || true
+assert_equals "a launch puts its launcher first" "btop" \
+    "$(in_copy bash "$COPY/launchers/bin/query.sh" list | jq -r '.[0].name')"
+
+mkdir -p "$TEST_DIR/cache/zsh" "$TEST_DIR/projects/one"
+printf "export DEV_ROOT='%s'\nexport PROJECT_DIRS='%s'\n" "$TEST_DIR" "$TEST_DIR/projects" >"$TEST_DIR/cache/zsh/project-env.sh"
+assert_equals "query.sh lists the project folders and roots" "$TEST_DIR/projects/one DEV_ROOT" \
+    "$(in_copy env -u PROJECT_DIRS bash "$COPY/launchers/bin/query.sh" folders |
+        jq -r '"\(.folders[0]) \(.roots[0].name)"')"
 
 for script in run capture picker save delete duplicate settings new new-dir prompt; do
     # the libraries a script sources, without running it

@@ -8,7 +8,7 @@ local M = {}
 local WIDTH = 56
 local LIST_ROWS = 10
 local HINTS = {
-    confirm = { { key = "y/space", label = "yes" }, { key = "n", label = "no" } },
+    confirm = { { key = "y/space/enter", label = "yes" }, { key = "n", label = "no" } },
     input = { { key = "enter", label = "ok" }, { key = "esc", label = "cancel" } },
     choose = { { key = "j/k", label = "move" }, { key = "enter", label = "pick" }, { key = "q", label = "cancel" } },
     notice = { { key = "any key", label = "close" } },
@@ -18,26 +18,29 @@ local HINTS = {
 ---@param title string
 ---@param message string
 ---@param on_yes fun()
-function M.confirm(self, title, message, on_yes)
-    self.cache.prompt = { kind = "confirm", title = title, message = message, done = on_yes }
+---@param on_cancel? fun()
+function M.confirm(self, title, message, on_yes, on_cancel)
+    self.cache.prompt = { kind = "confirm", title = title, message = message, done = on_yes, cancelled = on_cancel }
 end
 
 ---@param self table
 ---@param title string
 ---@param message string an error from an action is shown without rex's wrapping
-function M.notice(self, title, message)
+---@param on_close? fun()
+function M.notice(self, title, message, on_close)
     message = message:match('^stream response ".-" failed: (.*) %(status=%d+ code=[%w_]+%)$') or message
-    self.cache.prompt = { kind = "notice", title = title, message = message }
+    self.cache.prompt = { kind = "notice", title = title, message = message, cancelled = on_close }
 end
 
 ---@param self table
 ---@param title string
 ---@param value string
 ---@param on_submit fun(text: string)
-function M.input(self, title, value, on_submit)
+---@param on_cancel? fun()
+function M.input(self, title, value, on_submit, on_cancel)
     local field = rex.tui.field({})
     field:insert(value)
-    self.cache.prompt = { kind = "input", title = title, field = field, done = on_submit }
+    self.cache.prompt = { kind = "input", title = title, field = field, done = on_submit, cancelled = on_cancel }
 end
 
 ---@param self table
@@ -52,17 +55,25 @@ local MOVES = { j = 1, down = 1, ["ctrl+j"] = 1, k = -1, up = -1, ["ctrl+k"] = -
 
 local KEYS = {}
 
-function KEYS.confirm(self, prompt, ev)
-    if ev.key == "y" or ev.key == "space" then
-        self.cache.prompt = nil
-        prompt.done()
-    elseif ev.key == "n" or ev.key == "q" or ev.key == "esc" then
-        self.cache.prompt = nil
+-- back to the switcher or list, or to the prompt before this one
+local function cancel(self, prompt)
+    self.cache.prompt = nil
+    if prompt.cancelled then
+        prompt.cancelled()
     end
 end
 
-function KEYS.notice(self)
-    self.cache.prompt = nil
+function KEYS.confirm(self, prompt, ev)
+    if ev.key == "y" or ev.key == "space" or ev.key == "enter" then
+        self.cache.prompt = nil
+        prompt.done()
+    elseif ev.key == "n" or ev.key == "q" or ev.key == "esc" then
+        cancel(self, prompt)
+    end
+end
+
+function KEYS.notice(self, prompt)
+    cancel(self, prompt)
 end
 
 function KEYS.input(self, prompt, ev)
@@ -70,7 +81,7 @@ function KEYS.input(self, prompt, ev)
         self.cache.prompt = nil
         prompt.done(prompt.field.text)
     elseif ev.key == "esc" then
-        self.cache.prompt = nil
+        cancel(self, prompt)
     else
         prompt.field:key(ev)
     end
@@ -83,7 +94,7 @@ function KEYS.choose(self, prompt, ev)
         self.cache.prompt = nil
         prompt.done(prompt.items[prompt.selected].id)
     elseif ev.key == "q" or ev.key == "esc" then
-        self.cache.prompt = nil
+        cancel(self, prompt)
     end
 end
 

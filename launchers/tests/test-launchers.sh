@@ -165,7 +165,8 @@ else
     pass "launchers/list.sh avoids temp-dir churn"
 fi
 
-if grep -q 'launcher_field "\$USER_LAUNCHERS" description' "$LIST_LAUNCHERS" &&
+if grep -q 'launchers_in_order' "$LIST_LAUNCHERS" &&
+    grep -q 'launcher_field "\$USER_LAUNCHERS" session instance description' "$DOTFILES_ROOT/launchers/lib/data.sh" &&
     grep -q '"\${files\[@\]}"' "$DOTFILES_ROOT/launchers/lib/data.sh"; then
     pass "launchers/list.sh reads every description in one yq run (launcher_field)"
 else

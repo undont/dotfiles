@@ -143,6 +143,33 @@ sanitise_session_name() {
     echo "$name" | tr -c '[:alnum:]_-' '-' | sed 's/-*$//'
 }
 
+# a popup starts from the rex server's environment, without what ~/.zshrc
+# exports (PROJECT_DIRS, *_ROOT); tmux popups get those via update-environment.
+# only variables the popup lacks are taken, so rex's own and readonly ones stay
+import_shell_env() {
+    local entry name line
+    # written by dotfiles.zsh at each shell's first prompt; the zsh fallback
+    # below covers a machine where no shell has reached a prompt yet
+    local cached="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/project-env.sh"
+    if [[ -f "$cached" ]]; then
+        while IFS= read -r line; do
+            name="${line#export }"
+            name="${name%%=*}"
+            [[ -v "$name" ]] || eval "$line"
+        done <"$cached"
+        return 0
+    fi
+    while IFS= read -r -d '' entry; do
+        name="${entry%%=*}"
+        [[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+        [[ -v "$name" ]] && continue
+        # shellcheck disable=SC2163 # entry is NAME=value
+        export "$entry"
+    # nomonitor: with job control on, the interactive zsh takes the terminal's
+    # foreground and leaves this script in the background, where fzf can't read it
+    done < <(zsh -o nomonitor -ic 'env -0 >&3' 3>&1 >/dev/null 2>&1 </dev/null)
+}
+
 # list project directories from PROJECT_DIRS (colon-separated, like PATH)
 # outputs paths with ~ prefix for display, one per line
 # uses fd if available, falls back to find

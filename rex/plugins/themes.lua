@@ -24,7 +24,7 @@ local TAGS = {
 
 ---@return themes.Item[]
 local function read()
-    local result = rex.exec(common.repo_script("theme-list"))
+    local result = rex.exec(common.repo_script("scripts/theme-list"))
     local items = {}
     for line in (result and result.stdout or ""):gmatch("[^\n]+") do
         local name, current, tags = line:match("^([^\t]+)\t(%d)\t(.*)$")
@@ -57,7 +57,7 @@ end
 local function toggle_favourite(self, item)
     item.tags.favourite = not item.tags.favourite
     self:after(0, function()
-        rex.exec(common.repo_script("theme-list", "toggle-favourite", item.text))
+        rex.exec(common.repo_script("scripts/theme-list", "toggle-favourite", item.text))
         picklist.set(self, read(), function(other)
             return other.text == item.text
         end)

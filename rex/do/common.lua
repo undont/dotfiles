@@ -36,9 +36,9 @@ function M.login_command(argv)
 end
 
 -- ~/.config/rex links to the repo's rex/, so -P resolves to the repo root
-local REPO_SCRIPT = 'exec "$(cd -P "$HOME/.config/rex/.." && pwd)/scripts/$0" "$@"'
+local REPO_SCRIPT = 'exec "$(cd -P "$HOME/.config/rex/.." && pwd)/$0" "$@"'
 
----@param script string in the repo's scripts/
+---@param script string its path in the repo
 ---@param ... string
 ---@return string[]
 function M.repo_script(script, ...)

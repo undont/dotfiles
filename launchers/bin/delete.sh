@@ -7,7 +7,7 @@ set -euo pipefail
 # deletes a user-created launcher file after showing a
 # confirmation dialog. repo launchers cannot be deleted.
 #
-# usage: delete.sh <launcher_name>
+# usage: delete.sh <launcher_name> [--yes]   (--yes: already confirmed)
 
 SCRIPT_DIR="${BASH_SOURCE%/*}"
 
@@ -28,7 +28,7 @@ fi
 
 # only user launchers can be deleted
 if [[ -f "$USER_LAUNCHERS/$name.toml" ]]; then
-    if ! show_visual_confirm "Delete Launcher" "Delete launcher '${name}'?"; then
+    if [[ "${2:-}" != "--yes" ]] && ! show_visual_confirm "Delete Launcher" "Delete launcher '${name}'?"; then
         exit 0
     fi
     rm "$USER_LAUNCHERS/$name.toml"
