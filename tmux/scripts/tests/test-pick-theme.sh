@@ -162,13 +162,6 @@ section "Script Structure"
 
 script_content=$(cat "$THEME_PICKER")
 
-# should have get_current_theme function
-if [[ "$script_content" == *"get_current_theme()"* ]]; then
-    pass "script defines get_current_theme function"
-else
-    fail "script should define get_current_theme function"
-fi
-
 # should have list_themes_for_fzf function
 if [[ "$script_content" == *"list_themes_for_fzf()"* ]]; then
     pass "script defines list_themes_for_fzf function"
@@ -176,26 +169,30 @@ else
     fail "script should define list_themes_for_fzf function"
 fi
 
-# should use generate-theme list to get all themes
-if [[ "$script_content" == *'generate-theme'* ]]; then
-    pass "script uses generate-theme for theme listing"
+if [[ "$script_content" == *'scripts/theme-list'* ]]; then
+    pass "script takes its themes from theme-list"
 else
-    fail "script should use generate-theme for theme listing"
+    fail "script should take its themes from theme-list"
 fi
 
-# should use THEMES_DIR variable
-if [[ "$script_content" == *'THEMES_DIR'* ]]; then
-    pass "script uses THEMES_DIR variable"
-else
-    fail "script should use THEMES_DIR variable"
-fi
+section "theme-list"
 
-# should use CURRENT_THEME_FILE variable
-if [[ "$script_content" == *'CURRENT_THEME_FILE'* ]]; then
-    pass "script uses CURRENT_THEME_FILE variable"
-else
-    fail "script should use CURRENT_THEME_FILE variable"
-fi
+list_dir=$(mktemp -d)
+mkdir -p "$list_dir/config/dotfiles" "$list_dir/data/dotfiles"
+echo nord >"$list_dir/config/dotfiles/current-theme"
+printf 'dracula\nnord\ngone-theme\n' >"$list_dir/data/dotfiles/theme-history"
+theme_list() {
+    XDG_CONFIG_HOME="$list_dir/config" XDG_DATA_HOME="$list_dir/data" "$DOTFILES_ROOT/scripts/theme-list" "$@"
+}
+theme_list toggle-favourite everforest
+assert_equals "favourites, then recently used, newest first" "everforest nord dracula" \
+    "$(theme_list | head -3 | cut -f1 | xargs)"
+assert_equals "a row has the name, whether it's current, and its tags" $'nord\t1\tcustom' "$(theme_list | sed -n 2p)"
+assert_equals "a favourite is tagged" $'everforest\t0\tcustom,favourite' "$(theme_list | head -1)"
+assert_equals "no theme is listed twice" "" "$(theme_list | cut -f1 | sort | uniq -d)"
+theme_list toggle-favourite everforest
+assert_equals "toggling again clears it" "nord" "$(theme_list | head -1 | cut -f1)"
+rm -rf "$list_dir"
 
 section "Colour Codes"
 

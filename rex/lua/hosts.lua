@@ -11,22 +11,6 @@ M.THIS_MACHINE = "this mac"
 local do_scripts = os.getenv("HOME") .. "/.config/rex/do/"
 local rex_bin = common.REX_BIN
 
--- run a script in the background. the server's PATH has no homebrew (no jq, and
--- /usr/bin/env bash finds bash 3.2), so the user's login shell loads it, as
--- popup shells do. the server's environment may not set SHELL, and on linux
--- the shell can live outside /bin (linuxbrew's zsh)
-local LOGIN_SHELL = 's=${SHELL:-$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7)}; '
-    .. "exec \"${s:-/bin/zsh}\" -lc 'exec \"$@\"' sh \"$@\""
-
----@param argv string[]
-local function run_script(argv)
-    local command = { "/bin/sh", "-c", LOGIN_SHELL, "sh" }
-    for _, arg in ipairs(argv) do
-        table.insert(command, arg)
-    end
-    rex.exec.start(command, { detach = true })
-end
-
 -- the label the app gave its client, which names the same app on every host
 ---@param client_id string
 ---@return string
@@ -123,7 +107,7 @@ function M.run_pick(args, server)
     for _, arg in ipairs(args) do
         table.insert(command, arg)
     end
-    run_script(command)
+    rex.exec.start(common.login_command(command), { detach = true })
 end
 
 -- the hosts the app is connected to besides the session's own, this machine first

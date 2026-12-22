@@ -7,6 +7,7 @@ package.path = os.getenv("HOME") .. "/.config/rex/do/?.lua;" .. package.path
 
 require("plugins.confirm")
 require("plugins.scrollback")
+require("plugins.themes")
 local ansi = require("plugins.ansi")
 local focus = require("plugins.focus")
 local frames = require("plugins.frames")

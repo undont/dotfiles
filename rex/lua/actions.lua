@@ -23,7 +23,7 @@ local function home_only(run)
     end, run)
 end
 
--- run from the command palette; lua/switcher.lua and lua/scrollback.lua have
+-- run from the command palette; lua/switcher.lua and lua/lists.lua have
 -- their keys
 ---@param name string
 ---@param title string
@@ -43,7 +43,7 @@ unbound("pick_claude", "Pick Claude (fzf)", home_only(picker("pick-agents.sh", 0
 unbound("pick_codex", "Pick Codex (fzf)", home_only(picker("pick-agents.sh", 0.9, { "codex" })))
 unbound("pick_opencode", "Pick OpenCode (fzf)", home_only(picker("pick-agents.sh", 0.9, { "opencode" })))
 unbound("pick_pi", "Pick Pi (fzf)", home_only(picker("pick-agents.sh", 0.9, { "pi" })))
-action("`>t", "pick_theme", "Pick Theme (fzf)", picker("pick-theme.sh", { 0.5, 0.6 }))
+unbound("pick_theme", "Pick Theme (fzf)", picker("pick-theme.sh", { 0.5, 0.6 }))
 unbound("pick_procs", "Process List (fzf)", home_only(picker("pick-procs.sh", 0.9)))
 
 -- a copy of the current tab: layout, directories and scrollback

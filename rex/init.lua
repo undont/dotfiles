@@ -75,7 +75,7 @@ require("resume")
 local projects = require("projects")
 require("processes")
 require("switcher")
-require("scrollback")
+require("lists")
 
 local overrides = {}
 local local_path = os.getenv("HOME") .. "/.config/rex/local.lua"

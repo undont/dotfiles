@@ -17,6 +17,34 @@ M.REX_BIN = app_file and APP_REX or "rex"
 if app_file then
     app_file:close()
 end
+
+-- the server's PATH has no homebrew (no jq, and /usr/bin/env bash finds bash
+-- 3.2), so the user's login shell loads it, as popup shells do. the server's
+-- environment may not set SHELL, and on linux the shell can live outside /bin
+-- (linuxbrew's zsh)
+local LOGIN_SHELL = 's=${SHELL:-$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7)}; '
+    .. 'exec "${s:-/bin/zsh}" -lc \'exec "$@"\' sh "$@"'
+
+---@param argv string[]
+---@return string[]
+function M.login_command(argv)
+    local command = { "/bin/sh", "-c", LOGIN_SHELL, "sh" }
+    for _, arg in ipairs(argv) do
+        table.insert(command, arg)
+    end
+    return command
+end
+
+-- ~/.config/rex links to the repo's rex/, so -P resolves to the repo root
+local REPO_SCRIPT = 'exec "$(cd -P "$HOME/.config/rex/.." && pwd)/scripts/$0" "$@"'
+
+---@param script string in the repo's scripts/
+---@param ... string
+---@return string[]
+function M.repo_script(script, ...)
+    return M.login_command({ "/bin/sh", "-c", REPO_SCRIPT, script, ... })
+end
+
 local SNAPSHOT_SCROLLBACK_LINES = 2000
 local SHELLS = { zsh = true, bash = true, fish = true, sh = true }
 

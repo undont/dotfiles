@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# the theme pickers' data: every theme, favourites first, then the most recently
+# used, then the rest by name
+# usage:
+#   theme-list                        rows of name<tab>current<tab>tags
+#   theme-list toggle-favourite NAME
+# current is 1 for the active theme, else 0. tags are any of custom, bright and
+# favourite, separated by commas
+
+DOTFILES_ROOT="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+THEMES_DIR="$DOTFILES_ROOT/themes"
+CURRENT_THEME_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/current-theme"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dotfiles"
+THEME_HISTORY="$DATA_DIR/theme-history"
+THEME_FAVOURITES="$DATA_DIR/theme-favourites"
+
+custom_themes() {
+    local theme_file
+    for theme_file in "$THEMES_DIR"/*.theme; do
+        [[ -f "$theme_file" ]] && basename "$theme_file" .theme
+    done
+    return 0
+}
+
+list_themes() {
+    local current=dracula all custom bright
+    [[ -f "$CURRENT_THEME_FILE" ]] && current=$(<"$CURRENT_THEME_FILE")
+    custom=$(custom_themes)
+    all=$({
+        "$DOTFILES_ROOT/scripts/generate-theme" list 2>/dev/null || true
+        printf '%s\n' "$custom"
+    } | sort -u)
+    bright=$("$DOTFILES_ROOT/scripts/generate-theme" bright-list 2>/dev/null || true)
+
+    local name tags is_current
+    declare -A valid=() favourite=() is_custom=() is_bright=() listed=()
+    while IFS= read -r name; do [[ -n "$name" ]] && valid[$name]=1; done <<<"$all"
+    while IFS= read -r name; do [[ -n "$name" ]] && is_custom[$name]=1; done <<<"$custom"
+    while IFS= read -r name; do [[ -n "$name" ]] && is_bright[$name]=1; done <<<"$bright"
+    if [[ -f "$THEME_FAVOURITES" ]]; then
+        while IFS= read -r name; do [[ -n "$name" ]] && favourite[$name]=1; done <"$THEME_FAVOURITES"
+    fi
+
+    # most recently used first; a name's later repeats are skipped below
+    local -a history=() names=() ordered=()
+    [[ -f "$THEME_HISTORY" ]] && mapfile -t history <"$THEME_HISTORY"
+    mapfile -t names <<<"$all"
+    local i
+    for ((i = ${#history[@]} - 1; i >= 0; i--)); do
+        ordered+=("${history[i]}")
+    done
+    ordered+=("${names[@]}")
+
+    local wanted
+    for wanted in 1 0; do
+        for name in "${ordered[@]}"; do
+            [[ -n "$name" && -n "${valid[$name]:-}" && -z "${listed[$name]:-}" ]] || continue
+            [[ "${favourite[$name]:-0}" == "$wanted" ]] || continue
+            listed[$name]=1
+            tags="" is_current=0
+            [[ "$name" == "$current" ]] && is_current=1
+            [[ -n "${is_custom[$name]:-}" ]] && tags+=",custom"
+            [[ -n "${is_bright[$name]:-}" ]] && tags+=",bright"
+            [[ -n "${favourite[$name]:-}" ]] && tags+=",favourite"
+            printf '%s\t%d\t%s\n' "$name" "$is_current" "${tags#,}"
+        done
+    done
+}
+
+toggle_favourite() {
+    local name="$1"
+    mkdir -p "$DATA_DIR"
+    if [[ -f "$THEME_FAVOURITES" ]] && grep -qxF "$name" "$THEME_FAVOURITES"; then
+        grep -vxF "$name" "$THEME_FAVOURITES" >"$THEME_FAVOURITES.tmp" || true
+        mv "$THEME_FAVOURITES.tmp" "$THEME_FAVOURITES"
+    else
+        printf '%s\n' "$name" >>"$THEME_FAVOURITES"
+    fi
+}
+
+case "${1:-}" in
+    toggle-favourite) toggle_favourite "${2:?theme name required}" ;;
+    *) list_themes ;;
+esac
