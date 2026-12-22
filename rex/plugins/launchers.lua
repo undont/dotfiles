@@ -6,6 +6,7 @@ local common = require("common")
 local focus = require("plugins.focus")
 local frames = require("plugins.frames")
 local logo = require("plugins.logo")
+local panes = require("plugins.panes")
 local picklist = require("plugins.picklist")
 local prompt = require("plugins.prompt")
 local theme = require("plugins.theme")
@@ -16,6 +17,8 @@ local theme = require("plugins.theme")
 ---@field session string empty for a launcher that needs a folder
 ---@field instance string "prompt" asks for a new session's suffix
 ---@field description string
+---@field path? string its file, when it's a user one
+---@field problem? string what's wrong with the file
 
 ---@class launchers.Screen
 ---@field list? table picklist's state, while another screen is over this one
@@ -74,6 +77,12 @@ local function after_message(self, message, run)
     end)
 end
 
+---@param text string
+---@return string
+local function without_colour(text)
+    return (text:gsub("\27%[[%d;]*m", ""))
+end
+
 ---@class launchers.Input
 ---@field env? string[] NAME=value
 ---@field stdin? string
@@ -91,7 +100,7 @@ local function query(input, ...)
         return nil, tostring(err)
     end
     if not result.ok then
-        return nil, (result.stderr:gsub("\27%[[%d;]*m", ""))
+        return nil, without_colour(result.stderr)
     end
     return result.stdout
 end
@@ -213,29 +222,40 @@ local function open_folder(self, launcher, folder)
     end
 end
 
--- a pasted path can have its spaces and ~ escaped
+-- the full path of a typed folder, which it offers to create. a pasted path can
+-- have its spaces and ~ escaped
 ---@param self table
----@param launcher launchers.Launcher
 ---@param text string
+---@param run fun(folder: string)
 ---@param again? fun() where a cancelled prompt goes, the list when nil
-local function open_typed(self, launcher, text, again)
+local function with_folder(self, text, run, again)
     local path = text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("\\([ ~])", "%1"):gsub("^~", os.getenv("HOME"))
     if path:sub(1, 1) ~= "/" then
-        prompt.notice(self, "Open a folder", "Type a full path, or one starting with ~/.", again)
+        prompt.notice(self, "Folder", "Type a full path, or one starting with ~/.", again)
         return
     end
     local found = rex.exec({ "/bin/sh", "-c", 'cd "$1" 2>/dev/null && pwd', "sh", path })
     if found and found.ok then
-        open_folder(self, launcher, (found.stdout:gsub("\n$", "")))
+        run((found.stdout:gsub("\n$", "")))
         return
     end
     prompt.confirm(self, "Create folder", "There's no " .. path .. ". Create it?", function()
         local made = rex.exec({ "/bin/mkdir", "-p", path })
         if made and made.ok then
-            open_folder(self, launcher, path)
+            run(path)
         else
             prompt.notice(self, "Create folder", made and made.stderr or "mkdir failed", again)
         end
+    end, again)
+end
+
+---@param self table
+---@param launcher launchers.Launcher
+---@param text string
+---@param again? fun()
+local function open_typed(self, launcher, text, again)
+    with_folder(self, text, function(folder)
+        open_folder(self, launcher, folder)
     end, again)
 end
 
@@ -245,7 +265,9 @@ end
 local function new_folder(self, launcher, roots)
     local choices = {}
     for _, root in ipairs(roots) do
-        table.insert(choices, { id = root.path, text = root.name .. "  " .. root.path })
+        if root.path ~= "" then
+            table.insert(choices, { id = root.path, text = root.name .. "  " .. root.path })
+        end
     end
     table.insert(choices, { id = "", text = "Anywhere" })
     local ask_where
@@ -336,7 +358,9 @@ local function load(self, name)
 end
 
 local function run(self, launcher)
-    if launcher.session == "" then
+    if launcher.problem then
+        prompt.notice(self, "Can't start " .. launcher.name, launcher.problem .. ". e opens its file.")
+    elseif launcher.session == "" then
         show_folders(self, launcher)
     elseif #running(launcher.session) > 0 then
         show_running(self, launcher, launcher.session)
@@ -481,6 +505,106 @@ local function show_capture(self)
     end)
 end
 
+-- opens a launcher's file in a new tab, which closes with the editor
+---@param self table
+---@param path string
+local function open_editor(self, path)
+    local options = { command = common.edit_command(path) }
+    local created, err = rex.call("session.new_window", {
+        session_id = self.options.session,
+        window_label = path:match("[^/]*$"),
+        layout = { block = { flavor = common.SHELL_FLAVOR, options = options } },
+    })
+    if created then
+        focus.jump(self, self.options.session, created.window_id, created.block_ids[1])
+    else
+        prompt.notice(self, "Edit", tostring(err))
+    end
+end
+
+local function edit(self, launcher)
+    if launcher.path then
+        open_editor(self, launcher.path)
+    else
+        local message = "'" .. launcher.name .. "' is part of the dotfiles repo. D makes a copy you can edit."
+        prompt.notice(self, "Edit", message)
+    end
+end
+
+-- asks for a name, then opens the file query.sh makes with it
+---@param self table
+---@param title string
+---@param value string
+---@param make fun(name: string): string?, string? the file's path, or an error
+local function make_and_edit(self, title, value, make)
+    prompt.input(self, title, value, function(name)
+        after_message(self, "Creating…", function()
+            local path, err = make(name == "" and " " or name)
+            if path then
+                open_editor(self, path)
+            else
+                prompt.notice(self, title, err, function()
+                    make_and_edit(self, title, name, make)
+                end)
+            end
+        end)
+    end)
+end
+
+local function new(self)
+    make_and_edit(self, "New launcher", "", function(name)
+        local fg = panes.foreground(rex, self.options.session, self.options.block)
+        return query({}, "new", name, fg and fg.cwd or os.getenv("HOME"))
+    end)
+end
+
+local function duplicate(self, launcher)
+    make_and_edit(self, "Copy '" .. launcher.name .. "' as", launcher.name .. "-copy", function(name)
+        return query({}, "copy", launcher.name, name)
+    end)
+end
+
+-- the two project roots, which ~/.zshrc sets
+---@param self table
+local function show_settings(self)
+    after_message(self, "Loading…", function()
+        local output, err = query({}, "folders")
+        if not output then
+            prompt.notice(self, "Settings", err)
+            return
+        end
+        local values, choices = {}, {}
+        for _, root in ipairs(rex.json.decode(output).roots) do
+            values[root.name] = root.path
+            local shown = root.path ~= "" and root.path or "not set"
+            table.insert(choices, { id = root.name, text = root.name .. "  " .. shown })
+        end
+        local function choose()
+            prompt.choose(self, "Settings", choices, function(name)
+                local function ask(value)
+                    prompt.input(self, name, value, function(typed)
+                        local function again()
+                            ask(typed)
+                        end
+                        with_folder(self, typed, function(folder)
+                            local script = common.repo_script("launchers/bin/settings.sh", "--set", name, folder)
+                            local set = rex.exec(script)
+                            if set and set.ok then
+                                local where = name .. " is now " .. folder .. ". Shells already open keep the old one."
+                                prompt.notice(self, "Settings", where)
+                            else
+                                prompt.notice(self, "Settings", without_colour(set and set.stderr or "failed"), again)
+                            end
+                        end, again)
+                    end, choose)
+                end
+                ask(values[name])
+            end)
+        end
+        choose()
+    end)
+end
+
 local function delete(self, launcher)
     local title = "Delete launcher"
     if launcher.source ~= "user" then
@@ -506,23 +630,39 @@ rex.block_type({
     create = function(self)
         self.cache.colours = theme.read()
         self.cache.screens = {}
+        -- rex only changes a session it's attached to
+        panes.attach(rex, self.options.session)
         push(self, {
             look = {
                 art = logo.rex(self.cache.colours),
                 columns = { { max_width = 24 }, {}, { max_width = 8 } },
                 cells = function(launcher)
                     local source = frames.DIM("(" .. launcher.source .. ")")
-                    return { launcher.name, frames.DIM(launcher.description), source }
+                    local about = launcher.problem and WARNING(launcher.problem) or frames.DIM(launcher.description)
+                    return { launcher.name, about, source }
                 end,
                 moves = MOVES,
                 hints = {
                     { key = "space/enter", label = "start" },
-                    { key = "s", label = "save this session" },
+                    { key = "n", label = "new" },
+                    { key = "s", label = "save" },
+                    { key = "e", label = "edit" },
+                    { key = "D", label = "duplicate" },
                     { key = "x", label = "delete" },
+                    { key = "S", label = "settings" },
                 },
             },
-            keys = { enter = run, space = run, s = show_capture, x = delete },
-            needs_no_row = { s = true },
+            keys = {
+                enter = run,
+                space = run,
+                n = new,
+                s = show_capture,
+                e = edit,
+                ["shift+d"] = duplicate,
+                x = delete,
+                ["shift+s"] = show_settings,
+            },
+            needs_no_row = { n = true, s = true, ["shift+s"] = true },
         })
         after_message(self, "Loading…", function()
             load(self)

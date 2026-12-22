@@ -9,6 +9,7 @@ set -euo pipefail
 # picker. updates ~/.zshrc using the shared helper.
 #
 # called via ACTION:set from picker.sh
+# usage: settings.sh [--set DEV_ROOT|PROJECTS_ROOT PATH]
 
 SCRIPT_DIR="${BASH_SOURCE%/*}"
 
@@ -16,6 +17,32 @@ SCRIPT_DIR="${BASH_SOURCE%/*}"
 source "$SCRIPT_DIR/../../scripts/_lib/picker.sh"
 # shellcheck source=scripts/_lib/common.sh
 source "$DOTFILES_ROOT/scripts/_lib/common.sh"
+
+# usage: set_root DEV_ROOT|PROJECTS_ROOT PATH
+set_root() {
+    local value="${2/#\~/$HOME}" stored
+    if [[ "$1" != DEV_ROOT && "$1" != PROJECTS_ROOT ]]; then
+        error "Not a setting: $1"
+        return 1
+    fi
+    [[ -d "$value" ]] && value=$(cd "$value" && pwd)
+    # ~/.zshrc holds it in double quotes
+    if [[ "$value" == *[\"\$\`\\]* ]]; then
+        error "A folder's path can't have any of \" \$ \` \\ in it"
+        return 1
+    fi
+    # with $HOME for portability
+    stored="$value"
+    [[ "$value" == "$HOME" || "$value" == "$HOME/"* ]] && stored="\$HOME${value#"$HOME"}"
+    update_zshrc_export "$1" "$stored"
+    # shells write this at their first prompt; without it import_shell_env asks zsh
+    rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/project-env.sh"
+}
+
+if [[ "${1:-}" == --set ]]; then
+    set_root "${2:?variable required}" "${3:?path required}"
+    exit
+fi
 
 load_fzf_theme
 require_fzf
@@ -92,16 +119,8 @@ new_value=$(printf '' | fzf \
 
 [[ -n "$new_value" ]] || exit 0
 
-# expand ~ and resolve
+set_root "$var_name" "$new_value"
 new_value="${new_value/#\~/$HOME}"
-if [[ -d "$new_value" ]]; then
-    new_value=$(cd "$new_value" && pwd)
-fi
-
-# store with $HOME for portability
-stored_value="\$HOME${new_value#"$HOME"}"
-
-update_zshrc_export "$var_name" "$stored_value"
 
 # show confirmation via tmux message, or stdout when outside tmux
 if [[ -n "${TMUX:-}" ]]; then

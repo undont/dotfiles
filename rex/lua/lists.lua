@@ -41,10 +41,6 @@ layers.action("`>t", "switch_theme", "Switch Theme", function(ctx)
     layers.open_block(ctx, "themes", THEME_BOUNDS)
 end)
 
-rex.action({
-    name = "open_launcher",
-    title = "Launch Session",
-    run = function(ctx)
-        layers.open_block(ctx, "launchers", LAUNCHER_BOUNDS)
-    end,
-})
+layers.action("`>p", "open_launcher", "Launch Session", function(ctx)
+    layers.open_block(ctx, "launchers", LAUNCHER_BOUNDS)
+end)

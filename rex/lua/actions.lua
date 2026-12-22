@@ -34,7 +34,7 @@ end
 
 unbound("pick_session", "Pick Session (fzf)", home_only(picker("pick-session.sh", 0.9)))
 unbound("pick_window", "Pick Tab (fzf)", home_only(picker("pick-window.sh", 0.9)))
-action("`>p", "pick_launcher", "Pick Launcher (fzf)", picker("pick-launcher.sh", 0.6))
+unbound("pick_launcher", "Pick Launcher (fzf)", picker("pick-launcher.sh", 0.6))
 unbound("pick_url", "Open URL from Scrollback (fzf)", picker("pick-url.sh", 0.9))
 unbound("pick_path", "Yank Path from Scrollback (fzf)", picker("pick-path.sh", 0.9))
 

@@ -183,11 +183,10 @@ launcher_write() {
     rm -f "$tmp"
 }
 
-# one "<key>: <problem>" line per schema error, nothing when the file is valid
-# usage: launcher_problems JSON
+# problems: one "<key>: <problem>" string per schema error in the launcher
 # shellcheck disable=SC2016 # jq source
-launcher_problems() {
-    jq -r '
+LAUNCHER_PROBLEMS_JQ='
+    def problems:
         def is($k; $t): if has($k) and (.[$k] | type) != $t then "\($k): not a \($t)" else empty end;
         def gone($k): if has($k) then "\($k): no longer supported, set the path directly" else empty end;
         def at($p): sub("^"; $p + ".");
@@ -238,8 +237,36 @@ launcher_problems() {
                  else empty end)] |
             .[0] as $first | .[1:][] | "\(.).focus: \($first) already has focus"
          else empty end)
-        end
-    ' <<<"$1"
+        end;'
+
+# one line per schema error, nothing when the file is valid
+# usage: launcher_problems JSON
+launcher_problems() {
+    jq -r "$LAUNCHER_PROBLEMS_JQ problems" <<<"$1"
+}
+
+# "<name>\t<problems>" for each user launcher that wouldn't start as written
+user_launcher_problems() {
+    local files=() file launchers err
+    for file in "$USER_LAUNCHERS"/*.toml; do
+        [[ -f "$file" ]] && files+=("$file")
+    done
+    [[ ${#files[@]} -gt 0 ]] || return 0
+    local query='{"name": (filename | sub(".*/"; "") | sub("\.toml$"; "")), "launcher": .}'
+    if ! launchers=$(yq -p toml -o json -I0 "$query" "${files[@]}" 2>/dev/null); then
+        launchers=""
+        for file in "${files[@]}"; do
+            if err=$(yq -p toml -o json -I0 "$query" "$file" 2>&1); then
+                launchers+="$err"$'\n'
+            else
+                err="${file##*/}"
+                printf '%s\tnot valid TOML\n' "${err%.toml}"
+            fi
+        done
+    fi
+    # shellcheck disable=SC2016 # jq source
+    jq -r "$LAUNCHER_PROBLEMS_JQ"' .name as $n | [.launcher | problems] | select(length > 0) | "\($n)\t\(join("; "))"' \
+        <<<"$launchers"
 }
 
 # usage: expand_home PATH

@@ -208,7 +208,8 @@ and `backend.sh` loads only the active backend.
   else Rex inside Rex).
 - `launchers/bin/launch.sh NAME [DIR]` is the runner; the picker and the `dev`
   wrapper go through it. Rex's launcher (`rex/plugins/launchers.lua`) draws its own
-  screens and gets its data and launches through `launchers/bin/query.sh`.
+  screens and gets its data and launches through `launchers/bin/query.sh`; it edits
+  a launcher as TOML in `$EDITOR`, with no wizard.
 - `scripts/migrations/0.2.158-launchers-to-toml.sh` converts old bash user
   launchers by running each against a recording tmux stand-in, and moves the
   bash to `~/.local/share/dotfiles/launcher-backups/bash/`. The run's `PATH`

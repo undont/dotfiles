@@ -64,7 +64,7 @@ fi
 
 assert_equals "query.sh lists launchers as JSON" \
     '{"name":"acme","source":"user","session":"acme","instance":"","description":"acme"}' \
-    "$(in_copy bash "$COPY/launchers/bin/query.sh" list | jq -c '.[] | select(.name == "acme")')"
+    "$(in_copy bash "$COPY/launchers/bin/query.sh" list | jq -c '.[] | select(.name == "acme") | del(.path, .problem)')"
 in_copy bash "$COPY/launchers/bin/query.sh" launch btop >/dev/null 2>&1 || true
 assert_equals "a launch puts its launcher first" "btop" \
     "$(in_copy bash "$COPY/launchers/bin/query.sh" list | jq -r '.[0].name')"
