@@ -1,58 +1,15 @@
--- custom actions and their keys: pickers, y/n kills, duplicate tab
+-- custom actions and their keys: duplicate tab, and the kill prompts
 
 local layers = require("layers")
 local hosts = require("hosts")
-local action, picker, run_pick = layers.action, layers.picker, hosts.run_pick
-
----@param allowed fun(ctx: table): boolean
----@param run fun(ctx: table)
-local function only_if(allowed, run)
-    return function(ctx)
-        if allowed(ctx) then
-            run(ctx)
-        end
-    end
-end
-
--- pickers that list this server's sessions only, so they do nothing over a
--- session on another host (ctx.server set)
----@param run fun(ctx: table)
-local function home_only(run)
-    return only_if(function(ctx)
-        return not ctx.server
-    end, run)
-end
-
--- run from the command palette; lua/switcher.lua and lua/lists.lua have
--- their keys
----@param name string
----@param title string
----@param run fun(ctx: table)
-local function unbound(name, title, run)
-    rex.action({ name = name, title = title, run = run })
-end
-
-unbound("pick_session", "Pick Session (fzf)", home_only(picker("pick-session.sh", 0.9)))
-unbound("pick_window", "Pick Tab (fzf)", home_only(picker("pick-window.sh", 0.9)))
-unbound("pick_launcher", "Pick Launcher (fzf)", picker("pick-launcher.sh", 0.6))
-unbound("pick_url", "Open URL from Scrollback (fzf)", picker("pick-url.sh", 0.9))
-unbound("pick_path", "Yank Path from Scrollback (fzf)", picker("pick-path.sh", 0.9))
-
-unbound("pick_nvim", "Pick Nvim (fzf)", home_only(picker("pick-agents.sh", 0.9, { "nvim" })))
-unbound("pick_claude", "Pick Claude (fzf)", home_only(picker("pick-agents.sh", 0.9, { "claude" })))
-unbound("pick_codex", "Pick Codex (fzf)", home_only(picker("pick-agents.sh", 0.9, { "codex" })))
-unbound("pick_opencode", "Pick OpenCode (fzf)", home_only(picker("pick-agents.sh", 0.9, { "opencode" })))
-unbound("pick_pi", "Pick Pi (fzf)", home_only(picker("pick-agents.sh", 0.9, { "pi" })))
-unbound("pick_theme", "Pick Theme (fzf)", picker("pick-theme.sh", { 0.5, 0.6 }))
-unbound("pick_procs", "Process List (fzf)", home_only(picker("pick-procs.sh", 0.9)))
+local action = layers.action
 
 -- a copy of the current tab: layout, directories and scrollback
 action("alt+shift+d", "duplicate_tab", "Duplicate Tab", function(ctx)
     if not ctx.block_id or layers.is_picker(ctx.block_id) then
         return
     end
-    run_pick({
-        "cmd=tabs.duplicate",
+    hosts.run_do("duplicate-tab.lua", {
         "client=" .. ctx.client_id,
         "session=" .. ctx.session_id,
         "block=" .. ctx.block_id,

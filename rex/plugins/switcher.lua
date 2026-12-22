@@ -2,7 +2,7 @@
 -- selected one. lua/switcher.lua opens it in a floating layer.
 -- rex refuses api calls made inside pcall here
 
--- the fzf pickers' modules
+-- the modules in do/
 package.path = os.getenv("HOME") .. "/.config/rex/do/?.lua;" .. package.path
 
 require("plugins.confirm")

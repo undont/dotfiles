@@ -1,7 +1,7 @@
 -- a list of the URLs or file paths in the scrollback of the pane it was opened
 -- over, newest first. lua/lists.lua opens it in a floating layer
 
--- the fzf pickers' modules
+-- the modules in do/
 package.path = os.getenv("HOME") .. "/.config/rex/do/?.lua;" .. package.path
 
 local common = require("common")

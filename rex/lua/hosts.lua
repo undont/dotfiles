@@ -91,19 +91,19 @@ function M.show_session(ctx, host, session_id, window_id)
     end
 end
 
--- run pick.lua with KEY=VALUE args in the background, against the session's
--- host when it isn't this one. the server's PATH has no rex, so it's called by
--- its installed path
----@param args string[]
+-- run a script in do/ in the background, against the session's host when it isn't
+-- this one. the server's PATH has no rex, so it's called by its installed path
+---@param script string
+---@param args string[] KEY=VALUE
 ---@param server? string ctx.server
-function M.run_pick(args, server)
+function M.run_do(script, args, server)
     local command = { rex_bin, "--timeout", "3s" }
     if server then
         table.insert(command, "-S")
         table.insert(command, server)
     end
     table.insert(command, "do")
-    table.insert(command, do_scripts .. "pick.lua")
+    table.insert(command, do_scripts .. script)
     for _, arg in ipairs(args) do
         table.insert(command, arg)
     end

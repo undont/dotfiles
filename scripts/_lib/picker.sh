@@ -324,33 +324,3 @@ wait_for_key() {
 
     read -rsn1 -p "$prompt"
 }
-
-# show a brief notification that auto-dismisses
-# usage: show_notification "Success!" 2
-show_notification() {
-    local message="$1"
-    local duration="${2:-1}"
-
-    # use LINES/COLUMNS if set (tmux popup), otherwise fall back to tput
-    local term_height term_width
-    term_height=${LINES:-$(tput lines)}
-    term_width=${COLUMNS:-$(tput cols)}
-
-    local h_pad=$(((term_width - ${#message}) / 2))
-    [[ $h_pad -lt 0 ]] && h_pad=0
-
-    local v_pad=$((term_height / 2))
-
-    clear
-    for ((i = 0; i < v_pad; i++)); do
-        printf '\n'
-    done
-
-    local notify_col
-    notify_col=$(_hex_fg "${TMUX_ACCENT_GREEN:-}") || true
-    [[ -z "$notify_col" ]] && notify_col=$'\033[32m'
-
-    printf '%*s%s%s\033[0m\n' "$h_pad" '' "$notify_col" "$message"
-
-    sleep "$duration"
-}

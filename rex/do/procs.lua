@@ -1,4 +1,4 @@
--- the process pickers' rows and actions: commands running in rex panes, and
+-- the process view's rows and actions: commands running in rex panes, and
 -- the last hour's finished ones, from what cmd-alert-hook.zsh records under
 -- _CMD_REX_DIR (running/, finished, stopped/)
 
@@ -55,7 +55,6 @@ end
 ---@field session string
 ---@field window rex.Window
 ---@field position string "session:tab.pane", by number
----@field name fun(): string "session:tab", by name; looked up on first use, since it can cost a process call
 
 ---@return table<string, procs.Place> where by block id
 ---@return boolean complete false when a session couldn't be read
@@ -65,17 +64,11 @@ local function places()
         local view = common.view(session.session_id)
         complete = complete and view ~= nil
         for tab, window in ipairs(view and view.windows or {}) do
-            local name
-            local function tab_name()
-                name = name or (session.label .. ":" .. common.tab_name(session.session_id, window))
-                return name
-            end
             for pane, block in ipairs(common.layout_blocks(common.tiled_layout(window))) do
                 found[block] = {
                     session = session.session_id,
                     window = window,
                     position = string.format("%s:%d.%d", session.label, tab, pane),
-                    name = tab_name,
                 }
             end
         end
@@ -222,39 +215,7 @@ local function state(entry)
     return entry.type == "run" and "running" or exit_state(entry.exit)
 end
 
--- rows starting with a tab are the header
-local function header()
-    local legend = string.format(
-        "  %s running  %s done  %s failed  %s stopped",
-        common.paint(M.GLYPHS.running),
-        common.paint(M.GLYPHS.done),
-        common.paint(M.GLYPHS.failed),
-        common.paint(M.GLYPHS.stopped)
-    )
-    for _, line in ipairs({ "", legend, "" }) do
-        common.out("\t\t\t\t\t" .. line)
-    end
-end
-
--- rows are block_id, session_id, window_id, type (run or done), finish epoch
--- (0 for a running row) and display
-function M.list()
-    header()
-    for _, entry in ipairs(entries()) do
-        local age = entry.seconds and common.elapsed(entry.seconds) or "·"
-        local display = table.concat({
-            common.paint(M.GLYPHS[state(entry)]),
-            entry.place.name(),
-            entry.label,
-            entry.type == "run" and age or "(" .. age .. " ago)",
-        }, "  ")
-        local place = entry.place
-        local row = { entry.block, place.session, place.window.window_id, entry.type, entry.epoch, display }
-        common.out(table.concat(row, "\t"))
-    end
-end
-
--- the same as plain data, for the switcher
+-- as plain data
 ---@return table[]
 function M.rows()
     local rows = {}
@@ -272,13 +233,6 @@ function M.rows()
         })
     end
     return rows
-end
-
-function M.select(args)
-    if args.session == "" then
-        return
-    end
-    common.jump(args.session, args.window, args.block)
 end
 
 local function write_to(session_id, block_id, data)
@@ -421,7 +375,7 @@ function M.restart(args)
     M.clear_block(args.block)
 end
 
--- r/R: type a finished command into its pane, and with mode=exec run it
+-- r on a finished command: type it into its pane
 function M.rerun(args)
     if args.type ~= "done" or args.session == "" then
         return
@@ -433,9 +387,6 @@ function M.rerun(args)
                 return
             end
             write_to(args.session, args.block, entry.command)
-            if args.mode == "exec" then
-                write_to(args.session, args.block, "\r")
-            end
             return
         end
     end

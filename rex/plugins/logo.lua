@@ -1,6 +1,5 @@
 -- the art above the switcher's lists
 
-local agents = require("panes")
 local common = require("common")
 
 local M = {}
@@ -40,6 +39,55 @@ local CODEX = {
 }
 
 ---@param program string
+---@param cyan? string hex
+---@param green? string hex
+---@return string[]
+local function art(program, cyan, green)
+    cyan = cyan or "#8be9fd"
+    local light_cyan, dark_cyan = common.hex_fg(cyan), common.hex_fg(common.hex_dim(cyan, 65))
+    green = common.hex_fg(green or "#50fa7b")
+    local clay = "\27[38;2;215;119;87m"
+    local logos = {
+        claude = {
+            clay .. " ▐▛███▛█" .. common.RESET,
+            clay .. "▝▜██████▀" .. common.RESET,
+            clay .. " ▝▝   ▝▝" .. common.RESET,
+        },
+        opencode = {
+            "                                " .. light_cyan .. "▄" .. common.RESET,
+            dark_cyan
+                .. "█▀▀█ █▀▀█ █▀▀█ █▀▀▄"
+                .. common.RESET
+                .. " "
+                .. light_cyan
+                .. "█▀▀ █▀▀█ █▀▀█ █▀▀█"
+                .. common.RESET,
+            dark_cyan
+                .. "█  █ █  █ █▀▀▀ █  █"
+                .. common.RESET
+                .. " "
+                .. light_cyan
+                .. "█   █  █ █  █ █▀▀▀"
+                .. common.RESET,
+            dark_cyan
+                .. "▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀  ▀"
+                .. common.RESET
+                .. " "
+                .. light_cyan
+                .. "▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀"
+                .. common.RESET,
+        },
+        nvim = {
+            green .. "            ▗" .. common.RESET,
+            green .. "▛▀▖▞▀▖▞▀▖▌ ▌▄ ▛▚▀▖" .. common.RESET,
+            green .. "▌ ▌▛▀ ▌ ▌▐▐ ▐ ▌▐ ▌" .. common.RESET,
+            green .. "▘ ▘▝▀▘▝▀  ▘ ▀▘▘▝ ▘" .. common.RESET,
+        },
+    }
+    return logos[program] or {}
+end
+
+---@param program string
 ---@param colours theme.Colours
 ---@return string[]
 function M.program(program, colours)
@@ -49,7 +97,7 @@ function M.program(program, colours)
     if program == "codex" then
         return CODEX
     end
-    return agents.logo(program, colours.cyan, colours.green)
+    return art(program, colours.cyan, colours.green)
 end
 
 return M

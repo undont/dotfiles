@@ -11,7 +11,7 @@ printf '%s\n' "${highlight%%,*}" "$TMUX_ACCENT_CYAN" "$TMUX_ACCENT_PURPLE" "$TMU
 ]]
 
 ---@class theme.Colours
----@field highlight string the fzf pickers' selected row
+---@field highlight string the selected row, as in fzf
 ---@field cyan? string nil when the theme can't be read, as are the rest
 ---@field purple? string
 ---@field green? string

@@ -1,6 +1,5 @@
 -- the agent view: every pane running a coding agent, with the state it reports
 
-local agents = require("panes")
 local frames = require("plugins.frames")
 local listing = require("plugins.listing")
 local logo = require("plugins.logo")
@@ -8,13 +7,17 @@ local programs = require("plugins.programs")
 local prompt = require("plugins.prompt")
 
 local style = rex.tui.style
+local GLYPHS = {
+    working = { "●", "#d8a657" },
+    blocked = { "◐", "#f1fa8c" }, -- waiting on you: permission, a question or auth
+    done = { "✓", 2 },
+    idle = { "○", "#8a8f98" },
+    error = { "✗", "#c07878" },
+}
 local STATES = {}
-for state, glyph in pairs(agents.GLYPHS) do
+for state, glyph in pairs(GLYPHS) do
     STATES[state] = style({ fg = glyph[2] })(glyph[1])
 end
-
--- the fzf pickers' tick is grey
-STATES.done = style({ fg = 2 })(agents.GLYPHS.done[1])
 
 local LEGEND = {}
 for _, state in ipairs({ "working", "blocked", "done", "idle", "error" }) do

@@ -1,4 +1,4 @@
--- the file paths in a pane's scrollback for the path pickers, newest first
+-- the file paths in a pane's scrollback for the path list, newest first
 
 local common = require("common")
 
@@ -59,15 +59,6 @@ function M.find(session_id, block_id)
         table.insert(found, path)
     end
     return found
-end
-
-function M.list()
-    if common.origin_block == "" then
-        return
-    end
-    for _, path in ipairs(M.find(common.origin_session, common.origin_block)) do
-        common.out(path)
-    end
 end
 
 return M

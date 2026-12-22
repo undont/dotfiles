@@ -1,4 +1,4 @@
--- the URLs in a pane's scrollback for the URL pickers, newest first
+-- the URLs in a pane's scrollback for the URL list, newest first
 
 local common = require("common")
 
@@ -27,15 +27,6 @@ function M.find(session_id, block_id)
         end
     end
     return found
-end
-
-function M.list()
-    if common.origin_block == "" then
-        return
-    end
-    for _, url in ipairs(M.find(common.origin_session, common.origin_block)) do
-        common.out(url)
-    end
 end
 
 return M

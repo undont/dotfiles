@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# runs the rex launcher path and the rex picker library in a copy of the repo
-# without tmux/, against a stand-in rex CLI
+# runs the rex launcher path in a copy of the repo without tmux/, against a
+# stand-in rex CLI
 
 set -euo pipefail
 
@@ -12,12 +12,11 @@ source "$SCRIPT_DIR/../../tmux/scripts/tests/_test-helpers.sh"
 TEST_DIR=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$TEST_DIR"' EXIT
 COPY="$TEST_DIR/repo"
-mkdir -p "$COPY/scripts" "$COPY/themes" "$COPY/rex" "$TEST_DIR/bin" "$TEST_DIR/project" "$TEST_DIR/config/dotfiles/launchers"
+mkdir -p "$COPY/scripts" "$COPY/themes" "$TEST_DIR/bin" "$TEST_DIR/project" "$TEST_DIR/config/dotfiles/launchers"
 /bin/cp -R "$REPO_ROOT/launchers" "$COPY/launchers"
 /bin/cp -R "$REPO_ROOT/scripts/_lib" "$COPY/scripts/_lib"
 /bin/cp "$REPO_ROOT/scripts/fzf-theme.sh" "$COPY/scripts/"
 /bin/cp "$REPO_ROOT"/themes/*.sh "$REPO_ROOT"/themes/*.theme "$COPY/themes/"
-/bin/cp -R "$REPO_ROOT/rex/bash" "$COPY/rex/bash"
 
 cat >"$TEST_DIR/config/dotfiles/launchers/acme.toml" <<TOML
 description = "acme"
@@ -86,14 +85,6 @@ for script in run capture picker save delete duplicate settings new new-dir prom
         fail "$script.sh should find its libraries (got: $output)"
     fi
 done
-
-# shellcheck disable=SC2016 # expanded by the inner bash
-if output=$(in_copy bash -c 'set -euo pipefail; source "$1/_lib.sh"; declare -F show_visual_confirm show_notification' _ \
-    "$COPY/rex/bash" 2>&1); then
-    pass "rex/bash/_lib.sh loads"
-else
-    fail "rex/bash/_lib.sh should load (got: $output)"
-fi
 
 print_summary
 [[ $FAIL -eq 0 ]]

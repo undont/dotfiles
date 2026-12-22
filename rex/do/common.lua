@@ -1,5 +1,5 @@
--- helpers shared by the picker modules: env, view lookups, client focus,
--- recent order, tab snapshots
+-- helpers shared by the config, the plugins and the scripts beside this: running
+-- commands, view lookups, client focus, recent order, tab snapshots
 
 local M = {}
 
@@ -59,18 +59,7 @@ end
 local SNAPSHOT_SCROLLBACK_LINES = 2000
 local SHELLS = { zsh = true, bash = true, fish = true, sh = true }
 
--- set by picker_start in _lib.sh
-M.client = os.getenv("PICK_CLIENT") or ""
-M.origin_session = os.getenv("PICK_ORIGIN_SESSION") or ""
-M.origin_block = os.getenv("PICK_ORIGIN_BLOCK") or ""
--- the picker's own block, when this runs inside one
-M.popup = os.getenv("REX_BLOCK") or ""
-
 M.RESET = "\27[0m"
-
-function M.out(line)
-    io.write(line, "\n")
-end
 
 function M.hex_fg(hex)
     return string.format(
@@ -79,11 +68,6 @@ function M.hex_fg(hex)
         tonumber(hex:sub(4, 5), 16),
         tonumber(hex:sub(6, 7), 16)
     )
-end
-
--- style is { text, hex colour }
-function M.paint(style)
-    return M.hex_fg(style[2]) .. style[1] .. M.RESET
 end
 
 -- 45s, 12m, 1h03m
@@ -104,14 +88,6 @@ function M.hex_dim(hex, pct)
     return string.format("#%02x%02x%02x", channel(2), channel(4), channel(6))
 end
 
-local function accent(name)
-    local hex = os.getenv(name)
-    if not hex or not hex:match("^#%x%x%x%x%x%x$") then
-        return nil
-    end
-    return hex
-end
-
 ---@param lines string[]
 ---@param from? string hex, the first line's colour
 ---@param to? string hex, the last line's
@@ -128,25 +104,6 @@ function M.gradient(lines, from, to)
         painted[i] = M.hex_fg(colour) .. line .. M.RESET
     end
     return painted
-end
-
--- print_dotfiles_logo in scripts/_lib/picker.sh
-local LOGO = {
-    [[     _       _    __ _ _]],
-    [[  __| | ___ | |_ / _(_) | ___  ___]],
-    [[ / _` |/ _ \| __| |_| | |/ _ \/ __|]],
-    [[| (_| | (_) | |_|  _| | |  __/\__ \]],
-    [[ \__,_|\___/ \__|_| |_|_|\___||___/]],
-}
-
--- the logo as header rows, led by tabs so it lands in the displayed field
-function M.logo_header(column)
-    local lead = string.rep("\t", column - 1)
-    M.out(lead)
-    for _, line in ipairs(M.gradient(LOGO, accent("TMUX_ACCENT_CYAN"), accent("TMUX_ACCENT_PURPLE"))) do
-        M.out(lead .. line)
-    end
-    M.out(lead)
 end
 
 function M.sessions()
@@ -195,15 +152,6 @@ function M.layout_blocks(node, blocks)
     return blocks
 end
 
--- a window's focused block; the popup's own resolves to the pane it opened over
-function M.window_focus(window)
-    local block = window.focused_block_id or ""
-    if block ~= "" and block == M.popup then
-        return M.origin_block
-    end
-    return block
-end
-
 function M.block_args(session_id, block_id)
     return { session_id = session_id, block_id = block_id }
 end
@@ -232,94 +180,46 @@ function M.foreground_name(fg)
     return program
 end
 
-function M.pane_name(session_id, block_id)
-    local process = M.process(session_id, block_id)
-    return M.foreground_name(process and process.foreground)
-end
-
 function M.is_default_tab_label(label)
     return label:match("^Window %x%x%x%x%x%x%x%x$") ~= nil
 end
 
--- a tab's label, or for rex's placeholder label its focused pane's name, as
--- tmux's automatic-rename-format names windows
-function M.tab_name(session_id, window)
-    local label = window.label or ""
-    local block = M.window_focus(window)
-    if not M.is_default_tab_label(label) or block == "" then
-        return label
-    end
-    local name = M.pane_name(session_id, block)
-    return name ~= "" and name or label
-end
-
 -- the app's client on this server: the one the action passed, but an action run
--- on another host passes that host's id, so else the app with the same label,
--- the app showing the session, or any app (local_client in bash/_lib.sh picks
--- the same way)
-local app_client
-
+-- on another host passes that host's id, so else the app showing the session, or
+-- any app
+---@param client string
 ---@param session_id string
-local function client_for(session_id)
-    if app_client then
-        return app_client
-    end
-    local label = os.getenv("PICK_CLIENT_LABEL") or ""
+---@return string
+local function client_for(client, session_id)
     local list = rex.call("client.list", {})
-    local apps, found = {}, nil
-    for _, client in ipairs(list and list.clients or {}) do
-        if client.client_id == M.client then
-            found = M.client
-        elseif client.info and client.info.kind == "app" then
-            table.insert(apps, client)
+    local any
+    for _, candidate in ipairs(list and list.clients or {}) do
+        if candidate.client_id == client then
+            return client
+        end
+        if candidate.info and candidate.info.kind == "app" then
+            any = any or candidate.client_id
         end
     end
-    for _, app in ipairs(apps) do
-        if not found and label ~= "" and app.info.label == label then
-            found = app.client_id
-        end
-    end
-    for _, app in ipairs(apps) do
-        for _, id in ipairs(app.session_ids or {}) do
-            if not found and id == session_id then
-                found = app.client_id
+    for _, candidate in ipairs(list and list.clients or {}) do
+        for _, id in ipairs(candidate.info and candidate.info.kind == "app" and candidate.session_ids or {}) do
+            if id == session_id then
+                return candidate.client_id
             end
         end
     end
-    app_client = found or (apps[1] and apps[1].client_id) or M.client
-    return app_client
+    return any or client
 end
 
--- show a session, and optionally one of its windows, in the client that opened the picker.
--- the app ignores the server-side focus of a new window, so the client is told
-function M.show_in_client(session_id, window_id)
+-- show a session's window in the app that ran an action. the app ignores the
+-- server-side focus of a new window, so it's told
+---@param client string
+---@param session_id string
+---@param window_id string
+function M.show_in_client(client, session_id, window_id)
     local args = { session_id = session_id, window_id = window_id }
-    rex.call("client.perform", { client_id = client_for(session_id), action = "session.select", args = args })
-end
-
--- focus the origin pane again: if the popup still has focus when its layer
--- closes, rex moves focus to another pane
-function M.restore_focus()
-    if M.origin_block == "" then
-        return
-    end
-    M.view(M.origin_session)
-    rex.session.focus_block({ session_id = M.origin_session, block_id = M.origin_block })
-end
-
--- focus a block and show it, leaving the origin session as it was when the
--- block is elsewhere
-function M.jump(session_id, window_id, block_id)
-    if session_id ~= M.origin_session then
-        M.restore_focus()
-    end
-    M.view(session_id)
-    -- select refocuses the pane the app last had focused in the tab, so the
-    -- block is focused after it
-    M.show_in_client(session_id, window_id)
-    if block_id then
-        rex.session.focus_block({ session_id = session_id, block_id = block_id })
-    end
+    local request = { client_id = client_for(client, session_id), action = "session.select", args = args }
+    rex.call("client.perform", request)
 end
 
 -- rows ordered most recently viewed first, by the visits recent.lua logs.
