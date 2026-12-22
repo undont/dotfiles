@@ -7,120 +7,8 @@ _TMUX_COMMON_SH_LOADED=1
 
 # scripts set strict mode themselves
 
-# dotfiles root, from this file's physical location (symlinks resolved)
-_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-DOTFILES_ROOT="$(cd "$_LIB_DIR/../../.." && pwd)"
-
-# shellcheck source=scripts/_lib/colours.sh
-source "$DOTFILES_ROOT/scripts/_lib/colours.sh"
-
-# convert hex colour (#RRGGBB) to ANSI truecolour foreground escape
-# usage: local c; c=$(hex_fg "#ff0000"); printf "${c}text${NC}\n"
-hex_fg() {
-    printf '\033[38;2;%d;%d;%dm' "0x${1:1:2}" "0x${1:3:2}" "0x${1:5:2}"
-}
-
-# dim a hex colour by a percentage (0-100, where 100 = full brightness)
-# usage: dimmed=$(hex_dim "#8be9fd" 65)
-hex_dim() {
-    local hex="$1" pct="${2:-65}"
-    printf '#%02x%02x%02x' \
-        "$((16#${hex:1:2} * pct / 100))" \
-        "$((16#${hex:3:2} * pct / 100))" \
-        "$((16#${hex:5:2} * pct / 100))"
-}
-
-# print the dotfiles ASCII art logo with a TMUX_ACCENT_CYAN to TMUX_ACCENT_PURPLE
-# gradient. call load_fzf_theme first so the theme colours are set
-# shellcheck disable=SC1003
-print_dotfiles_logo() {
-    local from="${TMUX_ACCENT_CYAN:-#8baf9e}"
-    local to="${TMUX_ACCENT_PURPLE:-#38604a}"
-
-    local r1=$((16#${from:1:2})) g1=$((16#${from:3:2})) b1=$((16#${from:5:2}))
-    local r2=$((16#${to:1:2})) g2=$((16#${to:3:2})) b2=$((16#${to:5:2}))
-
-    # logo lines (matching scripts/_lib/logo.txt)
-    local lines=(
-        '     _       _    __ _ _'
-        '  __| | ___ | |_ / _(_) | ___  ___'
-        ' / _` |/ _ \| __| |_| | |/ _ \/ __|'
-        '| (_| | (_) | |_|  _| | |  __/\__ \'
-        ' \__,_|\___/ \__|_| |_|_|\___||___/'
-    )
-
-    printf "\n"
-    local i
-    for i in 0 1 2 3 4; do
-        local r=$((r1 + (r2 - r1) * i / 4))
-        local g=$((g1 + (g2 - g1) * i / 4))
-        local b=$((b1 + (b2 - b1) * i / 4))
-        printf "\033[38;2;%d;%d;%dm%s${NC}\n" "$r" "$g" "$b" "${lines[$i]}"
-    done
-    printf "\n"
-}
-
-# launcher path constants
-DOTFILES_LAUNCHERS="$DOTFILES_ROOT/launchers"
-USER_LAUNCHERS="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/launchers"
-LAUNCHER_BACKUPS="${XDG_CACHE_HOME:-$HOME/.cache}/tmux/launcher-backups"
-LAUNCHER_HISTORY="${XDG_DATA_HOME:-$HOME/.local/share}/dotfiles/launcher-history"
-THEME_HISTORY="${XDG_DATA_HOME:-$HOME/.local/share}/dotfiles/theme-history"
-THEME_FAVOURITES="${XDG_DATA_HOME:-$HOME/.local/share}/dotfiles/theme-favourites"
-
-# wrapper for tmux command that respects test socket
-# when TMUX_TEST_SOCKET is set, all tmux commands use that socket
-# exported so subshells (e.g. pipefail-safety tests) inherit the isolation
-tmux() {
-    if [[ -n "${TMUX_TEST_SOCKET:-}" ]]; then
-        command tmux -L "$TMUX_TEST_SOCKET" "$@"
-    else
-        command tmux "$@"
-    fi
-}
-export -f tmux
-
-# call before fzf so it uses the active theme
-load_fzf_theme() {
-    if [[ -f "$DOTFILES_ROOT/scripts/fzf-theme.sh" ]]; then
-        # shellcheck disable=SC1091
-        source "$DOTFILES_ROOT/scripts/fzf-theme.sh"
-    fi
-}
-
-error() {
-    printf "${RED}Error:${NC} %s\n" "$1" >&2
-}
-
-warn() {
-    printf "${YELLOW}Warning:${NC} %s\n" "$1" >&2
-}
-
-info() {
-    printf "${CYAN}%s${NC}\n" "$1"
-}
-
-success() {
-    printf "${GREEN}%s${NC}\n" "$1"
-}
-
-# show error via tmux display-message (visible after popup closes)
-# use this for errors in popup/fzf contexts instead of error()
-# falls back to stderr when running outside tmux
-show_error() {
-    if [[ -n "${TMUX:-}" ]]; then
-        tmux display-message "Error: $1"
-    else
-        error "$1"
-    fi
-}
-
-require_fzf() {
-    if ! command -v fzf &>/dev/null; then
-        error "fzf is not installed (required for this picker)"
-        exit 1
-    fi
-}
+# shellcheck source=scripts/_lib/picker.sh
+source "$(cd -P "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/scripts/_lib/picker.sh"
 
 require_tmux() {
     if ! command -v tmux &>/dev/null; then
@@ -133,29 +21,6 @@ require_tmux() {
         error "Not running inside tmux"
         exit 1
     fi
-}
-
-# sanitise a launcher name for use as a filename
-# - lowercase, replace invalid chars with hyphen, strip leading dots/dashes
-# - truncate to 64 characters
-# - suffix reserved words to avoid shadowing shell builtins
-# usage: sanitised=$(sanitise_launcher_name "My Launcher!")
-sanitise_launcher_name() {
-    local raw="$1"
-    raw=$(printf '%s' "$raw" | tr -c '[:alnum:]_.-' '-' | tr '[:upper:]' '[:lower:]')
-    raw="${raw#"${raw%%[[:alnum:]_]*}"}"
-    raw="${raw:0:64}"
-    case "$raw" in
-        test | cd | ls | rm | cp | mv | cat | echo | printf | export | source | exec | eval | exit) raw="${raw}_launcher" ;;
-    esac
-    printf '%s' "$raw"
-}
-
-# sanitise session name (convert spaces, dots, and invalid chars to dashes, then trim trailing dashes)
-# note: dots are replaced because tmux uses '.' as a separator in target syntax (session:window.pane)
-sanitise_session_name() {
-    local name="$1"
-    echo "$name" | tr -c '[:alnum:]_-' '-' | sed 's/-*$//'
 }
 
 # ═════════════════════════════════════════════════════════════════
@@ -222,30 +87,6 @@ is_pane_running() {
     pid=$(pgrep -P "$pane_pid" "$match_flag" "$command_name" 2>/dev/null) || return 1
     # filter out stopped/suspended processes (state 'T')
     [[ "$(ps -o state= -p "$pid" 2>/dev/null)" != T* ]]
-}
-
-# list project directories from PROJECT_DIRS (colon-separated, like PATH)
-# outputs paths with ~ prefix for display, one per line
-# uses fd if available, falls back to find
-list_project_dirs() {
-    local project_dirs="${PROJECT_DIRS:-$HOME/src}"
-    local roots
-    IFS=':' read -ra roots <<<"$project_dirs"
-    for root in "${roots[@]}"; do
-        [[ -n "$root" ]] || continue
-        root="${root/#\~/$HOME}"
-        [[ -d "$root" ]] || continue
-        if command -v fd &>/dev/null; then
-            fd --type d --max-depth 1 . "$root" 2>/dev/null
-        else
-            find "$root" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort
-        fi
-    done | while IFS= read -r d; do
-        # fd prints directories with a trailing slash (find doesn't); strip it so
-        # a picked directory matches the stored one and edits don't drift
-        d="${d%/}"
-        printf '%s\n' "${d/#$HOME/\~}"
-    done
 }
 
 # ═════════════════════════════════════════════════════════════════
