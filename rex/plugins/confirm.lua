@@ -3,60 +3,42 @@
 
 local common = require("common")
 local focus = require("plugins.focus")
+local kills = require("plugins.kills")
 local panes = require("plugins.panes")
 local prompt = require("plugins.prompt")
 
----@class confirm.Kind
----@field title string
----@field question fun(self: table): string
----@field kill fun(self: table): string? err
-
----@type table<string, confirm.Kind>
-local KINDS = {}
-
-KINDS.session = {
-    title = "Kill session",
-    question = function(self)
-        return string.format("Kill session '%s'?", common.session_label(self.options.session) or "")
-    end,
-    -- this block is in the session, so the app leaves it first
-    kill = function(self)
-        local other = panes.other_session(self.options.session)
-        if not other then
-            return "It's the only session."
-        end
-        focus.select(self, other)
-        self.cache.closed = true
-        local _, err = rex.call("session.destroy", { session_id = self.options.session })
-        return err
-    end,
-}
-
 -- the tab's label, or what its focused pane runs when it has none
 ---@param self table
+---@param window rex.Window
 ---@return string
-local function tab_name(self)
-    local origin, view = self.options, self.cache.view
-    local window = view and common.find_window(view, origin.window)
-    if window and not common.is_default_tab_label(window.label) then
+local function tab_name(self, window)
+    if not common.is_default_tab_label(window.label) then
         return window.label
     end
-    return common.foreground_name((panes.foreground(rex, origin.session, origin.block)))
+    return common.foreground_name((panes.foreground(rex, self.options.session, self.options.block)))
 end
 
-KINDS.tab = {
-    title = "Kill tab",
-    question = function(self)
-        return string.format("Kill tab '%s'?", tab_name(self))
-    end,
-    -- takes this block with it
-    kill = function(self)
-        self.cache.closed = true
-        local args = { session_id = self.options.session, window_id = self.options.window }
-        local _, err = rex.call("session.close_window", args)
-        return err
-    end,
-}
+---@param self table
+---@return kills.Row
+local function session_row(self)
+    local label = common.session_label(self.options.session) or ""
+    return { session = self.options.session, label = label, place = label }
+end
+
+---@param self table
+---@param view rex.View
+---@return kills.Row
+local function tab_row(self, view)
+    local window = common.find_window(view, self.options.window)
+    local label = tab_name(self, window)
+    return {
+        session = self.options.session,
+        window = window.window_id,
+        label = label,
+        place = label,
+        siblings = #view.windows - 1,
+    }
+end
 
 rex.block_type({
     name = "com.dotfiles.switcher.confirm",
@@ -69,16 +51,13 @@ rex.block_type({
         kind = "string",
     },
     create = function(self)
-        local kind = KINDS[self.options.kind]
         -- rex only changes a session it's attached to
-        self.cache.view = panes.attach(rex, self.options.session)
-        prompt.confirm(self, kind.title, kind.question(self), function()
-            local err = kind.kill(self)
-            if err then
-                self.cache.closed = false
-                prompt.notice(self, kind.title, tostring(err))
-            end
-        end)
+        local view = panes.attach(rex, self.options.session)
+        if self.options.kind == "session" then
+            kills.session(self, session_row(self))
+        else
+            kills.tab(self, tab_row(self, view))
+        end
     end,
     key = function(self, ev)
         if not self.cache.prompt then

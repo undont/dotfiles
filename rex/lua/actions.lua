@@ -58,8 +58,7 @@ action("alt+shift+d", "duplicate_tab", "Duplicate Tab", function(ctx)
     }, ctx.server)
 end)
 
--- kills ask first (plugins/confirm.lua). the last session and a session's last
--- tab can't be killed, so those keys do nothing
+-- kills ask first (plugins/confirm.lua)
 local CONFIRM = { 0.35, 0.43, 0.3, 0.14 }
 
 ---@param kind "session"|"tab"
@@ -69,18 +68,5 @@ local function confirm_kill(kind)
     end
 end
 
--- the session's own host: rex.call alone lists this server's sessions
-local function several_sessions(ctx)
-    local server = rex
-    if ctx.server then
-        server = rex.server(ctx.server)
-    end
-    return #server.call("session.list", {}).sessions > 1
-end
-
-local function several_tabs()
-    return #rex.session.view({}).windows > 1
-end
-
-action("alt+q", "kill_session", "Kill Session…", only_if(several_sessions, confirm_kill("session")))
-action("alt+x", "kill_tab", "Kill Tab…", only_if(several_tabs, confirm_kill("tab")))
+action("alt+q", "kill_session", "Kill Session…", confirm_kill("session"))
+action("alt+x", "kill_tab", "Kill Tab…", confirm_kill("tab"))

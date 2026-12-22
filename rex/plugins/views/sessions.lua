@@ -3,7 +3,7 @@
 local common = require("common")
 local focus = require("plugins.focus")
 local frames = require("plugins.frames")
-local listing = require("plugins.listing")
+local kills = require("plugins.kills")
 local logo = require("plugins.logo")
 local panes = require("plugins.panes")
 local prompt = require("plugins.prompt")
@@ -67,37 +67,6 @@ local function new(self, row)
     end)
 end
 
-local function kill(self, row)
-    local calls = { { method = "session.destroy", args = { session_id = row.session } } }
-    if row.host then
-        remotes.perform(self, row.host, calls)
-        return
-    end
-    -- this block is in the origin session, so killing that ends it too
-    if row.session == self.options.session then
-        self.cache.closed = true
-        focus.select(self, panes.other_session(row.session))
-    end
-    local err = remotes.perform(self, nil, calls)
-    if err then
-        prompt.notice(self, "Kill session", err)
-    end
-end
-
-local function ask_kill(self, row)
-    local others = panes.other_session(row.session) ~= nil
-    if row.host then
-        others = #self.cache.remotes[row.host].sessions > 1
-    end
-    if not others then
-        prompt.notice(self, "Kill session", "Can't kill " .. listing.where(row) .. ": it's the only session there.")
-        return
-    end
-    prompt.confirm(self, "Kill session", "Kill session " .. listing.where(row) .. "?", function()
-        kill(self, row)
-    end)
-end
-
 local function rename(self, row)
     prompt.input(self, "Rename session", row.label, function(name)
         if name ~= "" then
@@ -123,6 +92,6 @@ return {
         { key = "right", needs_row = true, run = step_tab(1) },
         { key = "n", label = "new", run = new },
         { key = "r", label = "rename", needs_row = true, run = rename },
-        { key = "x", label = "kill", needs_row = true, run = ask_kill },
+        { key = "x", label = "kill", needs_row = true, run = kills.session },
     },
 }

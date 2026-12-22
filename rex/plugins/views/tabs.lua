@@ -2,6 +2,7 @@
 
 local common = require("common")
 local focus = require("plugins.focus")
+local kills = require("plugins.kills")
 local logo = require("plugins.logo")
 local panes = require("plugins.panes")
 local prompt = require("plugins.prompt")
@@ -76,21 +77,6 @@ local function rename(self, row)
     end)
 end
 
-local function kill(self, row)
-    if row.siblings == 0 then
-        local message = "Can't kill '" .. row.label .. "': it's the session's only tab. Kill the session instead."
-        prompt.notice(self, "Kill tab", message)
-        return
-    end
-    prompt.confirm(self, "Kill tab", "Kill tab '" .. row.label .. "'?", function()
-        local args = { session_id = row.session, window_id = row.window }
-        local err = remotes.perform(self, row.host, { { method = "session.close_window", args = args } })
-        if err then
-            prompt.notice(self, "Kill tab", err)
-        end
-    end)
-end
-
 return {
     art = logo.rex,
     art_height = logo.HEIGHT,
@@ -110,6 +96,6 @@ return {
         },
         { key = "m", label = "move", needs_row = true, run = move },
         { key = "r", label = "rename", needs_row = true, run = rename },
-        { key = "x", label = "kill", needs_row = true, run = kill },
+        { key = "x", label = "kill", needs_row = true, run = kills.tab },
     },
 }
