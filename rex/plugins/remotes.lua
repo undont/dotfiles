@@ -17,7 +17,7 @@ local SILENT_SECONDS = 8
 ---@class remotes.Remote
 ---@field rows switcher.Row[]
 ---@field heard_at number when its hub last reported
----@field sessions { id: string, text: string }[]
+---@field sessions? { id: string, text: string }[] nil until its hub first lists them
 ---@field calls remotes.Call[]
 ---@field jump? { session: string, window?: string, block?: string }
 
@@ -27,7 +27,7 @@ local SILENT_SECONDS = 8
 ---@return remotes.Remote
 function M.get(self, host)
     local remotes = self.cache.remotes
-    remotes[host] = remotes[host] or { rows = {}, sessions = {}, calls = {} }
+    remotes[host] = remotes[host] or { rows = {}, calls = {} }
     remotes[host].heard_at = rex.time.monotonic()
     return remotes[host]
 end
@@ -40,12 +40,26 @@ function M.rows(self, host)
     return remote and remote.rows or {}
 end
 
+-- a host's sessions, or nil and a notice while its rows are only remembered ones
+---@param self table
+---@param host string
+---@param title string the notice's
+---@return { id: string, text: string }[]?
+function M.sessions(self, host, title)
+    local sessions = self.cache.remotes[host].sessions
+    if not sessions then
+        prompt.notice(self, title, "Still connecting to " .. host .. ".")
+    end
+    return sessions
+end
+
 -- forgets the rows of hosts that have gone quiet
 ---@param self table
 function M.drop_silent(self)
     for _, remote in pairs(self.cache.remotes) do
         if rex.time.monotonic() - remote.heard_at > SILENT_SECONDS then
-            remote.rows, remote.calls, remote.jump = {}, {}, nil
+            remote.rows, remote.calls = {}, {}
+            remote.sessions, remote.jump = nil, nil
         end
     end
 end

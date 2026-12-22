@@ -19,10 +19,12 @@ local M = {}
 
 ---@param self table
 ---@param row kills.Row
----@return boolean
-local function has_other_session(self, row)
+---@param title string
+---@return boolean? nil when its host hasn't said yet, with a notice open
+local function has_other_session(self, row, title)
     if row.host then
-        return #self.cache.remotes[row.host].sessions > 1
+        local sessions = remotes.sessions(self, row.host, title)
+        return sessions and #sessions > 1
     end
     return panes.other_session(row.session) ~= nil
 end
@@ -57,7 +59,11 @@ end
 ---@param row kills.Row a session's
 function M.session(self, row)
     local title = "Kill session"
-    if not has_other_session(self, row) then
+    local has_other = has_other_session(self, row, title)
+    if has_other == nil then
+        return
+    end
+    if not has_other then
         prompt.notice(self, title, "Can't kill " .. listing.where(row) .. ": it's the only session there.")
         return
     end
@@ -76,7 +82,13 @@ function M.tab(self, row)
             local ends_this = not row.host and row.window == self.options.window
             perform(self, row, title, { method = "session.close_window", args = args }, ends_this)
         end)
-    elseif has_other_session(self, row) then
+        return
+    end
+    local has_other = has_other_session(self, row, title)
+    if has_other == nil then
+        return
+    end
+    if has_other then
         prompt.confirm(self, title, "Kill tab '" .. row.label .. "' and its session?", function()
             destroy(self, row, title)
         end)

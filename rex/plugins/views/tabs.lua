@@ -11,10 +11,10 @@ local remotes = require("plugins.remotes")
 -- the sessions on the row's own host, most recently viewed first
 ---@param self table
 ---@param row switcher.Row
----@return { id: string, text: string }[]
+---@return { id: string, text: string }[]? nil with a notice open
 local function sessions_beside(self, row)
     if row.host then
-        return self.cache.remotes[row.host].sessions
+        return remotes.sessions(self, row.host, "Move tab")
     end
     local sessions = {}
     for _, session in ipairs(panes.sessions(rex)) do
@@ -30,8 +30,12 @@ local function move(self, row)
         prompt.notice(self, "Move tab", "Can't move '" .. row.label .. "': it's the session's only tab.")
         return
     end
+    local sessions = sessions_beside(self, row)
+    if not sessions then
+        return
+    end
     local targets = {}
-    for _, session in ipairs(sessions_beside(self, row)) do
+    for _, session in ipairs(sessions) do
         if session.id ~= row.session then
             table.insert(targets, session)
         end
@@ -73,7 +77,10 @@ local function rename(self, row)
     -- an empty name restores rex's placeholder
     prompt.input(self, "Rename tab", label, function(name)
         local args = { session_id = row.session, window_id = row.window, label = name }
-        remotes.perform(self, row.host, { { method = "session.set_window_label", args = args } })
+        local err = remotes.perform(self, row.host, { { method = "session.set_window_label", args = args } })
+        if err then
+            prompt.notice(self, "Rename tab", err)
+        end
     end)
 end
 

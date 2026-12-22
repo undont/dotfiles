@@ -40,7 +40,11 @@ local function create_here(self, name)
 end
 
 local function create_on(self, host, name)
-    for _, session in ipairs(self.cache.remotes[host].sessions) do
+    local sessions = remotes.sessions(self, host, "New session on " .. host)
+    if not sessions then
+        return
+    end
+    for _, session in ipairs(sessions) do
         if session.text == name then
             focus.jump_to(self, { host = host, session = session.id })
             return
@@ -69,9 +73,13 @@ end
 
 local function rename(self, row)
     prompt.input(self, "Rename session", row.label, function(name)
-        if name ~= "" then
-            local args = { session_id = row.session, label = name }
-            remotes.perform(self, row.host, { { method = "session.set_label", args = args } })
+        if name == "" then
+            return
+        end
+        local args = { session_id = row.session, label = name }
+        local err = remotes.perform(self, row.host, { { method = "session.set_label", args = args } })
+        if err then
+            prompt.notice(self, "Rename session", err)
         end
     end)
 end
