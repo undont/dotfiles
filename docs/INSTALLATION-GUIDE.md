@@ -293,6 +293,7 @@ dotfiles cli (minimal):
 formatters (minimal):
   ~/.prettierrc            -> ~/dotfiles/formatters/prettierrc.json
   ~/.editorconfig          -> ~/dotfiles/formatters/editorconfig
+  ~/.clang-format          -> ~/dotfiles/formatters/clang-format
 
 neovim (core):
   ~/.config/nvim           -> ~/dotfiles/nvim
@@ -508,7 +509,7 @@ Step 10: Setting up secrets...
 
 | Check     | Preset  | What it verifies                                                                                         |
 | --------- | ------- | -------------------------------------------------------------------------------------------------------- |
-| Symlinks  | minimal | `.zprofile`, `.prettierrc`, `.editorconfig`, `.tmux`, dotfiles CLI                                       |
+| Symlinks  | minimal | `.zprofile`, `.prettierrc`, `.editorconfig`, `.clang-format`, `.tmux`, dotfiles CLI                      |
 | Files     | minimal | `.p10k.zsh` and generated `tmux.conf` exist                                                              |
 | Symlinks  | core    | `nvim` config, `lazygit` config, `dash-repo-sync`, `zed/keymap.json`, `zed/tasks.json`                   |
 | Files     | core    | generated `ghostty/config`, `ghostty/local`, `gh-dash/config.yml`, `zed/settings.json` (copy-on-install) |

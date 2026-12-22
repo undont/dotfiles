@@ -504,7 +504,7 @@ end
 --- replaces a previous build list in place, otherwise pushes a new list so
 --- the current one stays reachable with :colder
 ---@param title string
----@param header string
+---@param header string[]
 ---@return integer id
 local function create_build_list(title, header)
   local action = current_list_is_build() and 'r' or ' '
@@ -515,8 +515,11 @@ local function create_build_list(title, header)
   })
   local id = vim.fn.getqflist({ id = 0 }).id
   -- stored before the header goes in: an open qf window draws it straight away
-  printed_lines[id] = { header }
-  vim.fn.setqflist({}, 'a', { id = id, items = { { text = header, valid = 0 } } })
+  printed_lines[id] = vim.list_extend({}, header)
+  local items = vim.tbl_map(function(line)
+    return { text = line, valid = 0 }
+  end, header)
+  vim.fn.setqflist({}, 'a', { id = id, items = items })
   return id
 end
 
@@ -554,6 +557,9 @@ end
 ---@field warning_count integer the warnings among them
 ---@field opened boolean whether the qf window has been opened for it
 ---@field show_output boolean opens the qf window on a clean finish too
+---@field started number `vim.uv.hrtime()` at start
+---@field unterminated boolean the last line printed so far had no newline
+---@field printed boolean the build has printed a line
 
 ---@type BuildJob|nil
 local current
@@ -584,12 +590,13 @@ local MAX_PARTIAL = 64 * 1024
 
 --- splits stream chunks into whole lines. runs in a luv callback,
 --- so it only does string work
----@param on_lines fun(lines: string[])
+---@param on_lines fun(lines: string[], unterminated: boolean)
 ---@return fun(err: string?, data: string?)
 local function line_reader(on_lines)
   local partial = ''
   return function(_, data)
     local text
+    local unterminated = not data
     if not data then
       if partial == '' then
         return
@@ -617,7 +624,7 @@ local function line_reader(on_lines)
       line = line:gsub('%z', '^@')
       table.insert(lines, line)
     end
-    on_lines(lines)
+    on_lines(lines, unterminated)
   end
 end
 
@@ -668,15 +675,38 @@ local function append_to_list(job, lines, items)
   end
 end
 
+local TIME_FORMAT = '%a %b %d %H:%M:%S'
+
+--- `run <outcome> at <time>, duration <s>`, after a blank line when the
+--- output ended with a newline, as emacs's compilation buffer does. with no
+--- output, the header's blank line is the separator
+---@param job BuildJob
+---@param outcome string
+local function append_footer(job, outcome)
+  local seconds = (vim.uv.hrtime() - job.started) / 1e9
+  local footer = string.format('run %s at %s, duration %.2f s', outcome, os.date(TIME_FORMAT), seconds)
+  local lines = { '', footer }
+  if job.unterminated or not job.printed then
+    lines = { footer }
+  end
+  local items = vim.tbl_map(function(line)
+    return { text = line, valid = 0 }
+  end, lines)
+  append_to_list(job, lines, items)
+end
+
 ---@param job BuildJob
 ---@param cfg table
 ---@param build_dir string
 ---@param lines string[]
-local function add_lines(job, cfg, build_dir, lines)
+---@param unterminated boolean the last line had no newline
+local function add_lines(job, cfg, build_dir, lines, unterminated)
   local items = {}
   for _, line in ipairs(lines) do
     table.insert(items, line_to_item(line, cfg.efm))
   end
+  job.unterminated = unterminated
+  job.printed = true
   demote_duplicates(items, job.seen)
   -- a frame in a library (zig's std, node_modules) stays `<CR>`-able but out
   -- of `]q` and the counts, so a test failure's trace leads to your own code.
@@ -708,8 +738,7 @@ end
 ---@param result vim.SystemCompleted
 local function finish_build(job, cmd_str, result)
   local succeeded = result.code == 0
-  local footer = succeeded and 'finished' or ('exited with code ' .. result.code)
-  append_to_list(job, { footer }, { { text = footer, valid = 0 } })
+  append_footer(job, succeeded and 'finished' or ('exited with code ' .. result.code))
 
   -- a clean run leaves the qf window as it was: open if it streamed there,
   -- closed if the run finished before the window opened
@@ -758,12 +787,23 @@ local function run_build(cfg)
   end
 
   ---@type BuildJob
-  local job = { cancelled = false, seen = {}, valid_count = 0, warning_count = 0, opened = false, show_output = cfg.show_output == true, qf_id = 0 }
+  local job = {
+    cancelled = false,
+    seen = {},
+    valid_count = 0,
+    warning_count = 0,
+    opened = false,
+    show_output = cfg.show_output == true,
+    qf_id = 0,
+    started = vim.uv.hrtime(),
+    unterminated = false,
+    printed = false,
+  }
 
-  local function on_lines(lines)
+  local function on_lines(lines, unterminated)
     vim.schedule(function()
       if job == current then
-        add_lines(job, cfg, build_dir, lines)
+        add_lines(job, cfg, build_dir, lines, unterminated)
       end
     end)
   end
@@ -786,7 +826,7 @@ local function run_build(cfg)
       end
       current = nil
       if job.cancelled then
-        append_to_list(job, { 'cancelled' }, { { text = 'cancelled', valid = 0 } })
+        append_footer(job, 'cancelled')
         vim.notify('Cancelled: ' .. cmd_str, vim.log.levels.WARN, { title = 'Run', timeout = 3000 })
         return
       end
@@ -794,7 +834,7 @@ local function run_build(cfg)
     end)
   )
   current = job
-  job.qf_id = create_build_list('Run: ' .. cmd_str, cmd_str)
+  job.qf_id = create_build_list('Run: ' .. cmd_str, { 'run started at ' .. os.date(TIME_FORMAT), cmd_str, '' })
   vim.defer_fn(function()
     open_window(job)
   end, OPEN_DELAY_MS)

@@ -103,9 +103,11 @@ if [[ -z "$ZSH_EXECUTION_STRING" ]]; then
     typeset -g POWERLEVEL9K_VCS_{INCOMING,OUTGOING}_CHANGESFORMAT_FOREGROUND=6
     typeset -g POWERLEVEL9K_COMMAND_EXECUTION_TIME_FOREGROUND=8
     typeset -g POWERLEVEL9K_CONTEXT_ROOT_TEMPLATE='%F{7}%n%f%F{8}@%m%f'
-    # user@host, hidden on DOTFILES_MAIN_HOST. expanded at each prompt, so
-    # ~/.zshrc can set it after this file. %8F not %F{8}: a brace ends the ${...}
-    typeset -g POWERLEVEL9K_CONTEXT_{DEFAULT,SUDO,REMOTE,REMOTE_SUDO}_CONTENT_EXPANSION='${${${(%):-%m}:#${DOTFILES_MAIN_HOST:-}}:+%8F%n@%B%6F%m%f%b}'
+    # user@host, hidden on DOTFILES_MAIN_HOST, the host coloured by
+    # DOTFILES_HOST_FG (zsh/host-colour.zsh). expanded at each prompt, and the
+    # instant prompt cache expands it too, so ~/.zshrc sets both above instant
+    # prompt. %8F not %F{8}: a brace ends the ${...}
+    typeset -g POWERLEVEL9K_CONTEXT_{DEFAULT,SUDO,REMOTE,REMOTE_SUDO}_CONTENT_EXPANSION='${${${(%):-%m}:#${DOTFILES_MAIN_HOST:-}}:+%8F%n@%B${DOTFILES_HOST_FG:-%5F}%m%f%b}'
 fi
 # a shell killed mid-startup leaves p10k's temp file behind; the age filter spares a live write
 rm -f "${XDG_CACHE_HOME:-$HOME/.cache}"/p10k-*.tmp.*(N.mh+24)

@@ -37,7 +37,10 @@ csharp_preserve_single_line_blocks = true
 [*.{js,jsx,ts,tsx,json,yaml,yml}]
 indent_size = 2
 
-[*.{c,h}]
+[*.{c,h,cpp,hpp}]
+indent_size = 2
+
+[*.{lua}]
 indent_size = 2
 
 [*.{md,markdown}]

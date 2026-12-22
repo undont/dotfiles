@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.174] - 2026-12-22
+
+### Added
+
+- `cmd+;` opens or creates a project's rex session on the current host, and `cmd+'` does so on another one. `rex/lua/projects.lua`, `rex/lua/hosts.lua`, `rex/local.lua.template`
+- Go-style snippet prefixes for c and c++. `nvim/snippets/c.json`, `nvim/snippets/cpp.json`
+- `~/.clang-format` sets pointer alignment for c and c++. `formatters/clang-format`, `scripts/manifest.toml`
+- asm treesitter parser. `nvim/lua/plugins/treesitter.lua`
+
+### Changed
+
+- The `:Run` log shows its start time, duration and a coloured outcome. `nvim/lua/features/build.lua`, `nvim/after/syntax/qf.lua`, `nvim/after/ftplugin/qf.lua`
+- The prompt hostname takes the machine's theme colour; existing `~/.zshrc` files need the `host-colour.zsh` line and `DOTFILES_MAIN_HOST` above instant prompt. `zsh/host-colour.zsh`, `zsh/dotfiles.zsh`, `zsh/zshrc.template`
+- Markdown `<CR>` continues lists, and `o`/`O` stay plain. `nvim/lua/plugins/mkdnflow.lua`
+- Wrapped lines break at words, with a `↪` in markdown. `nvim/lua/core/options.lua`, `nvim/after/ftplugin/markdown.lua`
+
+### Fixed
+
+- Rex tab back/forward works from sessions on any host, and quick repeated jumps no longer count as visits. `rex/lua/nav.lua`, `rex/do/recent.lua`
+- c++ and lua files indent with two spaces. `formatters/editorconfig`
+
 ## [0.2.173] - 2026-12-18
 
 ### Added

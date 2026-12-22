@@ -70,6 +70,7 @@ require("actions")
 require("marks")
 require("app-actions")
 require("resume")
+local projects = require("projects")
 
 local overrides = {}
 local local_path = os.getenv("HOME") .. "/.config/rex/local.lua"
@@ -80,6 +81,7 @@ if f then
 end
 
 local font_size = overrides.font_size or 17
+projects.extra_dirs = overrides.project_dirs or {}
 
 -- resize all terminals in the client with cmd+/-
 rex.bind("cmd+=", "client.setting.terminal.typography.size", { increase = 1 })
