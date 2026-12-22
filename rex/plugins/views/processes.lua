@@ -4,6 +4,7 @@
 local focus = require("plugins.focus")
 local frames = require("plugins.frames")
 local listing = require("plugins.listing")
+local logo = require("plugins.logo")
 local procs = require("procs")
 local prompt = require("plugins.prompt")
 local remotes = require("plugins.remotes")
@@ -20,10 +21,9 @@ end
 ---@param self table
 ---@param row switcher.Row
 ---@param action string
----@param mode? string
 ---@return boolean
-local function act(self, row, action, mode)
-    local args = { type = row.type, session = row.session, block = row.block, epoch = row.epoch, mode = mode }
+local function act(self, row, action)
+    local args = { type = row.type, session = row.session, block = row.block, epoch = row.epoch }
     local call = { method = "client.action", args = { action = action, args = args } }
     local err = remotes.perform(self, row.host, { call })
     if err then
@@ -32,33 +32,62 @@ local function act(self, row, action, mode)
     return err == nil
 end
 
-local function dismiss(self, row)
-    if row.type == "done" then
-        act(self, row, "dismiss_process")
-        return
-    end
-    prompt.confirm(self, "Stop process", string.format("Stop '%s' in %s?", row.label, listing.where(row)), function()
-        act(self, row, "dismiss_process")
+-- a stopped command stays listed, as finished
+---@param self table
+---@param row switcher.Row
+---@param verb string
+---@param action string
+local function ask(self, row, verb, action)
+    local message = string.format("%s '%s' in %s?", verb, row.label, listing.where(row))
+    prompt.confirm(self, verb .. " process", message, function()
+        act(self, row, action)
     end)
 end
 
--- types the finished command into its pane, or runs it, and goes there
----@param mode? "exec"
----@return fun(self: table, row: switcher.Row)
-local function rerun(mode)
-    return function(self, row)
-        if row.type == "done" and act(self, row, "rerun_process", mode) then
-            focus.jump_to(self, row)
-        end
+local function dismiss(self, row)
+    if row.type == "done" then
+        act(self, row, "dismiss_process")
+    else
+        ask(self, row, "Stop", "dismiss_process")
+    end
+end
+
+local function kill(self, row)
+    if row.type == "run" then
+        ask(self, row, "Kill", "kill_process")
+    end
+end
+
+-- the notice is drawn before the call, which blocks until the command exits. on
+-- another host the call is only queued, so the hub's next list closes it
+local function restart(self, row)
+    local message = string.format("Restart '%s' in %s?", row.label, listing.where(row))
+    prompt.confirm(self, "Restart process", message, function()
+        prompt.notice(self, "Restart process", "Waiting for '" .. row.label .. "' to exit.")
+        self.cache.prompt.waiting_on = row.host
+        self:after(0, function()
+            if act(self, row, "restart_process") and not row.host then
+                self.cache.prompt = nil
+            end
+            self:redraw()
+        end)
+    end)
+end
+
+-- restarts a running command, or types a finished one at its pane's prompt and
+-- goes there
+local function rerun(self, row)
+    if row.type == "run" then
+        restart(self, row)
+    elseif act(self, row, "rerun_process") then
+        focus.jump_to(self, row)
     end
 end
 
 return {
     name = "processes",
-    art = function()
-        return {}
-    end,
-    art_height = 0,
+    art = logo.rex,
+    art_height = logo.HEIGHT,
     legend = LEGEND,
     columns = { { width = 1 }, { max_width = 24 }, {}, { max_width = 10 } },
     cells = function(row)
@@ -66,8 +95,8 @@ return {
         return { STATES[row.state], row.place, row.label, frames.DIM(age) }
     end,
     keys = {
-        { key = "r", hint = "r/R", label = "rerun", needs_row = true, run = rerun() },
-        { key = "shift+r", needs_row = true, run = rerun("exec") },
+        { key = "r", label = "rerun", needs_row = true, run = rerun },
         { key = "x", label = "stop/clear", needs_row = true, run = dismiss },
+        { key = "shift+x", hint = "X", label = "kill", needs_row = true, run = kill },
     },
 }

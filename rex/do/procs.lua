@@ -1,6 +1,6 @@
 -- the process pickers' rows and actions: commands running in rex panes, and
 -- the last hour's finished ones, from what cmd-alert-hook.zsh records under
--- _CMD_REX_DIR (running/, finished, suppress/)
+-- _CMD_REX_DIR (running/, finished, stopped/)
 
 local common = require("common")
 
@@ -9,8 +9,9 @@ local M = {}
 local DIR = common.CACHE .. "/procs"
 local RUNNING = DIR .. "/running"
 local FINISHED = DIR .. "/finished"
-local SUPPRESS = DIR .. "/suppress"
+local STOPPED = DIR .. "/stopped"
 local FINISHED_MAX_AGE = 3600
+local RESTART_SECONDS = 5
 local FINISHED_MAX_SHOW = 20
 local FINISHED_MAX_KEEP = 200
 
@@ -287,18 +288,29 @@ local function write_to(session_id, block_id, data)
     rex.block.call(common.TERMINAL, "write", args)
 end
 
--- x: interrupt a running command, or drop a finished row. the suppress marker
--- stops precmd recording the interrupted command as finished
+---@param key string
+---@return string? shell its pid
+---@return string? command nil from a shell older than the field
+local function running_record(key)
+    local text = common.read_file(RUNNING .. "/" .. key)
+    local f = fields((text or ""):gsub("\n$", ""))
+    return f[3], f[5]
+end
+
+-- the marker has precmd record the command as stopped
+local function mark_stopped(key)
+    rex.exec({ "mkdir", "-p", STOPPED })
+    common.write_file(STOPPED .. "/" .. key, "")
+end
+
+-- x: interrupt a running command, or drop a finished row
 function M.dismiss(args)
-    local key = block_key(args.block)
     if args.type == "run" then
         if args.session == "" then
             return
         end
-        rex.exec({ "mkdir", "-p", SUPPRESS })
-        common.write_file(SUPPRESS .. "/" .. key, "")
+        mark_stopped(block_key(args.block))
         write_to(args.session, args.block, "\3")
-        os.remove(RUNNING .. "/" .. key)
         return
     end
     local epoch, kept = tonumber(args.epoch), {}
@@ -308,6 +320,61 @@ function M.dismiss(args)
         end
     end
     write_finished(kept)
+end
+
+-- the shell's terminal says which process group is in the foreground: the whole
+-- command, or the shell itself at its prompt
+local FOREGROUND_GROUP = [[
+group=$(ps -o tpgid= -p "$1" | tr -d ' ')
+own=$(ps -o pgid= -p "$1" | tr -d ' ')
+[ "${group:-0}" -gt 1 ] && [ "$group" != "$own" ] && echo "$group"
+]]
+
+---@param shell string its pid
+---@return string?
+local function foreground_group(shell)
+    local result = rex.exec({ "/bin/sh", "-c", FOREGROUND_GROUP, "sh", shell })
+    return result and result.stdout:match("%d+")
+end
+
+---@param group? string
+---@return boolean
+local function group_alive(group)
+    local result = group and rex.exec({ "/bin/sh", "-c", 'kill -s 0 -- "-$1"', "sh", group })
+    return result and result.ok or false
+end
+
+-- zsh turns bracketed paste on when it starts reading a line
+local function at_prompt(session_id, block_id)
+    local reply = rex.block.call(common.TERMINAL, "modes", common.block_args(session_id, block_id))
+    for _, mode in ipairs(reply and reply.modes or {}) do
+        if mode.name == "bracketed_paste" then
+            return mode.set
+        end
+    end
+    return false
+end
+
+-- SIGKILL if it outlives SIGTERM. dash only takes a group after -s
+local KILL_GROUP = [[
+kill -s TERM -- "-$1" || exit 0
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    kill -s 0 -- "-$1" 2>/dev/null || exit 0
+    sleep 0.1
+done
+kill -s KILL -- "-$1"
+]]
+
+-- X: kill a running command. in the background, since it can take a while
+function M.kill(args)
+    local key = block_key(args.block)
+    local shell = running_record(key)
+    local group = shell and foreground_group(shell)
+    if not group then
+        return
+    end
+    mark_stopped(key)
+    rex.exec.start({ "/bin/sh", "-c", KILL_GROUP, "sh", group }, { detach = true, stdout = false, stderr = false })
 end
 
 -- drop a pane's finished rows once it's focused; recent.lua asks for it
@@ -323,6 +390,35 @@ function M.clear_block(block)
         end
     end
     write_finished(kept)
+end
+
+-- r on a running command: interrupt it, then run it again. a dev server can
+-- outlive the command that started it and reset the terminal as it exits, which
+-- loses what was typed, so its whole group has to be gone and the shell reading.
+-- errors are shown in the switcher
+function M.restart(args)
+    local key = block_key(args.block)
+    local shell, command = running_record(key)
+    if not shell then
+        error("It's no longer running.", 0)
+    end
+    if not command or command == "" then
+        error("Its shell is too old to restart it. Run exec zsh there once it's stopped.", 0)
+    end
+    local group = foreground_group(shell)
+    M.dismiss(args)
+    local deadline = rex.time.monotonic() + RESTART_SECONDS
+    while running_record(key) or group_alive(group) do
+        if rex.time.monotonic() > deadline then
+            error("It's still running. X kills it.", 0)
+        end
+        rex.sleep(0.05)
+    end
+    while not at_prompt(args.session, args.block) and rex.time.monotonic() <= deadline do
+        rex.sleep(0.05)
+    end
+    write_to(args.session, args.block, command .. "\r")
+    M.clear_block(args.block)
 end
 
 -- r/R: type a finished command into its pane, and with mode=exec run it

@@ -11,23 +11,22 @@ rex.action({
     end,
 })
 
-rex.action({
-    name = "dismiss_process",
-    title = "Stop or Clear a Process (for the switcher)",
-    args = { type = "string", session = "string", block = "string", epoch = "number", mode = "string?" },
-    run = function(_, args)
-        procs.dismiss(args)
-    end,
-})
-
-rex.action({
-    name = "rerun_process",
-    title = "Rerun a Finished Process (for the switcher)",
-    args = { type = "string", session = "string", block = "string", epoch = "number", mode = "string?" },
-    run = function(_, args)
-        procs.rerun(args)
-    end,
-})
+-- each takes one of the rows
+for name, action in pairs({
+    dismiss_process = { title = "Stop or Clear a Process (for the switcher)", run = procs.dismiss },
+    kill_process = { title = "Kill a Process (for the switcher)", run = procs.kill },
+    restart_process = { title = "Restart a Process (for the switcher)", run = procs.restart },
+    rerun_process = { title = "Type a Finished Process Again (for the switcher)", run = procs.rerun },
+}) do
+    rex.action({
+        name = name,
+        title = action.title,
+        args = { type = "string", session = "string", block = "string", epoch = "number" },
+        run = function(_, args)
+            action.run(args)
+        end,
+    })
+end
 
 rex.action({
     name = "clear_finished_processes",

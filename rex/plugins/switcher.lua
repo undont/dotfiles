@@ -311,9 +311,9 @@ end
 
 ---@param rows switcher.Row[]
 ---@return boolean
-local function several_hosts(rows)
+local function has_other_hosts(rows)
     for _, row in ipairs(rows) do
-        if row.host ~= rows[1].host then
+        if row.host then
             return true
         end
     end
@@ -329,7 +329,7 @@ local function host_header(host)
     return (host == THIS_MACHINE and LAPTOP or SERVER) .. "  " .. host
 end
 
--- the list, under a header per host once there are several
+-- the list, under a header per host when any row is from another one
 local function draw_list(self, frame)
     local cache = self.cache
     local view = VIEWS[cache.view]
@@ -338,7 +338,7 @@ local function draw_list(self, frame)
     for i = 1, #view.columns + 1 do
         blank[i] = ""
     end
-    local grouped = several_hosts(cache.rows)
+    local grouped = has_other_hosts(cache.rows)
     local items, headers = {}, {}
     local selected = 1
     for i, row in ipairs(cache.shown) do
@@ -444,6 +444,9 @@ local function sync(self, report)
             focus.back(self)
         end)
     elseif received == "list" then
+        if cache.prompt and cache.prompt.waiting_on == report.host and #remote.calls == 0 then
+            cache.prompt = nil
+        end
         merge_rows(self)
         refilter(self)
     end

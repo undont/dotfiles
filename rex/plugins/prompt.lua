@@ -24,8 +24,9 @@ end
 
 ---@param self table
 ---@param title string
----@param message string
+---@param message string an error from an action is shown without rex's wrapping
 function M.notice(self, title, message)
+    message = message:match('^stream response ".-" failed: (.*) %(status=%d+ code=[%w_]+%)$') or message
     self.cache.prompt = { kind = "notice", title = title, message = message }
 end
 

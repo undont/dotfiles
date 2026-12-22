@@ -671,7 +671,7 @@ if command -v zsh &>/dev/null; then
             echo "finished:$(cat "'"$REX_TEST_DIR"'/finished" 2>/dev/null)"
             echo "alerts:$(cat "'"$REX_AF"'" 2>/dev/null)"
         ' 2>/dev/null)
-    if [[ "$rex_out" == *$'running:block:0001\t'*$'\tmake test'* ]]; then
+    if [[ "$rex_out" == *$'running:block:0001\t'*$'\tmake test\tmake test'* ]]; then
         pass "rex preexec writes the running entry keyed on block id"
     else
         fail "rex preexec should write running/0001 (got: '$rex_out')"
@@ -692,23 +692,33 @@ if command -v zsh &>/dev/null; then
         fail "rex pane should not write a tmux alert (got: '$rex_out')"
     fi
 
-    mkdir -p "$REX_TEST_DIR/suppress"
-    : >"$REX_TEST_DIR/suppress/0001"
     : >"$REX_TEST_DIR/finished"
-    rex_sup=$(env -u TMUX REX_BLOCK="block:0001" \
+    rex_stop=$(env -u TMUX REX_BLOCK="block:0001" \
         _CMD_REX_DIR="$REX_TEST_DIR" \
-        _CMD_ALERT_MIN_SECONDS=0 \
+        _CMD_ALERT_MIN_SECONDS=9999 \
         zsh -c '
             source "'"$HOOKS_DIR/cmd-alert-hook.zsh"'" 2>/dev/null
+            mkdir -p "'"$REX_TEST_DIR"'/stopped"
             _cmd_alert_preexec "sleep 100"
+            : >"'"$REX_TEST_DIR"'/stopped/0001"
             false; _cmd_alert_precmd
-            echo "finished:$(cat "'"$REX_TEST_DIR"'/finished")"
-            echo "marker:$([[ -e "'"$REX_TEST_DIR"'/suppress/0001" ]] && echo present || echo gone)"
+            echo "finished:$(cut -f2,5 "'"$REX_TEST_DIR"'/finished")"
+            echo "marker:$([[ -e "'"$REX_TEST_DIR"'/stopped/0001" ]] && echo present || echo gone)"
+            : >"'"$REX_TEST_DIR"'/finished"
+            : >"'"$REX_TEST_DIR"'/stopped/0001"
+            _cmd_alert_preexec "make next"
+            _cmd_alert_precmd
+            echo "stale:$(cat "'"$REX_TEST_DIR"'/finished")"
         ' 2>/dev/null)
-    if [[ "$rex_sup" == *$'finished:\nmarker:gone'* ]]; then
-        pass "rex suppress marker skips the finished row and is consumed"
+    if [[ "$rex_stop" == *$'finished:130\tsleep 100\nmarker:gone'* ]]; then
+        pass "a command the rex picker stopped is recorded as interrupted"
     else
-        fail "rex suppress marker should skip the finished row (got: '$rex_sup')"
+        fail "a command the rex picker stopped should be recorded with exit 130 (got: '$rex_stop')"
+    fi
+    if [[ "$rex_stop" == *$'\nstale:' ]]; then
+        pass "a leftover stopped marker doesn't mark the next command"
+    else
+        fail "a leftover stopped marker should be dropped by the next command (got: '$rex_stop')"
     fi
 
     rex_short=$(env -u TMUX REX_BLOCK="block:0001" \
