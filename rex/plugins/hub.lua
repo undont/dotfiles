@@ -10,7 +10,6 @@ package.path = home .. "/.config/rex/do/?.lua;" .. home .. "/.config/rex/?.lua;"
 
 local listing = require("plugins.listing")
 local panes = require("plugins.panes")
-local remembered = require("plugins.remembered")
 local screens = require("plugins.screens")
 
 local CREATOR = "com.dotfiles.switcher"
@@ -138,11 +137,6 @@ local function list(want)
         all_sessions = want.all_sessions,
         stepped_tabs = want.stepped_tabs,
     })
-    -- the switcher reads this file on its own host. a tab reached with h/l is only
-    -- for this switcher, and the tab view lists other hosts only in its all mode
-    if seat == THIS_MACHINE and next(want.stepped_tabs or {}) == nil and (want.view ~= "tabs" or want.all_sessions) then
-        remembered.write(host, want.view, rows)
-    end
     return { revision = want.revision, rows = rows, sessions = sessions }
 end
 

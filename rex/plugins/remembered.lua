@@ -1,5 +1,5 @@
 -- each host's last rows, kept in a file so the switcher has something to show
--- while hub.lua connects
+-- while hub.lua connects. the file is on the switcher's own machine
 
 local common = require("common")
 
@@ -16,9 +16,18 @@ end
 ---@param view string
 ---@param rows switcher.Row[]
 function M.write(host, view, rows)
-    local file = path(host, view)
-    common.write_file(file .. ".tmp", rex.json.encode(rows))
-    os.rename(file .. ".tmp", file)
+    local file, text = path(host, view), rex.json.encode(rows)
+    if common.read_file(file) == text then
+        return
+    end
+    local tmp = file .. ".tmp"
+    common.write_file(tmp, text)
+    if not os.rename(tmp, file) then
+        -- the first write on a machine without the cache directory
+        rex.exec({ "mkdir", "-p", common.CACHE })
+        common.write_file(tmp, text)
+        os.rename(tmp, file)
+    end
 end
 
 ---@param host string

@@ -437,7 +437,7 @@ end
 local function sync(self, report)
     local cache = self.cache
     local remote = remotes.get(self, report.host)
-    local received = remotes.receive(self, remote, report)
+    local received = remotes.receive(self, remote, report, VIEWS[cache.view].name)
     if received == "close" then
         self:after(0, function()
             focus.back(self)

@@ -71,11 +71,19 @@ function M.perform(self, host, calls)
     end
 end
 
+-- the tab view has other hosts' rows only in its all mode
+---@param self table
+---@param view string
+---@return boolean
+function M.lists_others(self, view)
+    return view ~= "tabs" or self.cache.all_sessions == true
+end
+
 -- shows each host's remembered rows until its hub reports the view's own
 ---@param self table
 ---@param view string
 function M.recall(self, view)
-    local shown = view ~= "tabs" or self.cache.all_sessions
+    local shown = M.lists_others(self, view)
     for _, host in ipairs(self.options.hosts or {}) do
         M.get(self, host).rows = shown and remembered.read(host, view) or {}
     end
@@ -86,8 +94,9 @@ end
 ---@param self table
 ---@param remote remotes.Remote
 ---@param report table
+---@param view string the one shown
 ---@return "list"|"preview"|"close"|nil
-function M.receive(self, remote, report)
+function M.receive(self, remote, report, view)
     if report.error then
         remote.jump = nil
         prompt.notice(self, "On " .. report.host, report.error)
@@ -95,6 +104,10 @@ function M.receive(self, remote, report)
         return "close"
     elseif report.rows and report.revision == self.cache.revision then
         remote.rows, remote.sessions = report.rows, report.sessions or {}
+        -- a tab reached with h/l is only for this switcher
+        if next(self.cache.stepped_tabs) == nil and M.lists_others(self, view) then
+            remembered.write(report.host, view, report.rows)
+        end
         return "list"
     elseif report.preview then
         return "preview"
