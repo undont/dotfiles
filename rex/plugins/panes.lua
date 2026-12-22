@@ -12,6 +12,20 @@ function M.sessions(server)
     return list and list.sessions or {}
 end
 
+-- the most recently viewed session that isn't session_id, on this server
+---@param session_id string
+---@return string?
+function M.other_session(session_id)
+    local sessions = common.sort_recent(common.sessions(), "session", function(session)
+        return session.session_id
+    end)
+    for _, session in ipairs(sessions) do
+        if session.session_id ~= session_id then
+            return session.session_id
+        end
+    end
+end
+
 ---@param server servers.Server
 ---@param session_id string
 ---@return rex.View?

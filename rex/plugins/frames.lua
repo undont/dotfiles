@@ -34,6 +34,17 @@ function M.border(frame, style)
     return M.sub(frame, 1, 1, width - 2, height - 2)
 end
 
+---@param hints { key: string, label: string }[]
+function M.centred_hints(frame, hints)
+    -- the width frame:hints draws: "key label", joined by " · "
+    local width = 3 * (#hints - 1)
+    for _, hint in ipairs(hints) do
+        width = width + rex.text.width(hint.key .. " " .. hint.label)
+    end
+    local left = math.max(0, math.floor((frame.width - width) / 2))
+    M.sub(frame, left, 0, frame.width - left, 1):hints(hints)
+end
+
 -- lines of spans, from the one after skip
 ---@param lines table[][]
 ---@param skip? integer

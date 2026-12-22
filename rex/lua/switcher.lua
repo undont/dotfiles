@@ -15,36 +15,15 @@ rex.plugin({ name = "com.dotfiles.switcher", module = "plugins.switcher" })
 ---@param key string
 local function open_on(name, title, view, key)
     layers.action(key, name, title, function(ctx)
-        if not ctx.block_id or layers.is_picker(ctx.block_id) then
-            return
-        end
-        local labels = hosts.others(ctx)
-        local client = ctx.client_id
-        if ctx.server then
-            client = hosts.app_on(ctx, ctx.server)
-        end
-        local layer, err = rex.session.new_layer({
-            bounds = BOUNDS,
-            focus = true,
-            layout = rex.layout.block({
-                flavor = "com.dotfiles.switcher.switcher",
-                label = layers.PICKER_LABEL,
-                options = {
-                    client = client,
-                    session = ctx.session_id,
-                    window = layers.active_window().window_id,
-                    block = ctx.block_id,
-                    view = view,
-                    host = ctx.server or hosts.THIS_MACHINE,
-                    hosts = labels,
-                },
-            }),
+        local others = hosts.others(ctx)
+        local layer = layers.open_block(ctx, "switcher", BOUNDS, {
+            view = view,
+            host = ctx.server or hosts.THIS_MACHINE,
+            hosts = others,
         })
-        if not layer then
-            rex.log("warn", "switcher: " .. tostring(err))
-            return
+        if layer then
+            hosts.start_hubs(ctx, others, layer.block_ids[1])
         end
-        hosts.start_hubs(ctx, labels, layer.block_ids[1])
     end)
 end
 

@@ -58,9 +58,16 @@ action("alt+shift+d", "duplicate_tab", "Duplicate Tab", function(ctx)
     }, ctx.server)
 end)
 
--- kills ask y/n first, like the tmux binds. the last session and a session's
--- last tab can't be killed, so those keys do nothing rather than open a popup
-local confirm = { 0.35, 0.20 }
+-- kills ask first (plugins/confirm.lua). the last session and a session's last
+-- tab can't be killed, so those keys do nothing
+local CONFIRM = { 0.35, 0.43, 0.3, 0.14 }
+
+---@param kind "session"|"tab"
+local function confirm_kill(kind)
+    return function(ctx)
+        layers.open_block(ctx, "confirm", CONFIRM, { kind = kind })
+    end
+end
 
 -- the session's own host: rex.call alone lists this server's sessions
 local function several_sessions(ctx)
@@ -75,11 +82,5 @@ local function several_tabs()
     return #rex.session.view({}).windows > 1
 end
 
-action(
-    "alt+q",
-    "kill_session",
-    "Kill Session…",
-    only_if(several_sessions, picker("confirm-kill.sh", confirm, { "session" }))
-)
-action("alt+x", "kill_tab", "Kill Tab…", only_if(several_tabs, picker("confirm-kill.sh", confirm, { "tab" })))
-action("alt+s", "kill_pane", "Kill Pane…", picker("confirm-kill.sh", confirm, { "pane" }))
+action("alt+q", "kill_session", "Kill Session…", only_if(several_sessions, confirm_kill("session")))
+action("alt+x", "kill_tab", "Kill Tab…", only_if(several_tabs, confirm_kill("tab")))

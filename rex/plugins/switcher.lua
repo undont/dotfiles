@@ -5,6 +5,7 @@
 -- the fzf pickers' modules
 package.path = os.getenv("HOME") .. "/.config/rex/do/?.lua;" .. package.path
 
+require("plugins.confirm")
 local ansi = require("plugins.ansi")
 local focus = require("plugins.focus")
 local frames = require("plugins.frames")
@@ -385,13 +386,7 @@ local function draw_footer(self, frame)
     end
     table.insert(hints, { key = "t", label = self.cache.whole_tab and "pane only" or "whole tab" })
     table.insert(hints, { key = "q", label = "close" })
-    -- the width frame:hints draws: "key label", joined by " · "
-    local width = 3 * (#hints - 1)
-    for _, hint in ipairs(hints) do
-        width = width + rex.text.width(hint.key .. " " .. hint.label)
-    end
-    local left = math.max(0, math.floor((frame.width - width) / 2))
-    frames.sub(frame, left, 0, frame.width - left, 1):hints(hints)
+    frames.centred_hints(frame, hints)
 end
 
 local function draw(self, frame)

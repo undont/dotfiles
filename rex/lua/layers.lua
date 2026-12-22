@@ -189,6 +189,38 @@ function M.open(ctx, script, bounds, args)
     end
 end
 
+-- one of the switcher plugin's blocks in a floating layer. it runs on the
+-- session's host, which knows the app by its own id
+---@param ctx rex.Context
+---@param block string its name after com.dotfiles.switcher.
+---@param bounds number[]
+---@param options? table added to what every block takes: client, session, window and block
+---@return table? layer nil over a picker
+function M.open_block(ctx, block, bounds, options)
+    if not ctx.block_id or M.is_picker(ctx.block_id) then
+        return
+    end
+    local all = {
+        client = ctx.server and hosts.app_on(ctx, ctx.server) or ctx.client_id,
+        session = ctx.session_id,
+        window = M.active_window().window_id,
+        block = ctx.block_id,
+    }
+    for name, value in pairs(options or {}) do
+        all[name] = value
+    end
+    local flavor = "com.dotfiles.switcher." .. block
+    local layer, err = rex.session.new_layer({
+        bounds = bounds,
+        focus = true,
+        layout = rex.layout.block({ flavor = flavor, label = M.PICKER_LABEL, options = all }),
+    })
+    if not layer then
+        rex.log("warn", flavor .. ": " .. tostring(err))
+    end
+    return layer
+end
+
 -- an action opening a script in a centred floating layer
 ---@param script string
 ---@param size number|number[] fraction of the window, or { width, height }

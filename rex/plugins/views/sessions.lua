@@ -67,20 +67,6 @@ local function new(self, row)
     end)
 end
 
--- the most recently viewed session that isn't session_id
----@param session_id string
----@return string?
-local function other_session(session_id)
-    local sessions = common.sort_recent(common.sessions(), "session", function(session)
-        return session.session_id
-    end)
-    for _, session in ipairs(sessions) do
-        if session.session_id ~= session_id then
-            return session.session_id
-        end
-    end
-end
-
 local function kill(self, row)
     local calls = { { method = "session.destroy", args = { session_id = row.session } } }
     if row.host then
@@ -90,7 +76,7 @@ local function kill(self, row)
     -- this block is in the origin session, so killing that ends it too
     if row.session == self.options.session then
         self.cache.closed = true
-        focus.select(self, other_session(row.session))
+        focus.select(self, panes.other_session(row.session))
     end
     local err = remotes.perform(self, nil, calls)
     if err then
@@ -99,7 +85,7 @@ local function kill(self, row)
 end
 
 local function ask_kill(self, row)
-    local others = other_session(row.session) ~= nil
+    local others = panes.other_session(row.session) ~= nil
     if row.host then
         others = #self.cache.remotes[row.host].sessions > 1
     end

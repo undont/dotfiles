@@ -140,4 +140,18 @@ function M.draw(frame, prompt, highlight)
     footer:hints(HINTS[prompt.kind])
 end
 
+-- a question or notice that has the whole frame, in a popup rex has framed itself
+function M.draw_centred(frame, prompt)
+    local lines = rex.text.wrap(prompt.message, frame.width - 2)
+    -- a blank row above the hints
+    local top = math.max(0, math.floor((frame.height - #lines - 2) / 2))
+    for i, line in ipairs(lines) do
+        if top + i < frame.height then
+            frame:print(math.floor((frame.width - rex.text.width(line)) / 2) + 1, top + i, line)
+        end
+    end
+    local hints = math.min(top + #lines + 1, frame.height - 1)
+    frames.centred_hints(frames.sub(frame, 0, hints, frame.width, 1), HINTS[prompt.kind])
+end
+
 return M
