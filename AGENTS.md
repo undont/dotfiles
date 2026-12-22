@@ -103,6 +103,11 @@ the block runs on that host's server, so it needs this config too. `listing.lua`
 `screens.lua`, `panes.lua` and `terminal.lua` run in both places, so they return
 plain data and never use `rex.tui`.
 
+The process view's records are files on each host, which the hub can't read, so
+`rex/lua/processes.lua` defines actions every host runs for it through
+`client.action`. `rex/do/procs.lua` deletes records whose pane is gone: test it on
+a throwaway server only with its own `XDG_CACHE_HOME`, or it empties the real ones.
+
 ### 2. Layered (repo-owned base + local override)
 
 The base config is owned by the repo and the tool also loads a user-owned local

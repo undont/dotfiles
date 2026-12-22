@@ -1,4 +1,4 @@
--- a block listing sessions, tabs, agents or nvims beside a live preview of the
+-- a block listing sessions, tabs, agents, nvims or processes beside a live preview of the
 -- selected one. lua/switcher.lua opens it in a floating layer.
 -- rex refuses api calls made inside pcall here
 
@@ -30,7 +30,7 @@ local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
 ---@field run fun(self: table, row: switcher.Row?)
 
 ---@class switcher.View
----@field name "sessions"|"tabs"|"agents"|"nvim" its listing.lua function
+---@field name "sessions"|"tabs"|"agents"|"nvim"|"processes" its listing.lua function
 ---@field art fun(colours: theme.Colours, row: switcher.Row?): string[]
 ---@field art_height integer the art's rows; one line more reaches into the blank row above
 ---@field legend? table[] spans
@@ -44,6 +44,7 @@ local VIEWS = {
     require("plugins.views.tabs"),
     require("plugins.views.agents"),
     require("plugins.views.nvim"),
+    require("plugins.views.processes"),
 }
 
 local DIM = frames.DIM

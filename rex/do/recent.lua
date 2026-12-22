@@ -11,7 +11,6 @@ local config = os.getenv("HOME") .. "/.config/rex"
 package.path = config .. "/do/?.lua;" .. config .. "/lua/?.lua;" .. package.path
 local common = require("common")
 local history = require("history")
-local procs = require("procs")
 
 local cache = common.CACHE
 -- the server this watcher listens to: "" for the home server, else its rex
@@ -218,16 +217,17 @@ local function record(session)
     else
         nav_visit(tab)
     end
-    if host ~= "" then
-        return
-    end
     local entry = session .. "\t" .. window .. "\t" .. (block or "")
     if entry == last_entry then
         return
     end
     last_entry = entry
     if block then
-        procs.clear_block(block)
+        -- the records are on the pane's own host
+        rex.call("client.action", { action = "clear_finished_processes", args = { block = block } })
+    end
+    if host ~= "" then
+        return
     end
     local out = io.open(log_path, "a")
     if not out then

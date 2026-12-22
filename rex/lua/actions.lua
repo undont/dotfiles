@@ -43,7 +43,7 @@ unbound("pick_codex", "Pick Codex (fzf)", home_only(picker("pick-agents.sh", 0.9
 unbound("pick_opencode", "Pick OpenCode (fzf)", home_only(picker("pick-agents.sh", 0.9, { "opencode" })))
 unbound("pick_pi", "Pick Pi (fzf)", home_only(picker("pick-agents.sh", 0.9, { "pi" })))
 action("`>t", "pick_theme", "Pick Theme (fzf)", picker("pick-theme.sh", { 0.5, 0.6 }))
-action("`>shift+p", "pick_procs", "Process List (fzf)", home_only(picker("pick-procs.sh", 0.9)))
+unbound("pick_procs", "Process List (fzf)", home_only(picker("pick-procs.sh", 0.9)))
 
 -- a copy of the current tab: layout, directories and scrollback
 action("alt+shift+d", "duplicate_tab", "Duplicate Tab", function(ctx)

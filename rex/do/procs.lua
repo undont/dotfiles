@@ -1,4 +1,4 @@
--- the process picker's rows and actions: commands running in rex panes, and
+-- the process pickers' rows and actions: commands running in rex panes, and
 -- the last hour's finished ones, from what cmd-alert-hook.zsh records under
 -- _CMD_REX_DIR (running/, finished, suppress/)
 
@@ -15,20 +15,19 @@ local FINISHED_MAX_SHOW = 20
 local FINISHED_MAX_KEEP = 200
 
 -- glyphs and colours match tmux/scripts/_lib/alerts.sh
-local RUNNING_STYLE = { "●", "#d8a657" }
-local DONE_STYLE = { "✓", "#7aab88" }
-local FAILED_STYLE = { "✗", "#c07878" }
-local STOPPED_STYLE = { "⊘", "#8a8f98" }
+M.GLYPHS = {
+    running = { "●", "#d8a657" },
+    done = { "✓", "#7aab88" },
+    failed = { "✗", "#c07878" },
+    stopped = { "⊘", "#8a8f98" },
+}
 
 -- a shell reports a signal death as 128+N, an interruption rather than a failure
-local function exit_style(code)
+local function exit_state(code)
     if code > 128 then
-        return STOPPED_STYLE
+        return "stopped"
     end
-    if code == 0 then
-        return DONE_STYLE
-    end
-    return FAILED_STYLE
+    return code == 0 and "done" or "failed"
 end
 
 local function fields(line)
@@ -51,57 +50,99 @@ local function block_key(block)
     return (block:gsub("^block:", ""))
 end
 
--- block_id -> { session, window, name }: where each tiled block is now.
--- name ("session:tab") is looked up on first use, since a tab's name can
--- cost a process call
+---@class procs.Place where a tiled block is now
+---@field session string
+---@field window rex.Window
+---@field position string "session:tab.pane", by number
+---@field name fun(): string "session:tab", by name; looked up on first use, since it can cost a process call
+
+---@return table<string, procs.Place> where by block id
+---@return boolean complete false when a session couldn't be read
 local function places()
-    local found = {}
+    local found, complete = {}, true
     for _, session in ipairs(common.sessions()) do
         local view = common.view(session.session_id)
-        for _, window in ipairs(view and view.windows or {}) do
-            local place = { session = session.session_id, window = window.window_id }
-            function place.name()
-                place.cached = place.cached or (session.label .. ":" .. common.tab_name(session.session_id, window))
-                return place.cached
+        complete = complete and view ~= nil
+        for tab, window in ipairs(view and view.windows or {}) do
+            local name
+            local function tab_name()
+                name = name or (session.label .. ":" .. common.tab_name(session.session_id, window))
+                return name
             end
-            for _, block in ipairs(common.layout_blocks(common.tiled_layout(window))) do
-                found[block] = place
+            for pane, block in ipairs(common.layout_blocks(common.tiled_layout(window))) do
+                found[block] = {
+                    session = session.session_id,
+                    window = window,
+                    position = string.format("%s:%d.%d", session.label, tab, pane),
+                    name = tab_name,
+                }
             end
         end
     end
-    return found
+    return found, complete and next(found) ~= nil
 end
 
--- rows from the running entries, most recently started first. an entry is
--- dropped when its pane is gone or its shell died before precmd could
-local function running_rows(where, now)
+---@param pids string[]
+---@return table<string, boolean>
+local function living(pids)
+    local alive = {}
+    if #pids == 0 then
+        return alive
+    end
+    local script = 'for pid; do kill -0 "$pid" 2>/dev/null && echo "$pid"; done; true'
+    local result = rex.exec({ "/bin/sh", "-c", script, "sh", unpack(pids) })
+    for _, pid in ipairs(lines(result and result.stdout)) do
+        alive[pid] = true
+    end
+    return alive
+end
+
+---@class procs.Entry
+---@field type "run"|"done"
+---@field block string
+---@field label string
+---@field place procs.Place
+---@field seconds? integer how long it has run, or since it finished
+---@field epoch integer when it finished, 0 for a running one
+---@field exit? integer
+
+-- most recently started first. an entry is dropped when its pane is gone or
+-- its shell died before precmd could
+---@return procs.Entry[]
+local function running_entries(where, complete, now)
     local listing = rex.exec({ "ls", RUNNING })
-    local rows = {}
-    for _, name in ipairs(lines(listing.ok and listing.stdout or "")) do
-        local path = RUNNING .. "/" .. name
-        local f = fields((common.read_file(path) or ""):gsub("\n$", ""))
-        local block, start, shell, label = f[1], tonumber(f[2]) or 0, f[3], f[4] or ""
-        local place = block and where[block]
-        if not place or not shell or not rex.exec({ "kill", "-0", shell }).ok then
-            os.remove(path)
-        else
-            local seconds = start > 0 and math.max(0, now - start) or 0
-            local meta = start > 0 and common.elapsed(seconds) or "·"
-            local display = common.paint(RUNNING_STYLE) .. "  " .. place.name() .. "  " .. label .. "  " .. meta
-            table.insert(rows, {
-                seconds = seconds,
-                line = table.concat({ block, place.session, place.window, "run", "0", display }, "\t"),
+    local records, shells = {}, {}
+    for _, name in ipairs(lines(listing and listing.ok and listing.stdout or "")) do
+        local f = fields((common.read_file(RUNNING .. "/" .. name) or ""):gsub("\n$", ""))
+        table.insert(records, { path = RUNNING .. "/" .. name, block = f[1], start = f[2], shell = f[3], label = f[4] })
+        table.insert(shells, f[3] or "")
+    end
+    local alive = living(shells)
+    local entries = {}
+    for _, record in ipairs(records) do
+        local place = where[record.block]
+        if place and alive[record.shell] then
+            local start = tonumber(record.start) or 0
+            table.insert(entries, {
+                type = "run",
+                block = record.block,
+                label = record.label or "",
+                place = place,
+                seconds = start > 0 and math.max(0, now - start) or nil,
+                epoch = 0,
             })
+        elseif complete then
+            os.remove(record.path)
         end
     end
-    table.sort(rows, function(a, b)
-        return a.seconds < b.seconds
+    table.sort(entries, function(a, b)
+        return (a.seconds or 0) < (b.seconds or 0)
     end)
-    return rows
+    return entries
 end
 
--- the finished rows within FINISHED_MAX_AGE, newest first
-local function finished_entries(now)
+-- the finished file's rows within FINISHED_MAX_AGE, newest first
+local function finished_records(now)
     local entries = {}
     for _, line in ipairs(lines(common.read_file(FINISHED))) do
         local f = fields(line)
@@ -133,50 +174,61 @@ local function write_finished(entries)
     os.rename(tmp, FINISHED)
 end
 
--- rows from the finished history; the file is trimmed to the newest
--- FINISHED_MAX_KEEP rows within the age limit whose pane is still open. an
--- empty view means the lookup failed, so nothing is shown or dropped
-local function finished_rows(where, now)
-    if next(where) == nil then
-        return {}
-    end
-    local entries = {}
-    for _, entry in ipairs(finished_entries(now)) do
-        if where[entry.block] and #entries < FINISHED_MAX_KEEP then
-            table.insert(entries, entry)
+-- the finished history; the file is trimmed to the newest FINISHED_MAX_KEEP
+-- rows within the age limit whose pane is still open
+---@return procs.Entry[]
+local function finished_entries(where, complete, now)
+    local records = {}
+    for _, record in ipairs(finished_records(now)) do
+        if where[record.block] and #records < FINISHED_MAX_KEEP then
+            table.insert(records, record)
         end
     end
-    if #entries ~= #lines(common.read_file(FINISHED)) then
-        write_finished(entries)
+    if complete and #records ~= #lines(common.read_file(FINISHED)) then
+        write_finished(records)
     end
-    local rows = {}
-    for i = 1, math.min(#entries, FINISHED_MAX_SHOW) do
-        local entry = entries[i]
-        local place = where[entry.block]
-        local display = common.paint(exit_style(entry.exit))
-            .. "  "
-            .. place.name()
-            .. "  "
-            .. entry.label
-            .. "  ("
-            .. common.elapsed(math.max(0, now - entry.epoch))
-            .. " ago)"
-        table.insert(
-            rows,
-            table.concat({ entry.block, place.session, place.window, "done", entry.epoch, display }, "\t")
-        )
+    local entries = {}
+    for i = 1, math.min(#records, FINISHED_MAX_SHOW) do
+        local record = records[i]
+        table.insert(entries, {
+            type = "done",
+            block = record.block,
+            label = record.label,
+            place = where[record.block],
+            seconds = math.max(0, now - record.epoch),
+            epoch = record.epoch,
+            exit = record.exit,
+        })
     end
-    return rows
+    return entries
+end
+
+-- running, then finished
+---@return procs.Entry[]
+local function entries()
+    local now = os.time()
+    local where, complete = places()
+    local all = running_entries(where, complete, now)
+    for _, entry in ipairs(finished_entries(where, complete, now)) do
+        table.insert(all, entry)
+    end
+    return all
+end
+
+---@param entry procs.Entry
+---@return "running"|"done"|"failed"|"stopped"
+local function state(entry)
+    return entry.type == "run" and "running" or exit_state(entry.exit)
 end
 
 -- rows starting with a tab are the header
 local function header()
     local legend = string.format(
         "  %s running  %s done  %s failed  %s stopped",
-        common.paint(RUNNING_STYLE),
-        common.paint(DONE_STYLE),
-        common.paint(FAILED_STYLE),
-        common.paint(STOPPED_STYLE)
+        common.paint(M.GLYPHS.running),
+        common.paint(M.GLYPHS.done),
+        common.paint(M.GLYPHS.failed),
+        common.paint(M.GLYPHS.stopped)
     )
     for _, line in ipairs({ "", legend, "" }) do
         common.out("\t\t\t\t\t" .. line)
@@ -187,13 +239,38 @@ end
 -- (0 for a running row) and display
 function M.list()
     header()
-    local where, now = places(), os.time()
-    for _, row in ipairs(running_rows(where, now)) do
-        common.out(row.line)
+    for _, entry in ipairs(entries()) do
+        local age = entry.seconds and common.elapsed(entry.seconds) or "·"
+        local display = table.concat({
+            common.paint(M.GLYPHS[state(entry)]),
+            entry.place.name(),
+            entry.label,
+            entry.type == "run" and age or "(" .. age .. " ago)",
+        }, "  ")
+        local place = entry.place
+        local row = { entry.block, place.session, place.window.window_id, entry.type, entry.epoch, display }
+        common.out(table.concat(row, "\t"))
     end
-    for _, line in ipairs(finished_rows(where, now)) do
-        common.out(line)
+end
+
+-- the same as plain data, for the switcher
+---@return table[]
+function M.rows()
+    local rows = {}
+    for _, entry in ipairs(entries()) do
+        table.insert(rows, {
+            type = entry.type,
+            state = state(entry),
+            block = entry.block,
+            session = entry.place.session,
+            window = entry.place.window,
+            place = entry.place.position,
+            label = entry.label,
+            epoch = entry.epoch,
+            age = entry.seconds and common.elapsed(entry.seconds) or "",
+        })
     end
+    return rows
 end
 
 function M.select(args)
@@ -225,7 +302,7 @@ function M.dismiss(args)
         return
     end
     local epoch, kept = tonumber(args.epoch), {}
-    for _, entry in ipairs(finished_entries(os.time())) do
+    for _, entry in ipairs(finished_records(os.time())) do
         if not (entry.epoch == epoch and entry.block == args.block) then
             table.insert(kept, entry)
         end
@@ -233,14 +310,14 @@ function M.dismiss(args)
     write_finished(kept)
 end
 
--- drop a pane's finished rows once it's focused; called from recent.lua
+-- drop a pane's finished rows once it's focused; recent.lua asks for it
 function M.clear_block(block)
     local text = common.read_file(FINISHED)
     if not text or not text:find(block, 1, true) then
         return
     end
     local kept = {}
-    for _, entry in ipairs(finished_entries(os.time())) do
+    for _, entry in ipairs(finished_records(os.time())) do
         if entry.block ~= block then
             table.insert(kept, entry)
         end
@@ -254,7 +331,7 @@ function M.rerun(args)
         return
     end
     local epoch = tonumber(args.epoch)
-    for _, entry in ipairs(finished_entries(os.time())) do
+    for _, entry in ipairs(finished_records(os.time())) do
         if entry.epoch == epoch and entry.block == args.block then
             if entry.command == "" then
                 return
