@@ -13,6 +13,9 @@ local M = {}
 
 -- examples:
 --   M.font_size = 15
---   M.project_dirs = { "~/private/notes", "~/work/acme", pi = { "~/homelab" } }
+--   M.project_dirs = {
+--       "~/dotfiles", -- on every host
+--       laptop = { "~/private/notes", "~/work/acme" }, -- on one, by its rex label
+--   }
 
 return M

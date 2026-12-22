@@ -23,17 +23,25 @@ local function home_only(run)
     end, run)
 end
 
-action("`>s", "pick_session", "Pick Session (fzf)", home_only(picker("pick-session.sh", 0.9)))
-action("`>f", "pick_window", "Pick Tab (fzf)", home_only(picker("pick-window.sh", 0.9)))
+-- run from the command palette; the switcher (lua/switcher.lua) has their keys
+---@param name string
+---@param title string
+---@param run fun(ctx: table)
+local function unbound(name, title, run)
+    rex.action({ name = name, title = title, run = run })
+end
+
+unbound("pick_session", "Pick Session (fzf)", home_only(picker("pick-session.sh", 0.9)))
+unbound("pick_window", "Pick Tab (fzf)", home_only(picker("pick-window.sh", 0.9)))
 action("`>p", "pick_launcher", "Pick Launcher (fzf)", picker("pick-launcher.sh", 0.6))
 action("`>u", "pick_url", "Open URL from Scrollback (fzf)", picker("pick-url.sh", 0.9))
 action("`>e", "pick_path", "Yank Path from Scrollback (fzf)", picker("pick-path.sh", 0.9))
 
-action("`>n", "pick_nvim", "Pick Nvim (fzf)", home_only(picker("pick-agents.sh", 0.9, { "nvim" })))
-action("`>c", "pick_claude", "Pick Claude (fzf)", home_only(picker("pick-agents.sh", 0.9, { "claude" })))
-action("`>x", "pick_codex", "Pick Codex (fzf)", home_only(picker("pick-agents.sh", 0.9, { "codex" })))
-action("`>o", "pick_opencode", "Pick OpenCode (fzf)", home_only(picker("pick-agents.sh", 0.9, { "opencode" })))
-action("`>a", "pick_pi", "Pick Pi (fzf)", home_only(picker("pick-agents.sh", 0.9, { "pi" })))
+unbound("pick_nvim", "Pick Nvim (fzf)", home_only(picker("pick-agents.sh", 0.9, { "nvim" })))
+unbound("pick_claude", "Pick Claude (fzf)", home_only(picker("pick-agents.sh", 0.9, { "claude" })))
+unbound("pick_codex", "Pick Codex (fzf)", home_only(picker("pick-agents.sh", 0.9, { "codex" })))
+unbound("pick_opencode", "Pick OpenCode (fzf)", home_only(picker("pick-agents.sh", 0.9, { "opencode" })))
+unbound("pick_pi", "Pick Pi (fzf)", home_only(picker("pick-agents.sh", 0.9, { "pi" })))
 action("`>t", "pick_theme", "Pick Theme (fzf)", picker("pick-theme.sh", { 0.5, 0.6 }))
 action("`>shift+p", "pick_procs", "Process List (fzf)", home_only(picker("pick-procs.sh", 0.9)))
 

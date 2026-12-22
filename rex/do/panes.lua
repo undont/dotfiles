@@ -6,7 +6,7 @@ local common = require("common")
 
 local M = {}
 
-local GLYPHS = {
+M.GLYPHS = {
     working = { "●", "#d8a657" },
     blocked = { "◐", "#f1fa8c" }, -- waiting on you: permission, a question or auth
     done = { "✓", "#8a8f98" },
@@ -18,7 +18,7 @@ local RESET = common.RESET
 local AGENT_TITLES = { ["Claude Code"] = true, claude = true, codex = true, opencode = true, pi = true }
 
 local function glyph(state)
-    return common.paint(GLYPHS[state] or NO_STATUS)
+    return common.paint(M.GLYPHS[state] or NO_STATUS)
 end
 
 -- days from 1970-01-01 to a date in the proleptic gregorian calendar
@@ -115,10 +115,14 @@ local function nvim_display(pane)
     return pane.target .. " " .. cwd
 end
 
-local function logo(program)
-    local cyan = os.getenv("TMUX_ACCENT_CYAN") or "#8be9fd"
+---@param program string
+---@param cyan? string hex
+---@param green? string hex
+---@return string[]
+function M.logo(program, cyan, green)
+    cyan = cyan or "#8be9fd"
     local light_cyan, dark_cyan = common.hex_fg(cyan), common.hex_fg(common.hex_dim(cyan, 65))
-    local green = common.hex_fg(os.getenv("TMUX_ACCENT_GREEN") or "#50fa7b")
+    green = common.hex_fg(green or "#50fa7b")
     local clay, codex = "\27[38;2;215;119;87m", "\27[0;32m"
     local salmon, blue, yellow = "\27[38;2;232;130;120m", "\27[38;2;78;128;190m", "\27[38;2;232;190;90m"
     local logos = {
@@ -184,7 +188,7 @@ end
 -- they land in the displayed column. rows starting with a tab are the header
 local function header(program)
     local lines = { "" }
-    for _, line in ipairs(logo(program)) do
+    for _, line in ipairs(M.logo(program, os.getenv("TMUX_ACCENT_CYAN"), os.getenv("TMUX_ACCENT_GREEN"))) do
         table.insert(lines, line)
     end
     table.insert(lines, "")

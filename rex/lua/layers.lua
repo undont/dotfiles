@@ -5,7 +5,7 @@ local hosts = require("hosts")
 
 local M = {}
 
-local PICKER_LABEL = "picker"
+M.PICKER_LABEL = "picker"
 
 ---@param key string
 ---@param name string
@@ -26,7 +26,7 @@ function M.active_window()
 end
 
 function M.is_picker(block_id)
-    return rex.session.describe_block({ block_id = block_id }).block.label == PICKER_LABEL
+    return rex.session.describe_block({ block_id = block_id }).block.label == M.PICKER_LABEL
 end
 
 -- the { x, y, w, h } a tiled block fills in its window, or nil for a floating one
@@ -174,7 +174,7 @@ function M.open(ctx, script, bounds, args)
         focus = true,
         layout = rex.layout.block({
             flavor = "com.superlogical.terminal.shell",
-            label = PICKER_LABEL,
+            label = M.PICKER_LABEL,
             options = { command = command },
         }),
     })

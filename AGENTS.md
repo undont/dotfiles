@@ -88,6 +88,21 @@ in, not the machine running the config. Use `hosts.call` and
 `hosts.show_session` (`rex/lua/hosts.lua`) for anything that can run over a
 session on another host, and test it from both sides.
 
+Rex block plugins live in `rex/plugins/`: `rex/lua/switcher.lua` declares the
+switcher with `rex.plugin` and binds its keys, and `rex/plugins/switcher.lua` is
+the block, with one file per view in `rex/plugins/views/`. A plugin runs in its
+own Lua environment: `rex.block_type` and `rex.tui` exist only there, API calls
+fail inside `pcall`, and `rex.session`/`rex.block` only reach the plugin block's
+own session (use `rex.call` with `session.attach` and `block.method`).
+
+A plugin block handles one callback at a time, can't reach other hosts and can't
+leave a process running, so the switcher's key action, on the machine running
+the app, starts `rex/plugins/hub.lua` once per other host: it reads that host and
+calls the block's `sync` method with the result. Over a session on another host
+the block runs on that host's server, so it needs this config too. `listing.lua`,
+`screens.lua`, `panes.lua` and `terminal.lua` run in both places, so they return
+plain data and never use `rex.tui`.
+
 ### 2. Layered (repo-owned base + local override)
 
 The base config is owned by the repo and the tool also loads a user-owned local

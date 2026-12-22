@@ -1,0 +1,142 @@
+-- a box over the switcher that asks one question: yes or no, a name, or one of
+-- a list. the callback runs once the box is gone
+
+local frames = require("plugins.frames")
+
+local M = {}
+
+local WIDTH = 56
+local LIST_ROWS = 10
+local HINTS = {
+    confirm = { { key = "y", label = "yes" }, { key = "n", label = "no" } },
+    input = { { key = "enter", label = "ok" }, { key = "esc", label = "cancel" } },
+    choose = { { key = "j/k", label = "move" }, { key = "enter", label = "pick" }, { key = "q", label = "cancel" } },
+    notice = { { key = "any key", label = "close" } },
+}
+
+---@param self table
+---@param title string
+---@param message string
+---@param on_yes fun()
+function M.confirm(self, title, message, on_yes)
+    self.cache.prompt = { kind = "confirm", title = title, message = message, done = on_yes }
+end
+
+---@param self table
+---@param title string
+---@param message string
+function M.notice(self, title, message)
+    self.cache.prompt = { kind = "notice", title = title, message = message }
+end
+
+---@param self table
+---@param title string
+---@param value string
+---@param on_submit fun(text: string)
+function M.input(self, title, value, on_submit)
+    local field = rex.tui.field({})
+    field:insert(value)
+    self.cache.prompt = { kind = "input", title = title, field = field, done = on_submit }
+end
+
+---@param self table
+---@param title string
+---@param items { id: string, text: string }[]
+---@param on_pick fun(id: string)
+function M.choose(self, title, items, on_pick)
+    self.cache.prompt = { kind = "choose", title = title, items = items, selected = 1, done = on_pick }
+end
+
+local MOVES = { j = 1, down = 1, ["ctrl+j"] = 1, k = -1, up = -1, ["ctrl+k"] = -1 }
+
+local KEYS = {}
+
+function KEYS.confirm(self, prompt, ev)
+    if ev.key == "y" then
+        self.cache.prompt = nil
+        prompt.done()
+    elseif ev.key == "n" or ev.key == "q" or ev.key == "esc" then
+        self.cache.prompt = nil
+    end
+end
+
+function KEYS.notice(self)
+    self.cache.prompt = nil
+end
+
+function KEYS.input(self, prompt, ev)
+    if ev.key == "enter" then
+        self.cache.prompt = nil
+        prompt.done(prompt.field.text)
+    elseif ev.key == "esc" then
+        self.cache.prompt = nil
+    else
+        prompt.field:key(ev)
+    end
+end
+
+function KEYS.choose(self, prompt, ev)
+    if MOVES[ev.key] then
+        prompt.selected = math.max(1, math.min(#prompt.items, prompt.selected + MOVES[ev.key]))
+    elseif ev.key == "enter" or ev.key == "space" then
+        self.cache.prompt = nil
+        prompt.done(prompt.items[prompt.selected].id)
+    elseif ev.key == "q" or ev.key == "esc" then
+        self.cache.prompt = nil
+    end
+end
+
+---@param self table
+---@param ev rex.KeyEvent
+function M.key(self, ev)
+    local prompt = self.cache.prompt
+    KEYS[prompt.kind](self, prompt, ev)
+end
+
+local function draw_content(frame, prompt, highlight)
+    if prompt.kind == "input" then
+        frame:field(prompt.field)
+        return
+    end
+    if prompt.kind == "choose" then
+        local rows = {}
+        for i, item in ipairs(prompt.items) do
+            rows[i] = item.text
+        end
+        frame:list({ items = rows, selected = prompt.selected, selected_style = highlight })
+        return
+    end
+    for y, line in ipairs(rex.text.wrap(prompt.message, frame.width)) do
+        if y <= frame.height then
+            frame:print(1, y, line)
+        end
+    end
+end
+
+local function content_height(prompt, width)
+    if prompt.kind == "input" then
+        return 1
+    end
+    if prompt.kind == "choose" then
+        return math.min(#prompt.items, LIST_ROWS)
+    end
+    return #rex.text.wrap(prompt.message, width)
+end
+
+---@param highlight table the selected row's style
+function M.draw(frame, prompt, highlight)
+    local width = math.min(WIDTH, frame.width - 2)
+    -- the border, and a blank row above the hints
+    local height = math.min(content_height(prompt, width - 4) + 4, frame.height)
+    local x, y = math.floor((frame.width - width) / 2), math.floor((frame.height - height) / 2)
+    local box = frames.sub(frame, x, y, width, height)
+    box:fill()
+    local inner = frames.border(box, frames.ACCENT)
+    box:print(3, 1, frames.ACCENT(" " .. rex.text.truncate(prompt.title, width - 6) .. " "))
+    inner = frames.sub(inner, 1, 0, inner.width - 2, inner.height)
+    local content, footer = inner:cut_bottom(1)
+    draw_content(content, prompt, highlight)
+    footer:hints(HINTS[prompt.kind])
+end
+
+return M

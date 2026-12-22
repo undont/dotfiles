@@ -54,34 +54,47 @@ function M.hex_dim(hex, pct)
     return string.format("#%02x%02x%02x", channel(2), channel(4), channel(6))
 end
 
-local function accent(name, fallback)
+local function accent(name)
     local hex = os.getenv(name)
     if not hex or not hex:match("^#%x%x%x%x%x%x$") then
-        return fallback
+        return nil
     end
     return hex
 end
 
--- print_dotfiles_logo in tmux/scripts/_lib/common.sh as header rows, led by
--- tabs so the logo lands in the displayed field
-function M.logo_header(column)
-    local from, to = accent("TMUX_ACCENT_CYAN", "#8baf9e"), accent("TMUX_ACCENT_PURPLE", "#38604a")
-    local lines = {
-        [[     _       _    __ _ _]],
-        [[  __| | ___ | |_ / _(_) | ___  ___]],
-        [[ / _` |/ _ \| __| |_| | |/ _ \/ __|]],
-        [[| (_| | (_) | |_|  _| | |  __/\__ \]],
-        [[ \__,_|\___/ \__|_| |_|_|\___||___/]],
-    }
-    local lead = string.rep("\t", column - 1)
-    M.out(lead)
+---@param lines string[]
+---@param from? string hex, the first line's colour
+---@param to? string hex, the last line's
+---@return string[]
+function M.gradient(lines, from, to)
+    from, to = from or "#8baf9e", to or "#38604a"
+    local painted = {}
     for i, line in ipairs(lines) do
         local function mix(at)
             local a, b = tonumber(from:sub(at, at + 1), 16), tonumber(to:sub(at, at + 1), 16)
-            return math.floor(a + (b - a) * (i - 1) / 4)
+            return math.floor(a + (b - a) * (i - 1) / (#lines - 1))
         end
         local colour = string.format("#%02x%02x%02x", mix(2), mix(4), mix(6))
-        M.out(lead .. M.hex_fg(colour) .. line .. "\27[0m")
+        painted[i] = M.hex_fg(colour) .. line .. M.RESET
+    end
+    return painted
+end
+
+-- print_dotfiles_logo in tmux/scripts/_lib/common.sh
+local LOGO = {
+    [[     _       _    __ _ _]],
+    [[  __| | ___ | |_ / _(_) | ___  ___]],
+    [[ / _` |/ _ \| __| |_| | |/ _ \/ __|]],
+    [[| (_| | (_) | |_|  _| | |  __/\__ \]],
+    [[ \__,_|\___/ \__|_| |_|_|\___||___/]],
+}
+
+-- the logo as header rows, led by tabs so it lands in the displayed field
+function M.logo_header(column)
+    local lead = string.rep("\t", column - 1)
+    M.out(lead)
+    for _, line in ipairs(M.gradient(LOGO, accent("TMUX_ACCENT_CYAN"), accent("TMUX_ACCENT_PURPLE"))) do
+        M.out(lead .. line)
     end
     M.out(lead)
 end
@@ -156,9 +169,9 @@ function M.program_name(fg)
 end
 
 -- the program's name, or the directory's basename for a shell at its prompt
-function M.pane_name(session_id, block_id)
-    local process = M.process(session_id, block_id)
-    local fg = process and process.foreground
+---@param fg? table a process's foreground
+---@return string
+function M.foreground_name(fg)
     if not fg then
         return ""
     end
@@ -167,6 +180,11 @@ function M.pane_name(session_id, block_id)
         return (fg.cwd or ""):match("([^/]*)$")
     end
     return program
+end
+
+function M.pane_name(session_id, block_id)
+    local process = M.process(session_id, block_id)
+    return M.foreground_name(process and process.foreground)
 end
 
 function M.is_default_tab_label(label)

@@ -1,0 +1,50 @@
+-- drawing shared by the plugins: styles, sub-frames, borders
+
+local M = {}
+
+M.DIM = rex.tui.style({ dim = true })
+-- the palette blue, which rex's accent matches
+M.ACCENT = rex.tui.style({ fg = 4 })
+
+-- the part of a frame at a 0-based offset
+---@param x integer
+---@param y integer
+---@param width integer
+---@param height integer
+function M.sub(frame, x, y, width, height)
+    local _, rest = frame:cut_top(y)
+    rest = rest:cut_top(height)
+    _, rest = rest:cut_left(x)
+    return (rest:cut_left(width))
+end
+
+-- a rounded border on the frame's edge, and the frame inside it
+function M.border(frame, style)
+    local width, height = frame.width, frame.height
+    if width < 3 or height < 3 then
+        return frame
+    end
+    local line = string.rep("─", width - 2)
+    frame:print(1, 1, style("╭" .. line .. "╮"))
+    for y = 2, height - 1 do
+        frame:print(1, y, style("│"))
+        frame:print(width, y, style("│"))
+    end
+    frame:print(1, height, style("╰" .. line .. "╯"))
+    return M.sub(frame, 1, 1, width - 2, height - 2)
+end
+
+-- lines of spans, from the one after skip
+---@param lines table[][]
+---@param skip? integer
+function M.lines(frame, lines, skip)
+    skip = skip or 0
+    for y = 1, math.min(frame.height, #lines - skip) do
+        local x = 1
+        for _, span in ipairs(lines[skip + y]) do
+            x = frame:print(x, y, span)
+        end
+    end
+end
+
+return M

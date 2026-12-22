@@ -3,6 +3,9 @@
 
 local M = {}
 
+-- the machine running the app, where other hosts go by their label
+M.THIS_MACHINE = "this mac"
+
 local do_scripts = os.getenv("HOME") .. "/.config/rex/do/"
 -- the macOS server's PATH has no rex
 local rex_bin = "rex"
@@ -75,7 +78,7 @@ end
 ---@param ctx rex.Context
 ---@param host string
 ---@return string?
-local function app_on(ctx, host)
+function M.app_on(ctx, host)
     local label = M.client_label(ctx.client_id)
     local list = rex.server(host).call("client.list", {})
     for _, client in ipairs(list and list.clients or {}) do
@@ -99,7 +102,7 @@ function M.show_session(ctx, host, session_id, window_id)
     }
     local shown, err
     if host then
-        request.client_id = app_on(ctx, host)
+        request.client_id = M.app_on(ctx, host)
         if not request.client_id then
             error("this app isn't connected to " .. host)
         end
@@ -129,6 +132,42 @@ function M.run_pick(args, server)
         table.insert(command, arg)
     end
     run_script(command)
+end
+
+-- the hosts the app is connected to besides the session's own, this machine first
+---@param ctx rex.Context
+---@return string[]
+function M.others(ctx)
+    local labels = {}
+    if ctx.server then
+        table.insert(labels, M.THIS_MACHINE)
+    end
+    for _, label in ipairs(rex.servers()) do
+        if label ~= ctx.server then
+            table.insert(labels, label)
+        end
+    end
+    return labels
+end
+
+-- read other hosts for an open switcher, which may itself be on another host
+---@param ctx rex.Context
+---@param labels string[]
+---@param block_id string the switcher's
+function M.start_hubs(ctx, labels, block_id)
+    for _, label in ipairs(labels) do
+        rex.exec.start({
+            rex_bin,
+            "do",
+            "--all",
+            os.getenv("HOME") .. "/.config/rex/plugins/hub.lua",
+            "host=" .. label,
+            "seat=" .. (ctx.server or M.THIS_MACHINE),
+            "session=" .. ctx.session_id,
+            "block=" .. block_id,
+            "client=" .. ctx.client_id,
+        }, { detach = true, stdout = false, stderr = false })
+    end
 end
 
 -- start the recent.lua watcher unless one is running, so a config reload

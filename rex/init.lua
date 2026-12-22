@@ -2,7 +2,9 @@
 -- the custom floats (pickers, y/n kills) are in lua/.
 -- ctrl+s and ctrl+o are zle widgets in ~/.zshrc
 
-package.path = os.getenv("HOME") .. "/.config/rex/lua/?.lua;" .. package.path
+local config_dir = os.getenv("HOME") .. "/.config/rex"
+-- block plugins load as plugins.NAME, in an environment of their own
+package.path = config_dir .. "/lua/?.lua;" .. config_dir .. "/?.lua;" .. package.path
 
 -- rex encodes modified enter as \e[27;<mod>;13~, which zsh leaks as text
 rex.bind("shift+enter", "com.superlogical.terminal.write", { data = "\27\r" })
@@ -71,6 +73,7 @@ require("marks")
 require("app-actions")
 require("resume")
 local projects = require("projects")
+require("switcher")
 
 local overrides = {}
 local local_path = os.getenv("HOME") .. "/.config/rex/local.lua"

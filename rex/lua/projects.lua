@@ -8,8 +8,8 @@ local layers = require("layers")
 
 local M = {
     -- local.lua's project_dirs, set by init.lua: extra dirs offered as they are,
-    -- `~` allowed. list entries are this machine's, a table under a host's label
-    -- is that host's
+    -- `~` allowed. list entries are every host's, a table under a rex label is
+    -- that host's. this machine's label is the app's
     extra_dirs = {},
 }
 
@@ -96,10 +96,11 @@ end
 
 -- dirs to offer, plus the project each worktree belongs to: the children of a
 -- `<project>-worktrees` dir are worktrees of <project>
+---@param ctx rex.Context
 ---@param host? string
 ---@param lister projects.Lister
 ---@return string[], table<string, string>
-local function project_dirs(host, lister)
+local function project_dirs(ctx, host, lister)
     local roots = lister.home .. "/code:" .. lister.home .. "/playground"
     if not host then
         roots = os.getenv("PROJECT_DIRS") or roots
@@ -111,17 +112,18 @@ local function project_dirs(host, lister)
             table.insert(dirs, dir)
         end
     end
-    local extra = M.extra_dirs
-    if host then
-        extra = extra[host] or {}
-    end
-    for _, dir in ipairs(extra) do
-        local path = dir:gsub("/+$", "")
-        if path:sub(1, 1) == "~" then
-            path = lister.home .. path:sub(2)
+    local function add_extra(extra)
+        for _, dir in ipairs(extra) do
+            local path = dir:gsub("/+$", "")
+            if path:sub(1, 1) == "~" then
+                path = lister.home .. path:sub(2)
+            end
+            add(path)
         end
-        add(path)
     end
+    local label = host or hosts.client_label(ctx.client_id)
+    add_extra(M.extra_dirs)
+    add_extra(M.extra_dirs[label] or {})
     for root in roots:gmatch("[^:]+") do
         for _, name in ipairs(lister.children(root)) do
             local dir = root .. "/" .. name
@@ -215,7 +217,7 @@ local function new_session(ctx, host)
         return
     end
     local items = {}
-    local dirs, owner = project_dirs(host, lister)
+    local dirs, owner = project_dirs(ctx, host, lister)
     for _, dir in ipairs(by_recency(host, dirs)) do
         local path = dir
         if dir:sub(1, #lister.home + 1) == lister.home .. "/" then

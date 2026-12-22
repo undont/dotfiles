@@ -1,0 +1,51 @@
+-- the agent view: every pane running a coding agent, with the state it reports
+
+local agents = require("panes")
+local frames = require("plugins.frames")
+local listing = require("plugins.listing")
+local logo = require("plugins.logo")
+local programs = require("plugins.programs")
+local prompt = require("plugins.prompt")
+
+local style = rex.tui.style
+local STATES = {}
+for state, glyph in pairs(agents.GLYPHS) do
+    STATES[state] = style({ fg = glyph[2] })(glyph[1])
+end
+
+-- the fzf pickers' tick is grey
+STATES.done = style({ fg = 2 })(agents.GLYPHS.done[1])
+
+local LEGEND = {}
+for _, state in ipairs({ "working", "blocked", "done", "idle", "error" }) do
+    table.insert(LEGEND, STATES[state])
+    table.insert(LEGEND, frames.DIM(" " .. state .. "  "))
+end
+
+local function new(self, row)
+    local items = {}
+    for _, name in ipairs(listing.AGENTS) do
+        table.insert(items, { id = name, text = name })
+    end
+    prompt.choose(self, row and row.host and "New agent on " .. row.host or "New agent", items, function(program)
+        programs.create(self, program, row)
+    end)
+end
+
+return {
+    -- the selected row's agent
+    art = function(colours, row)
+        return logo.program(row and row.label or listing.AGENTS[1], colours)
+    end,
+    art_height = 3,
+    legend = LEGEND,
+    name = "agents",
+    columns = { { width = 1 }, { max_width = 24 }, { max_width = 10 }, {}, { max_width = 6 } },
+    cells = function(row)
+        return { STATES[row.state] or " ", row.place, frames.DIM(row.label), row.title, frames.DIM(row.age) }
+    end,
+    keys = {
+        { key = "n", label = "new", run = new },
+        { key = "x", label = "kill", needs_row = true, run = programs.kill },
+    },
+}
