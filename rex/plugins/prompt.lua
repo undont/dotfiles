@@ -147,7 +147,7 @@ function M.draw_centred(frame, prompt)
     local top = math.max(0, math.floor((frame.height - #lines - 2) / 2))
     for i, line in ipairs(lines) do
         if top + i < frame.height then
-            frame:print(math.floor((frame.width - rex.text.width(line)) / 2) + 1, top + i, line)
+            frames.centred(frame, top + i, line)
         end
     end
     local hints = math.min(top + #lines + 1, frame.height - 1)

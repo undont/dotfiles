@@ -1,4 +1,4 @@
--- the URLs in the origin pane's scrollback for the URL picker, newest first
+-- the URLs in a pane's scrollback for the URL pickers, newest first
 
 local common = require("common")
 
@@ -13,28 +13,28 @@ local function trim(url)
     return url
 end
 
-function M.list()
-    if common.origin_block == "" then
-        return
-    end
-    common.view(common.origin_session)
-    local args = common.block_args(common.origin_session, common.origin_block)
-    args.format = "text"
-    args.unwrap = true
-    local result = rex.block.call(common.TERMINAL, "format", args)
-    local lines = {}
-    for line in ((result and result.content or "") .. "\n"):gmatch("([^\n]*)\n") do
-        table.insert(lines, line)
-    end
-    local seen = {}
+---@return string[]
+function M.find(session_id, block_id)
+    local lines = common.text_lines(session_id, block_id)
+    local found, seen = {}, {}
     for i = #lines, 1, -1 do
         for url in lines[i]:gmatch("https?://[^%]%[%s\"'<>{}|\\%^]+") do
             url = trim(url)
             if url ~= "" and not seen[url] then
                 seen[url] = true
-                common.out(url)
+                table.insert(found, url)
             end
         end
+    end
+    return found
+end
+
+function M.list()
+    if common.origin_block == "" then
+        return
+    end
+    for _, url in ipairs(M.find(common.origin_session, common.origin_block)) do
+        common.out(url)
     end
 end
 

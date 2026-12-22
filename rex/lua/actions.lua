@@ -23,7 +23,8 @@ local function home_only(run)
     end, run)
 end
 
--- run from the command palette; the switcher (lua/switcher.lua) has their keys
+-- run from the command palette; lua/switcher.lua and lua/scrollback.lua have
+-- their keys
 ---@param name string
 ---@param title string
 ---@param run fun(ctx: table)
@@ -34,8 +35,8 @@ end
 unbound("pick_session", "Pick Session (fzf)", home_only(picker("pick-session.sh", 0.9)))
 unbound("pick_window", "Pick Tab (fzf)", home_only(picker("pick-window.sh", 0.9)))
 action("`>p", "pick_launcher", "Pick Launcher (fzf)", picker("pick-launcher.sh", 0.6))
-action("`>u", "pick_url", "Open URL from Scrollback (fzf)", picker("pick-url.sh", 0.9))
-action("`>e", "pick_path", "Yank Path from Scrollback (fzf)", picker("pick-path.sh", 0.9))
+unbound("pick_url", "Open URL from Scrollback (fzf)", picker("pick-url.sh", 0.9))
+unbound("pick_path", "Yank Path from Scrollback (fzf)", picker("pick-path.sh", 0.9))
 
 unbound("pick_nvim", "Pick Nvim (fzf)", home_only(picker("pick-agents.sh", 0.9, { "nvim" })))
 unbound("pick_claude", "Pick Claude (fzf)", home_only(picker("pick-agents.sh", 0.9, { "claude" })))

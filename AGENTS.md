@@ -91,7 +91,9 @@ session on another host, and test it from both sides.
 Rex block plugins live in `rex/plugins/`: `rex/lua/switcher.lua` declares the
 switcher with `rex.plugin` and binds its keys, and `rex/plugins/switcher.lua` is
 the block, with one file per view in `rex/plugins/views/`. `rex/plugins/confirm.lua`
-is the kill keys' prompt, a second block in the same plugin. A plugin runs in its
+is the kill keys' prompt and `rex/plugins/scrollback.lua` the URL and path lists,
+blocks in the same plugin. Over a session on another host, `rex/plugins/copies.lua`
+runs on the machine with the app and copies what the list asks for. A plugin runs in its
 own Lua environment: `rex.block_type` and `rex.tui` exist only there, API calls
 fail inside `pcall`, and `rex.session`/`rex.block` only reach the plugin block's
 own session (use `rex.call` with `session.attach` and `block.method`).

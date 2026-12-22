@@ -1,4 +1,4 @@
--- the file paths in the origin pane's scrollback for the path picker, newest first
+-- the file paths in a pane's scrollback for the path pickers, newest first
 
 local common = require("common")
 
@@ -37,21 +37,10 @@ local function classify(token)
     return "maybe"
 end
 
-function M.list()
-    if common.origin_block == "" then
-        return
-    end
-    common.view(common.origin_session)
-    local args = common.block_args(common.origin_session, common.origin_block)
-    args.format = "text"
-    args.unwrap = true
-    local result = rex.block.call(common.TERMINAL, "format", args)
-    local lines = {}
-    for line in ((result and result.content or "") .. "\n"):gmatch("([^\n]*)\n") do
-        table.insert(lines, line)
-    end
-    local seen = {}
-    local maybe = {}
+---@return string[]
+function M.find(session_id, block_id)
+    local lines = common.text_lines(session_id, block_id)
+    local found, seen, maybe = {}, {}, {}
     for i = #lines, 1, -1 do
         for token in lines[i]:gmatch("%S+") do
             local path = clean(token)
@@ -59,7 +48,7 @@ function M.list()
             if kind and not seen[path] then
                 seen[path] = true
                 if kind == "sure" then
-                    common.out(path)
+                    table.insert(found, path)
                 else
                     table.insert(maybe, path)
                 end
@@ -67,6 +56,16 @@ function M.list()
         end
     end
     for _, path in ipairs(maybe) do
+        table.insert(found, path)
+    end
+    return found
+end
+
+function M.list()
+    if common.origin_block == "" then
+        return
+    end
+    for _, path in ipairs(M.find(common.origin_session, common.origin_block)) do
         common.out(path)
     end
 end

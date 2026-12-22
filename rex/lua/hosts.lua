@@ -1,23 +1,15 @@
 -- running rex against a host: the app's rex binary, background `rex do` runs
 -- on the session's host, the recent.lua watcher, and the app's client label
 
+local common = require("common")
+
 local M = {}
 
 -- the machine running the app, where other hosts go by their label
 M.THIS_MACHINE = "this mac"
 
 local do_scripts = os.getenv("HOME") .. "/.config/rex/do/"
--- the macOS server's PATH has no rex
-local rex_bin = "rex"
-local app_rex = os.getenv("HOME")
-    .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
-local app_file = io.open(app_rex)
--- the machine running the app, which keeps the back/forward history
-local has_app = app_file ~= nil
-if app_file then
-    app_file:close()
-    rex_bin = app_rex
-end
+local rex_bin = common.REX_BIN
 
 -- run a script in the background. the server's PATH has no homebrew (no jq, and
 -- /usr/bin/env bash finds bash 3.2), so the user's login shell loads it, as
@@ -170,13 +162,27 @@ function M.start_hubs(ctx, labels, block_id)
     end
 end
 
+-- copy to this machine for a scrollback list on the session's host
+---@param ctx rex.Context
+---@param block_id string the list's
+function M.start_copies(ctx, block_id)
+    rex.exec.start({
+        rex_bin,
+        "do",
+        os.getenv("HOME") .. "/.config/rex/plugins/copies.lua",
+        "host=" .. ctx.server,
+        "session=" .. ctx.session_id,
+        "block=" .. block_id,
+    }, { detach = true, stdout = false, stderr = false })
+end
+
 -- start the recent.lua watcher unless one is running, so a config reload
 -- doesn't start a second; it starts the other hosts' watchers itself, since
 -- rex.servers() is empty while the config loads. only on the machine running
 -- the app, which keeps the history. rex's own path has a space in it, so the
 -- match is on the arguments
 function M.start_recent()
-    if not has_app then
+    if not common.HAS_APP then
         return
     end
     local running = rex.exec({ "/usr/bin/pgrep", "-f", "do --all .*/rex/do/recent\\.lua rex=" })

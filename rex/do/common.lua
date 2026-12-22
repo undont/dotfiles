@@ -6,6 +6,17 @@ local M = {}
 M.TERMINAL = "com.superlogical.terminal"
 M.SHELL_FLAVOR = "com.superlogical.terminal.shell"
 M.CACHE = (os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") .. "/.cache")) .. "/rex"
+-- the server's PATH has rex on linux but not on macOS, where it's in the app's
+-- own directory
+local APP_REX = os.getenv("HOME")
+    .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+local app_file = io.open(APP_REX)
+-- the machine running the app, which keeps the back/forward history
+M.HAS_APP = app_file ~= nil
+M.REX_BIN = app_file and APP_REX or "rex"
+if app_file then
+    app_file:close()
+end
 local SNAPSHOT_SCROLLBACK_LINES = 2000
 local SHELLS = { zsh = true, bash = true, fish = true, sh = true }
 
@@ -317,6 +328,21 @@ function M.capture(session_id, block_id)
     args.trim = true
     local result = rex.block.call(M.TERMINAL, "format", args)
     return result and result.content or ""
+end
+
+-- the block's screen and scrollback as plain lines, unwrapped
+---@return string[]
+function M.text_lines(session_id, block_id)
+    M.view(session_id)
+    local args = M.block_args(session_id, block_id)
+    args.format = "text"
+    args.unwrap = true
+    local result = rex.block.call(M.TERMINAL, "format", args)
+    local lines = {}
+    for line in ((result and result.content or "") .. "\n"):gmatch("([^\n]*)\n") do
+        table.insert(lines, line)
+    end
+    return lines
 end
 
 function M.last_lines(text, count)

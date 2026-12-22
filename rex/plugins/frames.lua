@@ -34,14 +34,26 @@ function M.border(frame, style)
     return M.sub(frame, 1, 1, width - 2, height - 2)
 end
 
+---@param y integer
+---@param text string
+function M.centred(frame, y, text)
+    frame:print(math.max(0, math.floor((frame.width - rex.text.width(text)) / 2)) + 1, y, text)
+end
+
+-- what frame:hints draws: "key label", joined by " · "
 ---@param hints { key: string, label: string }[]
-function M.centred_hints(frame, hints)
-    -- the width frame:hints draws: "key label", joined by " · "
+---@return integer
+function M.hints_width(hints)
     local width = 3 * (#hints - 1)
     for _, hint in ipairs(hints) do
         width = width + rex.text.width(hint.key .. " " .. hint.label)
     end
-    local left = math.max(0, math.floor((frame.width - width) / 2))
+    return width
+end
+
+---@param hints { key: string, label: string }[]
+function M.centred_hints(frame, hints)
+    local left = math.max(0, math.floor((frame.width - M.hints_width(hints)) / 2))
     M.sub(frame, left, 0, frame.width - left, 1):hints(hints)
 end
 
