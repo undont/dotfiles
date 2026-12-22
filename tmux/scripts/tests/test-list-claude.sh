@@ -158,7 +158,7 @@ fi
 section "Ghost Decoration"
 
 # check for Claude Code ghost in Anthropic orange
-if [[ "$script_content" == *'▐▛███▜▌'* ]]; then
+if [[ "$script_content" == *'▐▛███▛█'* ]]; then
     pass "Includes Claude Code ghost decoration"
 else
     fail "Should include Claude Code ghost decoration"
@@ -229,7 +229,7 @@ else
         # check output format: rows end with a hidden tab-separated jump target
         if grep -qE $'\t''[a-zA-Z0-9_.-]+:[0-9]+\.[0-9]+$' <<<"$output"; then
             pass "FZF output format is correct (tab-delimited, target last)"
-        elif [[ -z "$output" ]] || grep -q "▐▛███▜▌" <<<"$output"; then
+        elif [[ -z "$output" ]] || grep -q "▐▛███▛█" <<<"$output"; then
             pass "FZF output is empty or has header only (no Claude instances)"
         else
             fail "Unexpected FZF output format"
