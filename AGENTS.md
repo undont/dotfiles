@@ -92,8 +92,8 @@ beyond rex's built-in ones: pi (reported from `~/.ai`) and nvim, which
   `rex/switcher/recent.lua` sorts by its log when there is one.
 - `rex/popups/`: the kill prompts, URL, path and theme lists, and the launcher, in a
   block plugin of their own (`popups/plugin.lua` has its name).
-- `rex/lua/`: personal config, including the dotfiles theme's colours, which
-  `init.lua` hands to the switcher.
+- `rex/lua/`: personal config, including the keys for rex's own actions (`keymaps.lua`)
+  and the dotfiles theme's colours, which `init.lua` hands to the switcher.
 
 In a Rex action, `rex.call` goes to the host of the session the key was pressed
 in, not the machine running the config. Use `hosts.call` and
