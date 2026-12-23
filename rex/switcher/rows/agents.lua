@@ -1,6 +1,6 @@
 -- the panes running a coding agent, with the state it reports
 
-local programs = require("switcher.rows.programs")
+local panes = require("switcher.rows.panes")
 local server = require("switcher.server")
 local shared = require("switcher.rows.shared")
 
@@ -33,7 +33,7 @@ end
 ---@param ctx rows.Context
 ---@return switcher.Row[]
 function M.list(ctx)
-    return programs.list(ctx, IS_AGENT, function(row)
+    return panes.list(ctx, IS_AGENT, function(row)
         local title = server.terminal(ctx.server, row.session, row.block, "title")
         row.state, row.age = agent_status(ctx, row)
         -- an agent's title starts with a spinner glyph

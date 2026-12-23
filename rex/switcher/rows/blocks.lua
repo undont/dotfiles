@@ -1,7 +1,7 @@
--- every pane on a server: sessions by recency, and their panes in layout order
+-- every pane on a server, with its program and title
 
+local panes = require("switcher.rows.panes")
 local server = require("switcher.server")
-local shared = require("switcher.rows.shared")
 
 local M = {}
 
@@ -22,49 +22,21 @@ local function short_title(title, program)
 end
 
 ---@param ctx rows.Context
----@param session_id string
----@param block_id string
----@return string program, string title
-local function describe(ctx, session_id, block_id)
-    local fg = server.foreground(ctx.server, session_id, block_id)
-    local program = fg and server.program_name(fg) or "shell"
-    local reported = server.terminal(ctx.server, session_id, block_id, "title")
-    local title = reported and reported.title or ""
-    if title == "" then
-        title = server.foreground_name(fg)
-    end
-    return program, short_title(title, program)
-end
-
----@param ctx rows.Context
 ---@return switcher.Row[]
 function M.list(ctx)
-    local rows = {}
-    for _, session in ipairs(shared.sessions(ctx)) do
-        local view = server.attach(ctx.server, session.session_id)
-        for tab, window in ipairs(view and view.windows or {}) do
-            for _, pane in ipairs(server.terminals(window)) do
-                local program, title = describe(ctx, session.session_id, pane.block)
-                local place = string.format("%s:%d.%d", session.label, tab, pane.index)
-                table.insert(rows, {
-                    id = pane.block,
-                    host = ctx.host,
-                    label = title ~= "" and title or program,
-                    program = program,
-                    title = title,
-                    place = place,
-                    session = session.session_id,
-                    window = window.window_id,
-                    block = pane.block,
-                    view = window,
-                    shown_block = pane.block,
-                    siblings = #view.windows - 1,
-                    text = table.concat({ place, program, title }, " "),
-                })
-            end
+    return panes.list(ctx, nil, function(row, fg)
+        local reported = server.terminal(ctx.server, row.session, row.block, "title")
+        local title = reported and reported.title or ""
+        if title == "" then
+            title = server.foreground_name(fg)
         end
-    end
-    return rows
+        row.program = row.label
+        row.title = short_title(title, row.program)
+        if row.title ~= "" then
+            row.label = row.title
+        end
+        row.text = table.concat({ row.place, row.program, row.title }, " ")
+    end)
 end
 
 return M
