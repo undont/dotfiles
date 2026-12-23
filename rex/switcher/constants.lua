@@ -13,6 +13,8 @@ M.PICKER_LABEL = "picker"
 -- the folder switcher/ is in
 M.ROOT = rex.fs.script_dir():match("^(.*)/")
 M.CACHE = (os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") .. "/.cache")) .. "/rex"
+-- the visits history/watcher.lua logs, for the most recent order
+M.RECENT = M.CACHE .. "/recent"
 
 -- the server's PATH has rex on linux but not on macOS, where it's in the app's
 -- own directory

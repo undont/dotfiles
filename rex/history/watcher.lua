@@ -2,23 +2,23 @@
 -- order. rex has no "session switched" event, so a pane's size change or the
 -- app connecting to its data marks its session as viewed; within it, view
 -- changes carry tab and pane focus
--- it also keeps the tab history init.lua steps back and forward through, one
+-- it also keeps the tab history nav.lua steps back and forward through, one
 -- history across hosts: the machine running the app runs one of these per
--- server, all writing its own cache (start_watcher in init.lua)
+-- server, all writing its own cache (watchers.lua)
 -- run with: rex [-S HOST] do --all watcher.lua [host=HOST]
 
-local dir = rex.fs.script_dir()
-package.path = dir:gsub("/history$", "") .. "/?.lua;" .. package.path
+package.path = rex.fs.script_dir():gsub("/history$", "") .. "/?.lua;" .. package.path
 local history = require("history.jumplist")
 local constants = require("switcher.constants")
 local files = require("switcher.files")
 local server = require("switcher.server")
+local watchers = require("history.watchers")
 
 local cache = constants.CACHE
 -- the server this watcher listens to: "" for the home server, else its rex
 -- hosts label. only the home server's visits feed the pickers' recent order
 local host = rex.args.host and tostring(rex.args.host) or ""
-local log_path = cache .. "/recent"
+local log_path = constants.RECENT
 -- lines are session, tab, pane. the log only needs each entry's latest line,
 -- so it's compacted at start and once it grows past this
 local MAX_LINES = 1000
@@ -28,21 +28,21 @@ local last_session, last_seen = "", 0
 local appended = 0
 
 -- back/forward history: "host<tab>session<tab>window" lines, oldest first, plus
--- how many entries back from the newest init.lua has stepped (0 = at the
+-- how many entries back from the newest nav.lua has stepped (0 = at the
 -- newest). current holds the host and session on screen, which every
 -- watcher reads, since each only sees its own server's switches
 local nav_history = cache .. "/nav/history"
 local nav_position = cache .. "/nav/position"
 local nav_current = cache .. "/nav/current"
 local nav_jumps = cache .. "/nav/jumps"
--- how long after a init.lua jump its events can still arrive
+-- how long after a nav.lua jump its events can still arrive
 local JUMP_SECONDS = 2
 rex.fs.mkdir(cache .. "/nav")
 
 -- the last jump whose tab has shown; a different tab after that is a visit
 local shown_jump = ""
 
--- whether tab is on screen because of a init.lua jump still on its way. only a
+-- whether tab is on screen because of a nav.lua jump still on its way. only a
 -- session that a recent jump left or went to can be: you went to any other
 ---@param tab string
 ---@return boolean
@@ -67,7 +67,7 @@ local function jump_pending(tab)
 end
 
 -- the tab at the current position is no visit: a repeat event, or the tab a
--- init.lua jump landed on. the history is shared with the other hosts'
+-- nav.lua jump landed on. the history is shared with the other hosts'
 -- watchers, so it's the only record of where you are
 local function nav_visit(tab)
     local lines = files.read_lines(nav_history)
@@ -302,18 +302,10 @@ end)
 -- checks again every SUPERVISE_SECONDS: one for a host that doesn't answer
 -- exits, and comes back once the host does
 local SUPERVISE_SECONDS = 30
-local SELF = dir .. "/watcher.lua"
 
 local function supervise()
     for _, label in ipairs(rex.servers()) do
-        local pattern = "do --all .*/rex/history/watcher\\.lua host=" .. label .. "$"
-        local running = rex.exec({ "/usr/bin/pgrep", "-f", pattern })
-        if not (running and running.ok) then
-            rex.exec.start(
-                { tostring(rex.args.rex), "-S", label, "do", "--all", SELF, "host=" .. label },
-                { detach = true, stdout = false, stderr = false }
-            )
-        end
+        watchers.start_host(label)
     end
 end
 

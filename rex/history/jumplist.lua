@@ -1,4 +1,4 @@
--- the order of the tab history that init.lua steps through and watcher.lua
+-- the order of the tab history that nav.lua steps through and watcher.lua
 -- records: a jumplist, each tab once at its latest visit, oldest first
 
 local M = {}

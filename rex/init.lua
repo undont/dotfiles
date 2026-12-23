@@ -67,7 +67,10 @@ rex.bind("copy/shift+m", "pane.copy_mode.move", { to = "line_end" })
 rex.bind("copy/u", "pane.copy_mode.move", { to = "half_page_up" })
 rex.bind("copy/d", "pane.copy_mode.move", { to = "half_page_down" })
 
-require("history")
+require("history").setup({
+    watcher = true,
+    keys = { back = "`>-", forward = "`>=" },
+})
 require("actions")
 require("marks")
 require("app-actions")

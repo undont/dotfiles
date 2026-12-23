@@ -13,7 +13,7 @@ local COLUMNS = { session = 1, window = 2, block = 3 }
 ---@return table<string, integer> visit each id's last one, counting up
 local function last_visits(column)
     local visit = {}
-    for i, line in ipairs(files.read_lines(constants.CACHE .. "/recent")) do
+    for i, line in ipairs(files.read_lines(constants.RECENT)) do
         local fields = {}
         for field in (line .. "\t"):gmatch("([^\t]*)\t") do
             table.insert(fields, field)
