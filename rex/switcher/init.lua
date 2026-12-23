@@ -79,11 +79,8 @@ end
 ---@param ctx rex.Context
 ---@return boolean
 local function in_switcher(ctx)
-    if not ctx.block_id then
-        return false
-    end
-    local described = rex.session.describe_block({ block_id = ctx.block_id })
-    return described ~= nil and described.block.creator_name == constants.PLUGIN
+    local pressed = layers.pressed_block(ctx)
+    return pressed ~= nil and pressed.creator_name == constants.PLUGIN
 end
 
 ---@param ctx rex.Context
