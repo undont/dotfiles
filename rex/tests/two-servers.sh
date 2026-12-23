@@ -118,7 +118,7 @@ open_with() {
 # the header's blue name
 current_view() {
     rex_on here block capture -s "$session" -b "$picker" --format vt |
-        perl -ne 'if (/\e\[38;5;4m(sessions|tabs|agents|nvim|processes)/) { print $1; exit }'
+        perl -ne 'if (/\e\[38;5;4m(sessions|blocks|agents|nvim|processes)/) { print $1; exit }'
 }
 is_on() { [[ "$(current_view)" == "$1" ]]; }
 # usage: comes_on VIEW
@@ -136,7 +136,7 @@ open_switcher() {
         session_id: $s, window_id: $w, bounds: [0.02, 0.02, 0.96, 0.96], focus: true,
         layout: {block: {flavor: "com.dotfiles.switcher.switcher", label: "picker", options: {
             client: "client:none", session: $s, window: $w, block: $b, view: $v, host: "this mac",
-            views: ["sessions", "tabs", "agents", "nvim", "processes"], hosts: ["there"]}}}}')" >/dev/null
+            views: ["sessions", "blocks", "agents", "nvim", "processes"], hosts: ["there"]}}}}')" >/dev/null
     find_picker
 }
 start_hub() {
@@ -246,21 +246,21 @@ assert_success "it opens on its key's view" comes_on sessions
 left=$(selected)
 assert_failure "down leaves the starting row" test "$left" = dot-dev
 key l
-assert_success "l goes to the next view" comes_on tabs
+assert_success "l goes to the next view" comes_on blocks
 key h
 assert_success "and h back" comes_on sessions
 assert_equals "to the row it was left on" "$left" "$(selected)"
 press switch_agent
 assert_success "another view's key switches to it" comes_on agents
-press switch_tab
-assert_success "and so does the next one" comes_on tabs
+press switch_block
+assert_success "and so does the next one" comes_on blocks
 find_picker
 assert_equals "in the same switcher" "$opened" "$picker"
 press switch_process
 assert_success "and the processes, which are listed by an action too" comes_on processes
-press switch_tab
-comes_on tabs
-press switch_tab
+press switch_block
+comes_on blocks
+press switch_block
 assert_success "the shown view's key closes it" wait_for 2 is_closed
 open_with kill_session
 opened=$picker
@@ -316,6 +316,32 @@ key t
 key enter
 assert_success "enter closes it" wait_for 2 is_closed
 assert_equals "and focuses the pane shown" "$split" "$(view here "$session" | jq -r '.windows[0].focused_block_id')"
+
+section "blocks"
+
+panes() { view here "$session" | jq '[.windows[].layers[] | select(.kind == "tiled").blocks[]] | length'; }
+over alpha
+open_with switch_block
+key f1
+assert_success "every session is a header" shows dot-dev
+assert_success "over the pane it was opened from" shows right-pane
+key shift+]
+assert_failure "} goes to another session" shows right-pane
+key shift+[
+assert_success "and { back to the first one's panes" shows left-pane
+key /
+typed alpha
+key esc
+key shift+g
+key x
+assert_success "x asks about one pane of a split" shows "Kill pane"
+key y
+sleep 0.5
+assert_equals "and closes only that" 1 "$(panes)"
+key x
+assert_success "and about the tab for a pane on its own" shows "Kill tab"
+key n
+close_picker
 over dot-dev
 
 section "another host"

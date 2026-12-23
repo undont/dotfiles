@@ -1,16 +1,17 @@
--- the tab view: this session's tabs, or every session's on every host
+-- the blocks view: every pane, under its session. m and r act on the pane's tab
 
 local focus = require("switcher.focus")
+local frames = require("switcher.ui.frames")
 local kills = require("switcher.kills")
 local logo = require("switcher.ui.logo")
 local prompt = require("switcher.ui.prompt")
 local remotes = require("switcher.hosts.remotes")
-local rows = require("switcher.rows.tabs")
+local rows = require("switcher.rows.blocks")
 local server = require("switcher.server")
 
 local function move(self, row)
     if row.siblings == 0 then
-        prompt.notice(self, "Move tab", "Can't move '" .. row.label .. "': it's the session's only tab.")
+        prompt.notice(self, "Move tab", "Can't move '" .. row.label .. "': its tab is the session's only one.")
         return
     end
     local sessions = remotes.sessions(self, row.host, "Move tab")
@@ -27,7 +28,7 @@ local function move(self, row)
         prompt.notice(self, "Move tab", "Can't move '" .. row.label .. "': there's no other session.")
         return
     end
-    prompt.choose(self, "Move '" .. row.label .. "' to", targets, function(to)
+    prompt.choose(self, "Move '" .. row.label .. "'s tab to", targets, function(to)
         local moved = remotes.perform(self, row.host, "Move tab", {
             { method = "session.attach", args = { session_id = to } },
             {
@@ -38,9 +39,7 @@ local function move(self, row)
         if not moved then
             return
         end
-        -- the pane this was opened over moved too when it's in that tab
-        local block = row.window == self.options.window and self.options.block or nil
-        focus.jump_to(self, { host = row.host, session = to, window = row.window, block = block })
+        focus.jump_to(self, { host = row.host, session = to, window = row.window, block = row.block })
     end)
 end
 
@@ -59,24 +58,17 @@ end
 return {
     art = logo.rex,
     art_height = logo.HEIGHT,
-    name = "tabs",
-    starts_on = "window",
+    name = "blocks",
+    starts_on = "block",
+    by_session = true,
     list = rows.list,
-    columns = { { max_width = 24 }, {} },
+    columns = { { max_width = 12 }, {} },
     cells = function(row)
-        return { row.place, row.label }
+        return { frames.DIM(row.program), row.title }
     end,
     keys = {
-        {
-            key = "a",
-            label = "all",
-            run = function(self)
-                self.cache.all_sessions = not self.cache.all_sessions
-                remotes.recall(self, "tabs")
-            end,
-        },
-        { key = "m", label = "move", needs_row = true, run = move },
-        { key = "r", label = "rename", needs_row = true, run = rename },
-        { key = "x", label = "kill", needs_row = true, run = kills.tab },
+        { key = "m", label = "move tab", needs_row = true, run = move },
+        { key = "r", label = "rename tab", needs_row = true, run = rename },
+        { key = "x", label = "kill", needs_row = true, run = kills.pane },
     },
 }

@@ -11,7 +11,6 @@ local M = {}
 ---@field switcher string the switcher's block id
 ---@field origin_session string
 ---@field origin_block? string
----@field all_sessions? boolean
 ---@field stepped_tabs? table<string, string> session id to the window [/] stepped to
 
 ---@class switcher.Row
@@ -20,6 +19,7 @@ local M = {}
 ---@field label string
 ---@field place string where it is: "session", "session:tab" or "session:tab.pane"
 ---@field session string
+---@field session_label? string set in a view that groups by session
 ---@field window? string the tab to jump to
 ---@field block? string the pane to jump to
 ---@field view rex.Window the tab to preview

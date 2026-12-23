@@ -85,7 +85,7 @@ beyond rex's built-in ones: pi (reported from `~/.ai`) and nvim, which
 
 `rex/` is split by what depends on what:
 
-- `rex/switcher/`: the sessions, tabs, agents, nvim and processes switcher, set up
+- `rex/switcher/`: the sessions, blocks, agents, nvim and processes switcher, set up
   by `require("switcher").setup`. It loads nothing outside its own folder, so it can
   be extracted; `rex/tests/test-rex-logic.sh` checks that. The others may load from it.
 - `rex/history/`: the back/forward keys, and the watcher that records visits.

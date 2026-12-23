@@ -130,7 +130,6 @@ local function list(want)
         host = host,
         switcher = block,
         origin_session = session,
-        all_sessions = want.all_sessions,
         stepped_tabs = want.stepped_tabs,
     })
     return { revision = want.revision, rows = rows, sessions = sessions }

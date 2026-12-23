@@ -121,17 +121,17 @@ local function setup(config)
 end
 
 local actions, keys = setup()
-same("setup: every view by default", "switch_session switch_tab switch_agent switch_nvim switch_process", actions)
+same("setup: every view by default", "switch_session switch_block switch_agent switch_nvim switch_process", actions)
 same("setup: and no keys", "", keys)
-actions, keys = setup({ views = { { "nvim", key = "ctrl+g" }, { "tabs" } } })
-same("setup: only the listed views, in order", "switch_nvim switch_tab", actions)
+actions, keys = setup({ views = { { "nvim", key = "ctrl+g" }, { "blocks" } } })
+same("setup: only the listed views, in order", "switch_nvim switch_block", actions)
 same("setup: with their keys", "ctrl+g", keys)
 actions, keys = setup({ views = { { "nvim", key = { "ctrl+g", "cmd+g" } } } })
 same("setup: a view can have several keys", "ctrl+g cmd+g", keys)
 same("setup: and one action for them", "switch_nvim", actions)
 local _, _, err = setup({ views = { { "session" } } })
-check("setup: an unknown view names the real ones", err ~= nil and err:find("sessions, tabs", 1, true) ~= nil)
-_, _, err = setup({ views = { { "tabs" }, { "tabs" } } })
+check("setup: an unknown view names the real ones", err ~= nil and err:find("sessions, blocks", 1, true) ~= nil)
+_, _, err = setup({ views = { { "blocks" }, { "blocks" } } })
 check("setup: a repeated view is refused", err ~= nil and err:find("twice", 1, true) ~= nil)
 
 -- after setup, since it needs the stub
@@ -160,6 +160,38 @@ same("panes: the focused one comes first", "right", server.next_terminal(window,
 same("panes: then the ones after it, wrapping around", "left", server.next_terminal(window, "right", "right"))
 check("panes: and nothing once all were shown", server.next_terminal(window, "right", "left") == nil)
 same("panes: one that isn't a terminal is skipped", "right", server.next_terminal(window, "page", "left"))
+
+_G.rex.fs.read = function(path)
+    return path:find("/recent$") and "old\t\t\nnew\t\t\n" or nil
+end
+local TITLES = { left = "nvim ~/a", right = "\226\156\179 fix the bug" }
+local PROGRAMS = { left = "nvim", right = "claude" }
+local REPLIES = {
+    ["session.list"] = function()
+        return { sessions = { { session_id = "old", label = "one" }, { session_id = "new", label = "two" } } }
+    end,
+    ["session.attach"] = function()
+        return { view = { windows = { window } } }
+    end,
+    ["block.method"] = function(args)
+        if args.method == "title" then
+            return { title = TITLES[args.block_id] }
+        end
+        return { foreground = { argv0 = PROGRAMS[args.block_id] } }
+    end,
+}
+local blocks = require("switcher.rows.blocks").list({
+    server = {
+        call = function(method, args)
+            return REPLIES[method](args)
+        end,
+    },
+})
+same(
+    "blocks: the last viewed session first, its panes in layout order, titles without the program",
+    "two:1.1 nvim ~/a two:1.3 claude fix the bug one:1.1 nvim ~/a one:1.3 claude fix the bug",
+    texts(blocks)
+)
 
 _G.rex = {
     tui = {

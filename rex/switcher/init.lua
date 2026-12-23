@@ -13,14 +13,14 @@ local BOUNDS = { 0.05, 0.05, 0.9, 0.9 }
 -- in the order they're in without a config
 local VIEWS = {
     { name = "sessions", action = "switch_session", title = "Switch Session" },
-    { name = "tabs", action = "switch_tab", title = "Switch Tab" },
+    { name = "blocks", action = "switch_block", title = "Switch Block" },
     { name = "agents", action = "switch_agent", title = "Switch Agent" },
     { name = "nvim", action = "switch_nvim", title = "Switch Nvim" },
     { name = "processes", action = "switch_process", title = "Switch Process" },
 }
 
 ---@class switcher.ViewConfig
----@field [1] "sessions"|"tabs"|"agents"|"nvim"|"processes"
+---@field [1] "sessions"|"blocks"|"agents"|"nvim"|"processes"
 ---@field key? string|string[]
 
 ---@class switcher.Colours hex, or rex's own theme for one left out

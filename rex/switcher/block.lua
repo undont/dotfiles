@@ -1,4 +1,4 @@
--- a block listing sessions, tabs, agents, nvims or processes beside a live preview of the
+-- a block listing sessions, blocks, agents, nvims or processes beside a live preview of the
 -- selected one. init.lua opens it in a floating layer.
 -- rex refuses api calls made inside pcall here
 
@@ -29,9 +29,10 @@ local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
 ---@field run fun(self: table, row: switcher.Row?)
 
 ---@class switcher.View
----@field name "sessions"|"tabs"|"agents"|"nvim"|"processes"
+---@field name "sessions"|"blocks"|"agents"|"nvim"|"processes"
 ---@field list fun(ctx: rows.Context): switcher.Row[]
 ---@field starts_on "session"|"window"|"block" what a row shares with the pane the switcher opened over
+---@field by_session? boolean its rows are grouped by session, each under its name
 ---@field art fun(colours: switcher.Colours, row: switcher.Row?): string[]
 ---@field art_height integer the art's rows; one line more reaches into the blank row above
 ---@field legend? table[] spans
@@ -43,7 +44,9 @@ local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
 local HIGHLIGHT = 236
 
 local DIM = frames.DIM
-local ACTIVE_VIEW = rex.tui.style({ fg = 4, bold = true })
+local SESSION = rex.tui.style({ bold = true })
+local HOST = rex.tui.style({ fg = 4, bold = true })
+local ACTIVE_VIEW = HOST
 
 ---@param self table
 ---@return switcher.Row?
@@ -164,7 +167,6 @@ local function home_rows(self, view)
         switcher = self.id,
         origin_session = options.session,
         origin_block = options.block,
-        all_sessions = cache.all_sessions,
         stepped_tabs = cache.stepped_tabs,
     })
 end
@@ -193,13 +195,26 @@ local function select_index(self, index)
     refresh_preview(self)
 end
 
--- to the first row of the previous or next host
+-- whether a row is the first of its host, or of its session in a view grouped by it
+---@param self table
+---@param index integer
+---@return boolean
+local function starts_group(self, index)
+    local cache = self.cache
+    local row, previous = cache.shown[index], cache.shown[index - 1]
+    if not previous or previous.host ~= row.host then
+        return true
+    end
+    return cache.views[cache.view].by_session == true and previous.session ~= row.session
+end
+
+-- to the first row of the previous or next group
 ---@param step integer
-local function step_host(self, step)
+local function step_group(self, step)
     local cache = self.cache
     local starts, current = {}, 0
-    for i, row in ipairs(cache.shown) do
-        if i == 1 or row.host ~= cache.shown[i - 1].host then
+    for i = 1, #cache.shown do
+        if starts_group(self, i) then
             table.insert(starts, i)
         end
         if i == cache.selected then
@@ -345,10 +360,10 @@ local BROWSE = {
         show_view(self, self.cache.view - 1)
     end,
     ["{"] = function(self)
-        step_host(self, -1)
+        step_group(self, -1)
     end,
     ["}"] = function(self)
-        step_host(self, 1)
+        step_group(self, 1)
     end,
     space = jump,
     q = focus.back,
@@ -463,7 +478,8 @@ local function host_header(host)
     return (host == constants.THIS_MACHINE and LAPTOP or SERVER) .. "  " .. host
 end
 
--- the list, under a header per host when any row is from another one
+-- the list, under a header per host when any row is from another one, and per session
+-- in a view grouped by it
 local function draw_list(self, frame)
     local cache = self.cache
     local view = cache.views[cache.view]
@@ -482,7 +498,14 @@ local function draw_list(self, frame)
                 table.insert(items, blank)
             end
             table.insert(items, blank)
-            headers[#items] = host_header(row.host or self.options.host or constants.THIS_MACHINE)
+            headers[#items] = HOST(host_header(row.host or self.options.host or constants.THIS_MACHINE))
+        end
+        if view.by_session and starts_group(self, i) then
+            if previous and previous.host == row.host then
+                table.insert(items, blank)
+            end
+            table.insert(items, blank)
+            headers[#items] = SESSION(row.session_label)
         end
         local marker = i == cache.selected and frames.ACCENT or gutter
         table.insert(items, { marker("▌"), unpack(view.cells(row)) })
@@ -500,7 +523,7 @@ local function draw_list(self, frame)
     for i, header in pairs(headers) do
         local y = i - list.top + 1
         if y >= 1 and y <= frame.height then
-            frame:print(1, y, DIM(header))
+            frame:print(1, y, header)
         end
     end
 end
@@ -540,10 +563,11 @@ local function draw_footer(self, frame)
         { key = "/", label = "search" },
         { key = "h/l", label = "view" },
     }
-    if has_other_hosts(self.cache.rows) then
-        table.insert(hints, { key = "{/}", label = "host" })
+    local view = self.cache.views[self.cache.view]
+    if view.by_session or has_other_hosts(self.cache.rows) then
+        table.insert(hints, { key = "{/}", label = view.by_session and "session" or "host" })
     end
-    for _, binding in ipairs(self.cache.views[self.cache.view].keys) do
+    for _, binding in ipairs(view.keys) do
         if binding.label then
             table.insert(hints, { key = binding.hint or binding.key, label = binding.label })
         end
@@ -648,7 +672,6 @@ local function sync(self, report)
     return {
         view = cache.views[cache.view].name,
         revision = cache.revision,
-        all_sessions = cache.all_sessions,
         stepped_tabs = cache.stepped_tabs,
         calls = #calls > 0 and calls or nil,
         -- after the calls, which may move the tab it goes to
