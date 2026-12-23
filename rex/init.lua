@@ -52,9 +52,9 @@ rex.bind("cmd+shift+\\", "client.sidebar.toggle")
 rex.bind("cmd+shift+/", "client.sidebar.toggle")
 
 rex.bind("cmd+p", "session.switch")
-rex.bind("cmd+j", "session.switch")
+rex.bind("cmd+j", "switch_session")
 rex.bind("cmd+k", "pane.go_to")
-rex.bind("cmd+l", "pane.view_activity")
+rex.bind("cmd+l", "switch_agent")
 
 rex.bind("cmd+[", "client.tab.previous")
 rex.bind("cmd+]", "client.tab.next")
