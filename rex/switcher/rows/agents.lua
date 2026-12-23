@@ -38,7 +38,7 @@ function M.list(ctx)
         row.state, row.age = agent_status(ctx, row)
         -- an agent's title starts with a spinner glyph
         row.title = (title and title.title or ""):gsub("^[^%w]*", "")
-        row.text = shared.search_text(ctx, row.place, row.label, row.title, row.state)
+        row.text = table.concat({ row.place, row.label, row.title, row.state }, " ")
     end)
 end
 

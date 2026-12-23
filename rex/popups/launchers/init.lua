@@ -98,6 +98,7 @@ rex.block_type({
         -- rex only changes a session it's attached to
         server.attach(rex, self.options.session)
         screens.push(self, {
+            options = { ranked = true },
             look = {
                 art = logo.rex(self.cache.colours),
                 columns = { { max_width = 24 }, {}, { max_width = 8 } },

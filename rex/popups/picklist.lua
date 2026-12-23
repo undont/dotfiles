@@ -3,6 +3,7 @@
 
 local ansi = require("switcher.ui.ansi")
 local frames = require("switcher.ui.frames")
+local search = require("switcher.ui.search")
 
 local M = {}
 
@@ -11,6 +12,11 @@ local MIN_LIST_ROWS = 12
 
 ---@class picklist.Item
 ---@field text string what a search matches
+---@field name? string what a ranked list puts first when a match starts it, text when nil
+
+---@class picklist.Options
+---@field ranked? boolean a search puts its best matches first
+---@field typed_paths? boolean a search starting with / or ~ is a path, spaces and all
 
 ---@class picklist.Look
 ---@field columns table[]
@@ -30,8 +36,16 @@ M.MOVES = {
 }
 
 ---@param self table
-function M.create(self)
-    self.cache.list = { items = {}, shown = {}, selected = 1, rows = 1, query = rex.tui.field({}) }
+---@param options? picklist.Options
+function M.create(self, options)
+    self.cache.list = {
+        items = {},
+        shown = {},
+        selected = 1,
+        rows = 1,
+        query = rex.tui.field({}),
+        options = options or {},
+    }
 end
 
 ---@param self table
@@ -41,13 +55,18 @@ function M.selected(self)
 end
 
 local function refilter(list)
-    local query = list.query.text:lower()
+    local query = list.query.text
+    local is_path = list.options.typed_paths and query:find("^[/~]")
+    local terms = is_path and search.literal(query) or search.parse(query)
     list.shown = {}
     list.selected = 1
     for _, item in ipairs(list.items) do
-        if item.text:lower():find(query, 1, true) then
+        if search.matches(terms, item.text) then
             table.insert(list.shown, item)
         end
+    end
+    if list.options.ranked and #terms > 0 then
+        list.shown = search.ranked(terms, list.shown)
     end
 end
 

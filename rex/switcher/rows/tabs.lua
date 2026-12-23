@@ -56,7 +56,7 @@ function M.list(ctx)
                 view = window,
                 shown_block = server.focused(window, ctx.switcher, ctx.origin_block),
                 siblings = #view.windows - 1,
-                text = shared.search_text(ctx, place, title),
+                text = table.concat({ place, title }, " "),
             })
         end
     end

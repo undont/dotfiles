@@ -7,6 +7,7 @@ local M = {}
 
 ---@class launchers.Screen
 ---@field list? table picklist's state, while another screen is over this one
+---@field options? picklist.Options
 ---@field look picklist.Look
 ---@field keys table<string, fun(self: table, item?: picklist.Item)>
 ---@field needs_no_row? table<string, boolean>
@@ -34,7 +35,7 @@ function M.push(self, new)
         M.top(self).list = self.cache.list
     end
     table.insert(self.cache.screens, new)
-    picklist.create(self)
+    picklist.create(self, new.options)
 end
 
 ---@param self table

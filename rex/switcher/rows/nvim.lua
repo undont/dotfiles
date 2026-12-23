@@ -1,7 +1,6 @@
 -- the panes running nvim, with its directory
 
 local programs = require("switcher.rows.programs")
-local shared = require("switcher.rows.shared")
 
 local M = {}
 
@@ -14,7 +13,7 @@ function M.list(ctx)
             cwd = "~" .. cwd:sub(#home + 1)
         end
         row.cwd = cwd
-        row.text = shared.search_text(ctx, row.place, cwd)
+        row.text = table.concat({ row.place, cwd }, " ")
     end)
 end
 

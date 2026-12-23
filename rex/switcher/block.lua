@@ -10,6 +10,7 @@ local preview = require("switcher.ui.preview")
 local prompt = require("switcher.ui.prompt")
 local remotes = require("switcher.hosts.remotes")
 local screens = require("switcher.screens")
+local search = require("switcher.ui.search")
 
 local PREVIEW_SECONDS = 0.5
 local LIST_SECONDS = 2
@@ -74,12 +75,12 @@ end
 local function refilter(self)
     local cache = self.cache
     local current = selected_row(self)
-    local query = cache.query.text:lower()
+    local terms = search.parse(cache.query.text)
     local previous = cache.selected
     cache.shown = {}
     cache.selected = nil
     for _, row in ipairs(cache.rows) do
-        if row.text:lower():find(query, 1, true) then
+        if search.matches(terms, row.text, row.host) then
             table.insert(cache.shown, row)
             if current and row.id == current.id then
                 cache.selected = #cache.shown

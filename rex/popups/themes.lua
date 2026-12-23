@@ -79,7 +79,7 @@ rex.block_type({
     create = function(self)
         self:set_title("Themes")
         self.cache.colours = self.options.colours
-        picklist.create(self)
+        picklist.create(self, { ranked = true })
         self.cache.loading = true
         self:after(0, function()
             picklist.set(self, read(), function(item)

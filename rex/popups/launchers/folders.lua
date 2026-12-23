@@ -85,6 +85,7 @@ function M.show(self, launcher)
         open_typed(self, launcher, item and item.text or self.cache.list.query.text)
     end
     screens.push(self, {
+        options = { ranked = true, typed_paths = true },
         look = {
             heading = heading,
             columns = { {} },
@@ -114,7 +115,7 @@ function M.show(self, launcher)
         roots = found.roots
         local items = {}
         for _, folder in ipairs(found.folders) do
-            table.insert(items, { text = folder })
+            table.insert(items, { text = folder, name = folder:match("[^/]*$") })
         end
         if #items == 0 then
             local dirs = found.project_dirs ~= "" and found.project_dirs or "not set"

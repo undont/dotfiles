@@ -43,7 +43,7 @@ function M.list(ctx)
                 tab = tab,
                 windows = view.windows,
                 shown_block = server.focused(window, ctx.switcher, ctx.origin_block),
-                text = shared.search_text(ctx, session.label),
+                text = session.label,
             })
         end
     end

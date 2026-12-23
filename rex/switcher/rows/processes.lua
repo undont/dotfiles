@@ -25,7 +25,7 @@ function M.list(ctx)
             state = process.state,
             epoch = process.epoch,
             age = process.seconds and shared.elapsed(process.seconds) or "",
-            text = shared.search_text(ctx, process.place, process.label, process.state),
+            text = table.concat({ process.place, process.label, process.state }, " "),
         })
     end
     return rows

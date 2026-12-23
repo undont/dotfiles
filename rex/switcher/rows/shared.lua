@@ -25,7 +25,7 @@ local M = {}
 ---@field view rex.Window the tab to preview
 ---@field shown_block? string the pane the preview marks, or shows alone
 ---@field directory? string a program's
----@field text string what a search matches
+---@field text string what a search matches, besides the host
 
 -- the row's quoted place and its host, for a message about it
 ---@param row switcher.Row
@@ -33,14 +33,6 @@ local M = {}
 function M.where(row)
     local place = "'" .. row.place .. "'"
     return row.host and place .. " on " .. row.host or place
-end
-
--- a search for a host's name finds its rows
----@param ctx rows.Context
----@param ... string
----@return string
-function M.search_text(ctx, ...)
-    return table.concat({ ctx.host or "", ... }, " ")
 end
 
 ---@param rows switcher.Row[]
