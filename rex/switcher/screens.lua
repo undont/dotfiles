@@ -14,6 +14,8 @@ local M = {}
 ---@field minimized boolean
 ---@field text? string its screen, as terminal output
 ---@field title? string set on a minimised box
+---@field columns? integer the terminal's own size, set on a pane shown alone
+---@field rows? integer
 
 ---@param layer rex.Layer
 ---@param add fun(block: rex.ViewBlock, rect: rex.Rect)
@@ -104,6 +106,10 @@ end
 ---@return screens.Box[]
 function M.pane(server, session_id, block_id)
     local box = { block = block_id, rect = { 0, 0, 1, 1 }, label = "", is_terminal = true, minimized = false }
+    local size = servers.terminal(server, session_id, block_id, "size")
+    if size then
+        box.columns, box.rows = size.columns, size.rows
+    end
     return read_boxes(server, session_id, { box })
 end
 

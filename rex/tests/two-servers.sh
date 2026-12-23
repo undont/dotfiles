@@ -176,6 +176,19 @@ run_in_pane() {
     rex_on here block send-key -s "$session" -b "$pane" enter
 }
 
+# usage: resize SERVER SESSION BLOCK COLUMNS ROWS
+resize() {
+    api "$1" block.method "$(jq -n --arg s "$2" --arg b "$3" --argjson c "$4" --argjson r "$5" '{session_id: $s, block_id: $b,
+        creator: "com.superlogical.terminal", method: "resize", args: {columns: $c, rows: $r}}')" >/dev/null
+    sleep 0.8
+}
+
+# the shown pane's box, as COLUMNSxROWS with its border
+box_size() {
+    screen | perl -Mutf8 -CSD -ne 'if (/(╭─ pane .*?╮)/) { $w = length $1; $x = $-[0]; $top = $. }
+        if ($top && substr($_, $x, 1) eq "╰") { print $w . "x" . ($. - $top + 1); exit }'
+}
+
 # sets split to a new pane right of BLOCK, with TEXT typed in it
 # usage: split_pane SERVER SESSION BLOCK TEXT
 split_pane() {
@@ -250,23 +263,37 @@ over alpha
 split_pane here "$session" "$pane" right-pane
 rex_on here send -s "$session" -b "$pane" "echo left-pane"
 api here session.focus_block "{\"session_id\":\"$session\",\"block_id\":\"$pane\"}" >/dev/null
-sleep 0.5
+resize here "$session" "$pane" 40 5
 open_with switch_session
 key down
 key up
 assert_success "the whole tab shows both" shows right-pane
 assert_success "with their numbers" shows "─ 2 ─"
-assert_success "and offers one alone" shows "t pane only"
+assert_success "and offers one alone" shows "t show pane"
 key t
 assert_success "t shows the focused pane" shows left-pane
 assert_success "and says which it is" shows "pane 1/2"
+assert_equals "in a box of its own size" "42x7" "$(box_size)"
 assert_success "and offers the next" shows "t next pane"
 assert_failure "alone" shows right-pane
+key j
+key k
+assert_success "another row and back keeps it" shows "pane 1/2"
+key l
+assert_success "and so does the next view" shows "pane 1/2"
+key h
 key t
 assert_success "then the other" shows right-pane
 assert_success "with its number" shows "pane 2/2"
-assert_success "and offers the whole tab" shows "t whole tab"
+assert_success "and offers the whole tab" shows "t show whole tab"
 assert_failure "alone too" shows left-pane
+key t
+assert_success "then the whole tab" shows "─ 2 ─"
+key l
+assert_success "in the next view too" shows "─ 2 ─"
+key h
+key t
+key t
 key enter
 assert_success "enter closes it" wait_for 2 is_closed
 assert_equals "and focuses the pane shown" "$split" "$(view here "$session" | jq -r '.windows[0].focused_block_id')"
@@ -371,15 +398,10 @@ close_picker
 
 section "the watcher"
 
-resize() {
-    api "$1" block.method "$(jq -n --arg s "$2" --arg b "$3" '{session_id: $s, block_id: $b,
-        creator: "com.superlogical.terminal", method: "resize", args: {columns: 101, rows: 31}}')" >/dev/null
-    sleep 0.8
-}
 wait_for 10 pgrep -f "$T/h/.*watcher.lua host=there"
-resize here "$session" "$pane"
+resize here "$session" "$pane" 101 31
 there=$(session_id there gamma)
-resize there "$there" "$(view there "$there" | jq -r '.windows[0].layers[0].blocks[0].block_id')"
+resize there "$there" "$(view there "$there" | jq -r '.windows[0].layers[0].blocks[0].block_id')" 101 31
 assert_equals "visits are recorded on both servers" "$session $there" \
     "$(cut -f2 "$T/here/cache/rex/nav/history" 2>/dev/null | tail -2 | paste -sd' ' -)"
 

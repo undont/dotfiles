@@ -95,14 +95,18 @@ end
 ---@param row switcher.Row
 ---@return string?
 local function shown_pane(self, row)
+    if not self.cache.pane_only then
+        return nil
+    end
     if row.block then
-        return self.cache.pane_only and row.block or nil
+        return row.block
     end
     for _, pane in ipairs(server.terminals(row.view)) do
         if pane.block == self.cache.stepped_pane then
             return pane.block
         end
     end
+    return server.next_terminal(row.view, row.shown_block)
 end
 
 -- what t previews next: a pane, or nil for the whole tab
@@ -289,11 +293,9 @@ local BROWSE = {
         if not row then
             return
         end
-        if row.block then
-            self.cache.pane_only = not self.cache.pane_only
-        else
-            self.cache.stepped_pane = next_pane(self, row)
-        end
+        local pane = next_pane(self, row)
+        self.cache.pane_only = pane ~= nil
+        self.cache.stepped_pane = pane
         refresh_preview(self)
     end,
     tab = function(self)
@@ -466,9 +468,9 @@ end
 ---@return string
 local function pane_label(self, row)
     if not next_pane(self, row) then
-        return "whole tab"
+        return "show whole tab"
     end
-    return shown_pane(self, row) and "next pane" or "pane only"
+    return shown_pane(self, row) and "next pane" or "show pane"
 end
 
 -- what each pane's border says: its number, as in a row's "session:tab.pane"

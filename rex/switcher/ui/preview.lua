@@ -27,12 +27,24 @@ local function to_cells(fraction, cells)
     return math.floor(fraction * cells + 0.5)
 end
 
+-- the middle of area, sized for a terminal and its border
+---@param columns integer
+---@param rows integer
+local function centred(area, columns, rows)
+    local width, height = math.min(columns + 2, area.width), math.min(rows + 2, area.height)
+    local x, y = math.floor((area.width - width) / 2), math.floor((area.height - height) / 2)
+    return frames.sub(area, x, y, width, height)
+end
+
 ---@param title? string
 local function draw_box(frame, box, style, title)
     local x, y = to_cells(box.rect[1], frame.width), to_cells(box.rect[2], frame.height)
     local right = to_cells(box.rect[1] + box.rect[3], frame.width)
     local bottom = to_cells(box.rect[2] + box.rect[4], frame.height)
     local area = frames.sub(frame, x, y, right - x, bottom - y)
+    if box.columns then
+        area = centred(area, box.columns, box.rows)
+    end
     area:fill()
     -- the bottom of the pane's screen is where its newest output is
     local inner = frames.border(area, style)
