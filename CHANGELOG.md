@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.177] - 2026-12-23
+
+### Changed
+
+- The rex switcher's preview shows a dim block where a pane has an image. `rex/switcher/ui/ansi.lua`
+
+### Fixed
+
+- The rex config loads on stable rex servers, without the parts that need server 1.1.0. `rex/init.lua`, `rex/lua/block-plugins.lua`
+- Shifted keys work in the rex pickers on the newest snapshot servers. `rex/switcher/ui/keys.lua`, `rex/switcher/block.lua`, `rex/popups/`
+- `dotfiles health` runs every check after one fails. `scripts/install/health-check.sh`
+
 ## [0.2.176] - 2026-12-23
 
 ### Added
