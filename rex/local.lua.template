@@ -3,7 +3,8 @@
 -- =============================================================================
 -- your personal rex settings; this file is yours, add anything you want.
 -- it is loaded AFTER the base config, so bindings here override the base.
--- the returned table carries values the base reads (font_size, project_dirs).
+-- the returned table carries values the base reads (font_size, project_dirs,
+-- switcher_views).
 --
 -- this file survives dotfiles update (it's gitignored).
 -- after making changes, reload with: cmd+shift+r
@@ -16,6 +17,17 @@ local M = {}
 --   M.project_dirs = {
 --       "~/dotfiles", -- on every host
 --       laptop = { "~/private/notes", "~/work/acme" }, -- on one, by its rex label
+--   }
+--
+--   the switcher's views, in order; this replaces the whole default list in init.lua,
+--   and a view left out gets no action or keys. the switcher's keys are bound after
+--   this file, so change them here and not with rex.bind
+--   M.switcher_views = {
+--       { "sessions", key = { "`>s", "cmd+j" } },
+--       { "tabs", key = "`>f" },
+--       { "agents", key = { "`>a", "cmd+l" } },
+--       { "nvim", key = "`>n" },
+--       { "processes", key = "`>shift+p" },
 --   }
 
 return M

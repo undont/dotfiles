@@ -21,7 +21,7 @@ local VIEWS = {
 
 ---@class switcher.ViewConfig
 ---@field [1] "sessions"|"tabs"|"agents"|"nvim"|"processes"
----@field key? string
+---@field key? string|string[]
 
 ---@class switcher.Colours hex, or rex's own theme for one left out
 ---@field highlight? string the selected row; the default is a dark grey, so a light theme needs one
@@ -37,7 +37,7 @@ local VIEWS = {
 ---@field name string
 ---@field action string
 ---@field title string
----@field key? string
+---@field key? string|string[]
 
 ---@return switcher.ViewConfig[]
 local function all_views()

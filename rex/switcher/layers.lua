@@ -5,14 +5,15 @@ local hosts = require("switcher.hosts")
 
 local M = {}
 
----@param key? string
+---@param key? string|string[]
 ---@param name string
 ---@param title string
 ---@param run fun(ctx: table)
 function M.action(key, name, title, run)
     rex.action({ name = name, title = title, run = run })
-    if key then
-        rex.bind(key, name)
+    local keys = type(key) == "table" and key or { key }
+    for _, each in ipairs(keys) do
+        rex.bind(each, name)
     end
 end
 

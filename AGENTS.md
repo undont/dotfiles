@@ -138,7 +138,7 @@ The base takes one of two forms:
 | tmux        | `~/.config/tmux/local.conf`   | `source-file -q` at end of config                 |
 | ghostty     | `~/.config/ghostty/local`     | `config-file =` at end of config                  |
 | nvim        | `~/.config/nvim/local.lua`    | `dofile(local_config)` in init.lua                |
-| rex         | `~/.config/rex/local.lua`     | `dofile` at end of init.lua; returns `font_size`, `project_dirs` |
+| rex         | `~/.config/rex/local.lua`     | `dofile` at end of init.lua; returns `font_size`, `project_dirs`, `switcher_views` |
 | lazygit     | `~/.config/lazygit/local.yml` | `LG_CONFIG_FILE="base,local"` env var             |
 | gh-dash     | `~/.config/gh-dash/local.yml` | `yq` deep-merge after `dotfiles theme` generation |
 

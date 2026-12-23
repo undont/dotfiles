@@ -52,9 +52,7 @@ rex.bind("cmd+shift+\\", "client.sidebar.toggle")
 rex.bind("cmd+shift+/", "client.sidebar.toggle")
 
 rex.bind("cmd+p", "session.switch")
-rex.bind("cmd+j", "switch_session")
 rex.bind("cmd+k", "pane.go_to")
-rex.bind("cmd+l", "switch_agent")
 
 rex.bind("cmd+[", "client.tab.previous")
 rex.bind("cmd+]", "client.tab.next")
@@ -77,16 +75,6 @@ require("app-actions")
 require("resume")
 local projects = require("projects")
 require("popups")
-require("switcher").setup({
-    views = {
-        { "sessions", key = "`>s" },
-        { "tabs", key = "`>f" },
-        { "agents", key = "`>a" },
-        { "nvim", key = "`>n" },
-        { "processes", key = "`>shift+p" },
-    },
-    colours = require("theme").read,
-})
 
 local overrides = {}
 local local_path = os.getenv("HOME") .. "/.config/rex/local.lua"
@@ -98,6 +86,17 @@ end
 
 local font_size = overrides.font_size or 17
 projects.extra_dirs = overrides.project_dirs or {}
+
+require("switcher").setup({
+    views = overrides.switcher_views or {
+        { "sessions", key = { "`>s", "cmd+j" } },
+        { "tabs", key = "`>f" },
+        { "agents", key = { "`>a", "cmd+l" } },
+        { "nvim", key = "`>n" },
+        { "processes", key = "`>shift+p" },
+    },
+    colours = require("theme").read,
+})
 
 -- resize all terminals in the client with cmd+/-
 rex.bind("cmd+=", "client.setting.terminal.typography.size", { increase = 1 })
