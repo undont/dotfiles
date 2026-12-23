@@ -11,6 +11,7 @@ local prompt = require("switcher.ui.prompt")
 local remotes = require("switcher.hosts.remotes")
 local screens = require("switcher.screens")
 local search = require("switcher.ui.search")
+local server = require("switcher.server")
 
 local PREVIEW_SECONDS = 0.5
 local LIST_SECONDS = 2
@@ -90,11 +91,36 @@ local function refilter(self)
     cache.selected = cache.selected or math.max(1, math.min(previous, #cache.shown))
 end
 
+-- the pane previewed alone, or nil for the whole tab
+---@param row switcher.Row
+---@return string?
+local function shown_pane(self, row)
+    if row.block then
+        return self.cache.pane_only and row.block or nil
+    end
+    for _, pane in ipairs(server.terminals(row.view)) do
+        if pane.block == self.cache.stepped_pane then
+            return pane.block
+        end
+    end
+end
+
+-- what t previews next: a pane, or nil for the whole tab
+---@param row switcher.Row
+---@return string?
+local function next_pane(self, row)
+    local shown = shown_pane(self, row)
+    if row.block then
+        return not shown and row.block or nil
+    end
+    return server.next_terminal(row.view, row.shown_block, shown)
+end
+
 -- what the preview shows, to tell a screen read for something else
 ---@param row switcher.Row
 ---@return string
 local function preview_key(self, row)
-    return table.concat({ row.id, row.window or "", tostring(self.cache.whole_tab) }, " ")
+    return table.concat({ row.id, row.window or "", shown_pane(self, row) or "" }, " ")
 end
 
 local function refresh_preview(self)
@@ -108,8 +134,10 @@ local function refresh_preview(self)
         end
         return
     end
-    local boxes = preview.parse(screens.row(rex, row, cache.whole_tab))
-    -- the selection and the mode can change while the calls are in flight
+    local pane = shown_pane(self, row)
+    local boxes = pane and screens.pane(rex, row.session, pane) or screens.tab(rex, row.session, row.view)
+    preview.parse(boxes)
+    -- the selection and the pane can change while the calls are in flight
     local now = selected_row(self)
     if now and preview_key(self, now) == key then
         cache.preview, cache.previewed = boxes, key
@@ -143,6 +171,7 @@ end
 ---@param index integer
 local function select_index(self, index)
     self.cache.selected = frames.wrapped(index, #self.cache.shown)
+    self.cache.stepped_pane = nil
     refresh_preview(self)
 end
 
@@ -190,6 +219,7 @@ local function show_view(self, index)
     cache.home_rows, cache.rows, cache.shown, cache.preview = {}, {}, {}, {}
     remotes.recall(self, cache.views[cache.view].name)
     cache.selected = 1
+    cache.stepped_pane = nil
     cache.searching = false
     cache.query = rex.tui.field({})
     refresh_list(self)
@@ -200,7 +230,12 @@ end
 local function jump(self)
     local row = selected_row(self)
     if row then
-        focus.jump_to(self, row)
+        focus.jump_to(self, {
+            host = row.host,
+            session = row.session,
+            window = row.window,
+            block = row.block or shown_pane(self, row),
+        })
     end
 end
 
@@ -250,7 +285,15 @@ local BROWSE = {
         self.cache.searching = true
     end,
     t = function(self)
-        self.cache.whole_tab = not self.cache.whole_tab
+        local row = selected_row(self)
+        if not row then
+            return
+        end
+        if row.block then
+            self.cache.pane_only = not self.cache.pane_only
+        else
+            self.cache.stepped_pane = next_pane(self, row)
+        end
         refresh_preview(self)
     end,
     tab = function(self)
@@ -419,6 +462,34 @@ local function draw_list(self, frame)
     end
 end
 
+---@param row switcher.Row
+---@return string
+local function pane_label(self, row)
+    if not next_pane(self, row) then
+        return "whole tab"
+    end
+    return shown_pane(self, row) and "next pane" or "pane only"
+end
+
+-- what each pane's border says: its number, as in a row's "session:tab.pane"
+---@param row switcher.Row
+---@return table<string, string> by block id, empty for a tab with one pane
+local function pane_titles(self, row)
+    local blocks = server.tiled_blocks(row.view)
+    local titles = {}
+    if #blocks < 2 then
+        return titles
+    end
+    for i, block_id in ipairs(blocks) do
+        titles[block_id] = tostring(i)
+    end
+    local pane = shown_pane(self, row)
+    if pane and titles[pane] then
+        titles[pane] = string.format("pane %s/%d", titles[pane], #blocks)
+    end
+    return titles
+end
+
 local function draw_footer(self, frame)
     local hints = {
         { key = "j/k", label = "move" },
@@ -434,7 +505,10 @@ local function draw_footer(self, frame)
             table.insert(hints, { key = binding.hint or binding.key, label = binding.label })
         end
     end
-    table.insert(hints, { key = "t", label = self.cache.whole_tab and "pane only" or "whole tab" })
+    local row = selected_row(self)
+    if row and #server.tiled_blocks(row.view) > 1 then
+        table.insert(hints, { key = "t", label = pane_label(self, row) })
+    end
     table.insert(hints, { key = "q/esc", label = "close" })
     frames.centred_hints(frame, frames.fitting(hints, frame.width))
 end
@@ -462,7 +536,9 @@ local function draw(self, frame)
     draw_count(self, count)
     draw_list(self, draw_art(self, list))
     local row = selected_row(self)
-    preview.draw(right, self.cache.preview, row and row.shown_block)
+    if row then
+        preview.draw(right, self.cache.preview, shown_pane(self, row) or row.shown_block, pane_titles(self, row))
+    end
     if self.cache.prompt then
         prompt.draw(body, self.cache.prompt, highlight_style(self))
     end
@@ -520,6 +596,7 @@ local function sync(self, report)
     if received or report.error then
         self:redraw()
     end
+    local pane = key and shown_pane(self, row)
     local calls, jump_target = remote.calls, remote.jump
     remote.calls = {}
     if #calls == 0 then
@@ -537,8 +614,8 @@ local function sync(self, report)
             key = key,
             session = row.session,
             view = row.view,
-            shown_block = row.shown_block,
-            whole_tab = cache.whole_tab,
+            shown_block = pane or row.shown_block,
+            whole_tab = not pane,
         } or nil,
     }
 end
@@ -559,7 +636,7 @@ rex.block_type({
     },
     create = function(self)
         self:set_title("Switcher")
-        self.cache.whole_tab = true
+        self.cache.pane_only = false
         self.cache.revision = 0
         self.cache.stepped_tabs = {}
         self.cache.remotes = {}

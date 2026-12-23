@@ -176,6 +176,14 @@ run_in_pane() {
     rex_on here block send-key -s "$session" -b "$pane" enter
 }
 
+# sets split to a new pane right of BLOCK, with TEXT typed in it
+# usage: split_pane SERVER SESSION BLOCK TEXT
+split_pane() {
+    split=$(api "$1" session.new_split "$(jq -n --arg s "$2" --arg b "$3" --argjson l "{\"block\":$SHELL_BLOCK}" \
+        '{session_id: $s, anchor_id: $b, direction: "horizontal", side: "after", layout: $l}')" | jq -r '.block_ids[0]')
+    rex_on "$1" send -s "$2" -b "$split" "echo $4"
+}
+
 section "loading"
 
 for server in here there; do
@@ -236,6 +244,34 @@ find_picker
 assert_equals "a view's key does nothing over another picker" "$opened" "$picker"
 close_picker
 
+section "stepping through panes"
+
+over alpha
+split_pane here "$session" "$pane" right-pane
+rex_on here send -s "$session" -b "$pane" "echo left-pane"
+api here session.focus_block "{\"session_id\":\"$session\",\"block_id\":\"$pane\"}" >/dev/null
+sleep 0.5
+open_with switch_session
+key down
+key up
+assert_success "the whole tab shows both" shows right-pane
+assert_success "with their numbers" shows "─ 2 ─"
+assert_success "and offers one alone" shows "t pane only"
+key t
+assert_success "t shows the focused pane" shows left-pane
+assert_success "and says which it is" shows "pane 1/2"
+assert_success "and offers the next" shows "t next pane"
+assert_failure "alone" shows right-pane
+key t
+assert_success "then the other" shows right-pane
+assert_success "with its number" shows "pane 2/2"
+assert_success "and offers the whole tab" shows "t whole tab"
+assert_failure "alone too" shows left-pane
+key enter
+assert_success "enter closes it" wait_for 2 is_closed
+assert_equals "and focuses the pane shown" "$split" "$(view here "$session" | jq -r '.windows[0].focused_block_id')"
+over dot-dev
+
 section "another host"
 
 open_switcher sessions
@@ -247,6 +283,25 @@ key shift+]
 assert_success "} goes to its first one" grep -qE "^(gamma|delta)$" <<<"$(selected)"
 key shift+[
 assert_equals "and { back to this host's" "$first" "$(selected)"
+key /
+typed "gamma there"
+key esc
+there=$(session_id there gamma)
+there_pane=$(view there "$there" | jq -r '.windows[0].focused_block_id')
+rex_on there send -s "$there" -b "$there_pane" "echo far-left"
+split_pane there "$there" "$there_pane" far-right
+sleep 2.5
+key t
+sleep 1
+key f1
+assert_success "t shows its focused pane" shows far-left
+assert_failure "alone" shows far-right
+key t
+sleep 1
+key f1
+assert_success "then the other" shows far-right
+assert_failure "alone too" shows far-left
+key esc
 key /
 typed "delta there"
 key esc

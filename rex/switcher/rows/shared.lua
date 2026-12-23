@@ -23,7 +23,7 @@ local M = {}
 ---@field window? string the tab to jump to
 ---@field block? string the pane to jump to
 ---@field view rex.Window the tab to preview
----@field shown_block? string the pane the preview marks, or shows alone
+---@field shown_block? string the pane the preview marks
 ---@field directory? string a program's
 ---@field text string what a search matches, besides the host
 

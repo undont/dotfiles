@@ -27,7 +27,8 @@ local function to_cells(fraction, cells)
     return math.floor(fraction * cells + 0.5)
 end
 
-local function draw_box(frame, box, style)
+---@param title? string
+local function draw_box(frame, box, style, title)
     local x, y = to_cells(box.rect[1], frame.width), to_cells(box.rect[2], frame.height)
     local right = to_cells(box.rect[1] + box.rect[3], frame.width)
     local bottom = to_cells(box.rect[2] + box.rect[4], frame.height)
@@ -35,6 +36,9 @@ local function draw_box(frame, box, style)
     area:fill()
     -- the bottom of the pane's screen is where its newest output is
     local inner = frames.border(area, style)
+    if title and area.width >= rex.text.width(title) + 6 then
+        area:print(3, 1, style(" " .. title .. " "))
+    end
     frames.lines(inner, box.lines, math.max(0, #box.lines - inner.height))
 end
 
@@ -55,10 +59,11 @@ end
 
 ---@param boxes screens.Box[]
 ---@param selected? string the block whose border takes the accent
-function M.draw(frame, boxes, selected)
+---@param titles table<string, string> by block id
+function M.draw(frame, boxes, selected, titles)
     for _, box in ipairs(boxes) do
         if not box.minimized then
-            draw_box(frame, box, box.block == selected and ACCENT or DIM)
+            draw_box(frame, box, box.block == selected and ACCENT or DIM, titles[box.block])
         end
     end
     draw_pills(frame, boxes)

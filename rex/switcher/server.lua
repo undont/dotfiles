@@ -120,6 +120,30 @@ function M.terminals(window)
     return found
 end
 
+-- the terminal after current in layout order, starting at first and wrapping
+-- around; nil once each has had its turn
+---@param window rex.Window
+---@param first? string
+---@param current? string
+---@return string?
+function M.next_terminal(window, first, current)
+    local panes = M.terminals(window)
+    local start, at = 1, nil
+    for i, pane in ipairs(panes) do
+        if pane.block == first then
+            start = i
+        end
+        if pane.block == current then
+            at = i
+        end
+    end
+    local following = at and at % #panes + 1 or start
+    if at and following == start then
+        return nil
+    end
+    return panes[following] and panes[following].block
+end
+
 -- the window's focused pane; the switcher's own focus counts as the pane it
 -- was opened over
 ---@param window rex.Window

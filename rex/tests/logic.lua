@@ -127,3 +127,30 @@ local _, _, err = setup({ views = { { "session" } } })
 check("setup: an unknown view names the real ones", err ~= nil and err:find("sessions, tabs", 1, true) ~= nil)
 _, _, err = setup({ views = { { "tabs" }, { "tabs" } } })
 check("setup: a repeated view is refused", err ~= nil and err:find("twice", 1, true) ~= nil)
+
+-- after setup, since it needs the stub
+local server = require("switcher.server")
+
+local function terminal(id)
+    return { block_id = id, creator_name = "com.superlogical.terminal" }
+end
+local window = {
+    layers = {
+        {
+            kind = "tiled",
+            layout = {
+                split = {
+                    before = { block_id = "left" },
+                    after = {
+                        split = { before = { block_id = "page" }, after = { block_id = "right" } },
+                    },
+                },
+            },
+            blocks = { terminal("left"), { block_id = "page", creator_name = "acme.page" }, terminal("right") },
+        },
+    },
+}
+same("panes: the focused one comes first", "right", server.next_terminal(window, "right"))
+same("panes: then the ones after it, wrapping around", "left", server.next_terminal(window, "right", "right"))
+check("panes: and nothing once all were shown", server.next_terminal(window, "right", "left") == nil)
+same("panes: one that isn't a terminal is skipped", "right", server.next_terminal(window, "page", "left"))
