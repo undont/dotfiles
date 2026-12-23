@@ -35,7 +35,7 @@ require("switcher").setup({
     views = overrides.switcher_views or {
         { "sessions", key = "`>s" },
         { "tabs", key = "`>f" },
-        { "agents", key = "`>l" },
+        { "agents", key = "`>c" },
         { "nvim", key = "`>n" },
         { "processes", key = "`>shift+p" },
     },

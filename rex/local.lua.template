@@ -25,7 +25,7 @@ local M = {}
 --   M.switcher_views = {
 --       { "sessions", key = "`>s" },
 --       { "tabs", key = "`>f" },
---       { "agents", key = "`>l" },
+--       { "agents", key = "`>c" },
 --       { "nvim", key = "`>n" },
 --       { "processes", key = "`>shift+p" },
 --   }
