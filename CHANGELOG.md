@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.175] - 2026-12-23
+
+### Changed
+
+- Rex tab back/forward works like a jumplist, with each tab listed once at its latest visit. `rex/lua/history.lua`, `rex/lua/nav.lua`, `rex/do/recent.lua`
+
+### Fixed
+
+- Rex tab history no longer misses session switches. `rex/do/recent.lua`, `rex/lua/nav.lua`
+- The cursor row stays rendered in markdown buffers. `nvim/lua/plugins/render-markdown.lua`
+
 ## [0.2.174] - 2026-12-22
 
 ### Added
