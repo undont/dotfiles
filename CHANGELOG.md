@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.176] - 2026-12-23
+
+### Added
+
+- One rex switcher lists sessions, tabs, agents, nvim and processes on every connected host, with a live preview. `rex/switcher/`
+- `switcher_views` sets the switcher's views and keys. `rex/init.lua`, `rex/local.lua.template`
+- The rex process view restarts and kills commands. `rex/switcher/processes/`, `rex/switcher/views/processes.lua`
+- The rex launcher creates, edits, duplicates, deletes and saves launchers, and changes its settings. `rex/popups/launchers/`, `launchers/bin/query.sh`
+
+### Changed
+
+- Rex's url, path, theme and launcher lists and its kill prompts are native, without fzf. `rex/popups/`
+- Rex agents share one view on `` `c ``. `rex/init.lua`, `rex/switcher/views/agents.lua`
+- The rex path list opens a path in the editor at its line, and `y` copies it. `rex/popups/scrollback.lua`, `rex/popups/paths.lua`
+- Stopped commands stay in the rex process list. `scripts/hooks/cmd-alert-hook.zsh`, `rex/switcher/processes/records.lua`
+- Killing a rex session's only tab offers to kill the session. `rex/popups/confirm.lua`
+- Saving over a launcher keeps the last five backups. `launchers/bin/save.sh`, `launchers/lib/gen.sh`
+
+### Removed
+
+- Rex's kill pane, duplicate tab, `cmd+shift+\` and `cmd+shift+/` keys. `rex/lua/actions.lua`, `rex/lua/keymaps.lua`
+
 ## [0.2.175] - 2026-12-23
 
 ### Changed
