@@ -57,6 +57,12 @@ same(
     }))
 )
 
+local keys_ui = require("switcher.ui.keys")
+
+same("keys: a shifted character is what it types", "}", keys_ui.name({ key = "}", text = "}" }))
+same("keys: on an older server too", "}", keys_ui.name({ key = "shift+]", text = "}" }))
+same("keys: shift+tab keeps its name", "shift+tab", keys_ui.name({ key = "shift+tab" }))
+
 local paths = require("popups.paths")
 
 same(

@@ -124,11 +124,11 @@ rex.block_type({
                 n = edit.new,
                 s = save_session,
                 e = edit.edit,
-                ["shift+d"] = edit.duplicate,
+                D = edit.duplicate,
                 x = delete,
-                ["shift+s"] = settings.show,
+                S = settings.show,
             },
-            needs_no_row = { n = true, s = true, ["shift+s"] = true },
+            needs_no_row = { n = true, s = true, S = true },
         })
         screens.after_message(self, "Loading…", function()
             load(self)

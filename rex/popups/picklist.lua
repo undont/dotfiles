@@ -3,6 +3,7 @@
 
 local ansi = require("switcher.ui.ansi")
 local frames = require("switcher.ui.frames")
+local key_names = require("switcher.ui.keys")
 local search = require("switcher.ui.search")
 
 local M = {}
@@ -130,7 +131,7 @@ local BROWSE = {
     j = next_row(1),
     k = next_row(-1),
     g = step(-math.huge),
-    ["shift+g"] = step(math.huge),
+    G = step(math.huge),
     f = page(1),
     b = page(-1),
     d = page(0.5),
@@ -161,21 +162,22 @@ end
 ---@param needs_no_row? table<string, boolean> the keys that run without a selected row
 function M.key(self, ev, keys, close, needs_no_row)
     local list = self.cache.list
-    if ALWAYS[ev.key] then
-        ALWAYS[ev.key](list)
-    elseif list.searching and ev.key ~= "enter" then
+    local key = key_names.name(ev)
+    if ALWAYS[key] then
+        ALWAYS[key](list)
+    elseif list.searching and key ~= "enter" then
         search_key(list, ev)
-    elseif keys[ev.key] then
+    elseif keys[key] then
         local item = M.selected(self)
-        if item or needs_no_row and needs_no_row[ev.key] then
-            keys[ev.key](self, item)
+        if item or needs_no_row and needs_no_row[key] then
+            keys[key](self, item)
         end
-    elseif ev.key == "esc" and list.query.text ~= "" then
+    elseif key == "esc" and list.query.text ~= "" then
         clear_search(list)
-    elseif ev.key == "q" or ev.key == "esc" then
+    elseif key == "q" or key == "esc" then
         close(self)
-    elseif BROWSE[ev.key] then
-        BROWSE[ev.key](list)
+    elseif BROWSE[key] then
+        BROWSE[key](list)
     end
 end
 
