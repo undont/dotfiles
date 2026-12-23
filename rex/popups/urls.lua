@@ -12,7 +12,7 @@ local function trim(url)
 end
 
 ---@param lines string[]
----@return string[]
+---@return picklist.Item[]
 function M.find(lines)
     local found, seen = {}, {}
     for i = #lines, 1, -1 do
@@ -20,7 +20,7 @@ function M.find(lines)
             url = trim(url)
             if url ~= "" and not seen[url] then
                 seen[url] = true
-                table.insert(found, url)
+                table.insert(found, { text = url })
             end
         end
     end

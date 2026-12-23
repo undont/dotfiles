@@ -2,9 +2,10 @@
 
 local M = {}
 
-local function clean(token)
-    token = token:gsub("^[%(%[{<\"'`]+", ""):gsub("[%)%]}>\"'`,.;!?]+$", "")
-    return (token:gsub(":%d+:?%d*$", ""))
+-- drop the brackets, quotes and punctuation around a path, and the colon after a
+-- line number
+local function trim(token)
+    return (token:gsub("^[%(%[{<\"'`]+", ""):gsub("[%)%]}>\"'`,.;:!?]+$", ""))
 end
 
 local SEGMENT = "[%w_.@+-]+"
@@ -35,26 +36,37 @@ local function classify(token)
     return "maybe"
 end
 
+---@class paths.Item: picklist.Item text is the path, with its line when it has one
+---@field path string
+---@field line? string
+
+---@param token string
+---@return paths.Item
+local function parse(token)
+    token = trim(token)
+    local path, line = token:match("^(.-):(%d+):?%d*$")
+    if path then
+        return { text = path .. ":" .. line, path = path, line = line }
+    end
+    return { text = token, path = token }
+end
+
 ---@param lines string[]
----@return string[]
+---@return paths.Item[]
 function M.find(lines)
     local found, seen, maybe = {}, {}, {}
     for i = #lines, 1, -1 do
         for token in lines[i]:gmatch("%S+") do
-            local path = clean(token)
-            local kind = classify(path)
-            if kind and not seen[path] then
-                seen[path] = true
-                if kind == "sure" then
-                    table.insert(found, path)
-                else
-                    table.insert(maybe, path)
-                end
+            local item = parse(token)
+            local kind = classify(item.path)
+            if kind and not seen[item.text] then
+                seen[item.text] = true
+                table.insert(kind == "sure" and found or maybe, item)
             end
         end
     end
-    for _, path in ipairs(maybe) do
-        table.insert(found, path)
+    for _, item in ipairs(maybe) do
+        table.insert(found, item)
     end
     return found
 end

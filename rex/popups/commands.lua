@@ -24,12 +24,13 @@ end
 -- $EDITOR comes from ~/.zshrc, which only an interactive shell reads. it can
 -- have arguments
 local EDIT = 's=${SHELL:-$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7)}; '
-    .. 'exec "${s:-/bin/zsh}" -ic \'eval "exec ${EDITOR:-nvim} \\"\\$0\\""\' "$1"'
+    .. 'exec "${s:-/bin/zsh}" -ic \'eval "exec ${EDITOR:-nvim} $1 \\"\\$0\\""\' "$1" "$2"'
 
 ---@param path string
+---@param line? string
 ---@return string[]
-function M.edit_command(path)
-    return { "/bin/sh", "-c", EDIT, "sh", path }
+function M.edit_command(path, line)
+    return { "/bin/sh", "-c", EDIT, "sh", path, line and "+" .. line or "" }
 end
 
 -- ~/.config/rex links to the repo's rex/

@@ -43,7 +43,7 @@ local function open_on(key, name, title, kind)
 end
 
 open_on("`>u", "open_url", "Open URL from Scrollback", "urls")
-open_on("`>e", "copy_path", "Copy Path from Scrollback", "paths")
+open_on("`>e", "open_path", "Open Path from Scrollback", "paths")
 
 -- themes.lua calls this
 rex.action({

@@ -1,31 +1,12 @@
 -- opening a launcher's file in $EDITOR: its own, a new one or a copy
 
-local commands = require("popups.commands")
-local constants = require("switcher.constants")
 local data = require("popups.launchers.data")
-local focus = require("switcher.focus")
+local open_editor = require("popups.editor")
 local prompt = require("switcher.ui.prompt")
 local screens = require("popups.launchers.screens")
 local server = require("switcher.server")
 
 local M = {}
-
--- opens a launcher's file in a new tab, which closes with the editor
----@param self table
----@param path string
-local function open_editor(self, path)
-    local options = { command = commands.edit_command(path) }
-    local created, err = rex.call("session.new_window", {
-        session_id = self.options.session,
-        window_label = path:match("[^/]*$"),
-        layout = { block = { flavor = constants.SHELL, options = options } },
-    })
-    if created then
-        focus.jump(self, self.options.session, created.window_id, created.block_ids[1])
-    else
-        prompt.notice(self, "Edit", tostring(err))
-    end
-end
 
 ---@param self table
 ---@param launcher launchers.Launcher

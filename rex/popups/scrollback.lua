@@ -3,6 +3,7 @@
 
 local PLUGIN = require("popups.plugin")
 local constants = require("switcher.constants")
+local edit = require("popups.editor")
 local focus = require("switcher.focus")
 local picklist = require("popups.picklist")
 local prompt = require("switcher.ui.prompt")
@@ -11,8 +12,10 @@ local server = require("switcher.server")
 local COPIED_SECONDS = 0.6
 
 -- runs on the pane's host and opens the url on the app's, forwarding a localhost one
-local function open(self, url)
-    local result, err = rex.exec({ constants.REX_BIN, "-C", self.options.client, "open", url })
+---@param self table
+---@param item picklist.Item
+local function open_url(self, item)
+    local result, err = rex.exec({ constants.REX_BIN, "-C", self.options.client, "open", item.text })
     if result and result.ok then
         focus.back(self)
     else
@@ -38,18 +41,37 @@ local function copy(self, text)
     end)
 end
 
----@param run fun(self: table, text: string)
----@return fun(self: table, item: picklist.Item)
-local function with_text(run)
-    return function(self, item)
-        run(self, item.text)
+---@param self table
+---@param item picklist.Item
+local function copy_url(self, item)
+    copy(self, item.text)
+end
+
+---@param self table
+---@param item paths.Item
+local function copy_path(self, item)
+    copy(self, item.path)
+end
+
+-- a relative path starts from the pane's directory now, which may not be the one it
+-- was printed in
+---@param self table
+---@param item paths.Item
+local function open_path(self, item)
+    local path = item.path:gsub("^~", os.getenv("HOME"))
+    if path:sub(1, 1) ~= "/" then
+        local fg = server.foreground(rex, self.options.session, self.options.block)
+        path = (fg and fg.cwd or os.getenv("HOME")) .. "/" .. path
+    end
+    if rex.fs.exists(path) then
+        edit(self, path, item.line)
+    else
+        prompt.notice(self, "Open", "There's no " .. path .. ".")
     end
 end
 
-local OPEN, COPY = with_text(open), with_text(copy)
-
 ---@class scrollback.Kind
----@field find fun(lines: string[]): string[] newest first
+---@field find fun(lines: string[]): picklist.Item[] newest first
 ---@field title string
 ---@field none string
 ---@field keys table<string, fun(self: table, item: picklist.Item)>
@@ -61,15 +83,15 @@ local KINDS = {
         find = require("popups.urls").find,
         title = "URLs",
         none = "No URLs in this pane's scrollback.",
-        keys = { enter = OPEN, space = OPEN, o = OPEN, y = COPY },
+        keys = { enter = open_url, space = open_url, o = open_url, y = copy_url },
         hints = { { key = "o/space/enter", label = "open" }, { key = "y", label = "copy" } },
     },
     paths = {
         find = require("popups.paths").find,
         title = "Paths",
         none = "No paths in this pane's scrollback.",
-        keys = { enter = COPY, space = COPY, y = COPY },
-        hints = { { key = "y/space/enter", label = "copy" } },
+        keys = { enter = open_path, space = open_path, o = open_path, y = copy_path },
+        hints = { { key = "o/space/enter", label = "open" }, { key = "y", label = "copy" } },
     },
 }
 
@@ -141,10 +163,7 @@ rex.block_type({
         self:set_title(kind.title)
         self.cache.colours = self.options.colours
         picklist.create(self)
-        local items = {}
-        for _, text in ipairs(kind.find(scrollback(self.options))) do
-            table.insert(items, { text = text })
-        end
+        local items = kind.find(scrollback(self.options))
         picklist.set(self, items)
         if #items == 0 then
             prompt.notice(self, "", kind.none)
