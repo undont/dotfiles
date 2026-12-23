@@ -417,14 +417,22 @@ close_picker
 
 over fresh
 run_in_pane "nvim -u NONE"
+new_session here bare
+over bare
+run_in_pane "nvim -u NONE"
 sleep 1
-over dot-dev
+api here session.new_window "{\"session_id\":\"$session\",\"layout\":{\"block\":$SHELL_BLOCK}}" >/dev/null
+pane=$(view here "$session" | jq -r '.windows[1].layers[0].blocks[0].block_id')
+window=$(view here "$session" | jq -r '.windows[1].window_id')
 open_switcher nvim
 key f1
 assert_success "a host has its header when only its rows are listed" shows "this mac"
 assert_success "over the session's" shows fresh
 assert_failure "which the row leaves out" shows "fresh:1"
-close_picker
+key n
+assert_success "n closes it" wait_for 3 is_closed
+assert_equals "with a new tab in this session, which it starts on" "3 2" "$(tabs here bare) $(tabs here fresh)"
+over dot-dev
 
 section "processes"
 

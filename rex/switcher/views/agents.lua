@@ -30,7 +30,11 @@ local function new(self, row)
     for _, name in ipairs(rows.PROGRAMS) do
         table.insert(items, { id = name, text = name })
     end
-    prompt.choose(self, row and row.host and "New agent on " .. row.host or "New agent", items, function(program)
+    local title = "New agent"
+    if row then
+        title = title .. " in " .. row.place:match("^(.*):") .. (row.host and " on " .. row.host or "")
+    end
+    prompt.choose(self, title, items, function(program)
         programs.create(self, program, row)
     end)
 end

@@ -226,22 +226,25 @@ local function step_group(self, step)
     end
 end
 
--- the row for where the switcher was opened, else its host's first
+-- the row for where the switcher was opened, else its session's first, else its host's
 ---@param self table
 ---@return integer
 local function starting_row(self)
     local cache = self.cache
     local field = cache.views[cache.view].starts_on
-    local first
+    local first, in_session
     for i, row in ipairs(cache.shown) do
         if not row.host then
             if row[field] == self.options[field] then
                 return i
             end
             first = first or i
+            if row.session == self.options.session then
+                in_session = in_session or i
+            end
         end
     end
-    return first or 1
+    return in_session or first or 1
 end
 
 -- the row the shown view was left on, if it's still listed, and the pane t had stepped to
