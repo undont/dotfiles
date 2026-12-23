@@ -17,7 +17,7 @@ return function(self, path, line)
         },
     })
     if created then
-        focus.jump(self, self.options.session, created.window_id, created.block_ids[1])
+        focus.jump_to_new(self, self.options.session, created.window_id, created.block_ids[1])
     else
         prompt.notice(self, "Edit", tostring(err))
     end

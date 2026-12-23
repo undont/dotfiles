@@ -1,6 +1,11 @@
 -- leaving the switcher: back to the pane it was opened over, or on to another
 
+local server = require("switcher.server")
+
 local M = {}
+
+local SELECT_TRIES = 3
+local TAKEOVER_SECONDS = 0.3
 
 -- focus leaves this block before it closes, or rex picks the pane to focus
 ---@param self table
@@ -49,6 +54,38 @@ function M.jump(self, session_id, window_id, block_id)
     -- session.select focuses the tab's last focused pane, so this comes after it
     if block_id then
         rex.call("session.focus_block", { session_id = session_id, block_id = block_id })
+    end
+    M.close(self)
+end
+
+---@param self table
+---@param session_id string
+---@param block_id string
+---@return boolean
+local function app_has(self, session_id, block_id)
+    local size = server.terminal(rex, session_id, block_id, "size")
+    return size ~= nil and size.owner == self.options.client
+end
+
+-- the app can accept session.select for a tab made just before it and stay where it
+-- is. it takes over the terminals of a tab it shows, so it's asked again until it has
+---@param self table
+---@param session_id string
+---@param window_id string
+---@param block_id string a terminal in it
+function M.jump_to_new(self, session_id, window_id, block_id)
+    M.origin(self)
+    for _ = 1, SELECT_TRIES do
+        if not M.select(self, session_id, window_id) then
+            break
+        end
+        local deadline = rex.time.monotonic() + TAKEOVER_SECONDS
+        while not app_has(self, session_id, block_id) and rex.time.monotonic() < deadline do
+            rex.sleep(0.02)
+        end
+        if app_has(self, session_id, block_id) then
+            break
+        end
     end
     M.close(self)
 end

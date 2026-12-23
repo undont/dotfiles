@@ -82,8 +82,11 @@ end
 ---@param call remotes.Call
 ---@param result table
 local function show_created(self, call, result)
-    local session_id = result.session_id or call.args.session_id
-    focus.jump(self, session_id, result.window_id, result.block_ids and result.block_ids[1])
+    if result.window_id then
+        focus.jump_to_new(self, call.args.session_id, result.window_id, result.block_ids[1])
+    else
+        focus.jump(self, result.session_id)
+    end
 end
 
 -- runs calls on the row's server, with a notice when one fails. another host's
