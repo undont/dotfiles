@@ -60,6 +60,7 @@ return {
     art = logo.rex,
     art_height = logo.HEIGHT,
     name = "tabs",
+    starts_on = "window",
     list = rows.list,
     columns = { { max_width = 24 }, {} },
     cells = function(row)

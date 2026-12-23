@@ -28,6 +28,7 @@ local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
 ---@class switcher.View
 ---@field name "sessions"|"tabs"|"agents"|"nvim"|"processes"
 ---@field list fun(ctx: rows.Context): switcher.Row[]
+---@field starts_on "session"|"window"|"block" what a row shares with the pane the switcher opened over
 ---@field art fun(colours: switcher.Colours, row: switcher.Row?): string[]
 ---@field art_height integer the art's rows; one line more reaches into the blank row above
 ---@field legend? table[] spans
@@ -144,6 +145,24 @@ local function select_index(self, index)
     refresh_preview(self)
 end
 
+-- the row for where the switcher was opened, else its host's first
+---@param self table
+---@return integer
+local function starting_row(self)
+    local cache = self.cache
+    local field = cache.views[cache.view].starts_on
+    local first
+    for i, row in ipairs(cache.shown) do
+        if not row.host then
+            if row[field] == self.options[field] then
+                return i
+            end
+            first = first or i
+        end
+    end
+    return first or 1
+end
+
 ---@param index integer
 local function show_view(self, index)
     local cache = self.cache
@@ -154,7 +173,9 @@ local function show_view(self, index)
     cache.selected = 1
     cache.searching = false
     cache.query = rex.tui.field({})
-    refresh(self)
+    refresh_list(self)
+    cache.selected = starting_row(self)
+    refresh_preview(self)
 end
 
 local function jump(self)

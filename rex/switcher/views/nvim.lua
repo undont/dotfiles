@@ -8,6 +8,7 @@ local PROGRAM = "nvim"
 
 return {
     name = PROGRAM,
+    starts_on = "block",
     list = rows.list,
     art = function(colours)
         return logo.program(PROGRAM, colours)

@@ -43,6 +43,7 @@ return {
     art_height = 3,
     legend = LEGEND,
     name = "agents",
+    starts_on = "block",
     list = rows.list,
     columns = { { width = 1 }, { max_width = 24 }, { max_width = 10 }, {}, { max_width = 6 } },
     cells = function(row)

@@ -65,6 +65,7 @@ return {
     art = logo.rex,
     art_height = logo.HEIGHT,
     name = "sessions",
+    starts_on = "session",
     list = rows.list,
     columns = { { max_width = 40 }, {} },
     cells = function(row)

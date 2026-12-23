@@ -88,6 +88,7 @@ end
 
 return {
     name = "processes",
+    starts_on = "block",
     list = rows.list,
     art = logo.rex,
     art_height = logo.HEIGHT,
