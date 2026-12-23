@@ -72,20 +72,16 @@ check_symlink() {
         actual_target=$(readlink "$link")
         if [[ "$actual_target" == "$target" ]]; then
             printf '%sOK%s\n' "${GREEN}" "${NC}"
-            return 0
         else
             printf '%sWRONG TARGET%s (points to %s)\n' "${YELLOW}" "${NC}" "$actual_target"
             ISSUES=1
-            return 1
         fi
     elif [[ -e "$link" ]]; then
         printf '%sEXISTS BUT NOT SYMLINK%s\n' "${RED}" "${NC}"
         ISSUES=1
-        return 1
     else
         printf '%sMISSING%s\n' "${RED}" "${NC}"
         ISSUES=1
-        return 1
     fi
 }
 
@@ -97,11 +93,9 @@ check_directory() {
 
     if [[ -d "$dir" ]]; then
         printf '%sOK%s\n' "${GREEN}" "${NC}"
-        return 0
     else
         printf '%sMISSING%s\n' "${RED}" "${NC}"
         ISSUES=1
-        return 1
     fi
 }
 
@@ -113,11 +107,9 @@ check_file() {
 
     if [[ -f "$file" ]]; then
         printf '%sOK%s\n' "${GREEN}" "${NC}"
-        return 0
     else
         printf '%sMISSING%s\n' "${YELLOW}" "${NC}"
         ISSUES=1
-        return 1
     fi
 }
 
@@ -129,16 +121,13 @@ check_executable() {
 
     if [[ -x "$file" ]]; then
         printf '%sOK%s\n' "${GREEN}" "${NC}"
-        return 0
     elif [[ -f "$file" ]]; then
         printf '%sNOT EXECUTABLE%s\n' "${YELLOW}" "${NC}"
         printf '  Run: chmod +x %s\n' "$file"
         ISSUES=1
-        return 1
     else
         printf '%sMISSING%s\n' "${RED}" "${NC}"
         ISSUES=1
-        return 1
     fi
 }
 

@@ -80,12 +80,18 @@ export DOTFILES_DIR
 PRESET="minimal"
 export DOTFILES_PRESET="$PRESET"
 exit_code=0
-bash "$HEALTH_SCRIPT" >/dev/null 2>&1 || exit_code=$?
+output=$(bash "$HEALTH_SCRIPT" 2>&1) || exit_code=$?
 
 if [[ $exit_code -le 1 ]]; then
     pass "health-check.sh exits with expected code ($exit_code) in empty HOME"
 else
     fail "health-check.sh crashed with unexpected exit code: $exit_code"
+fi
+
+if [[ "$output" == *"Some issues were found"* ]]; then
+    pass "health-check.sh runs every check after one fails"
+else
+    fail "health-check.sh stopped before its summary"
 fi
 
 # ===========================================================================

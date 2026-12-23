@@ -8,39 +8,33 @@ package.path = config_dir .. "/lua/?.lua;" .. config_dir .. "/?.lua;" .. config_
 ---@return table
 local function load_local()
     local path = config_dir .. "/local.lua"
-    if not rex.fs.exists(path) then
+    local file = io.open(path, "r")
+    if not file then
         return {}
     end
+    file:close()
     return dofile(path) or {}
 end
 
 require("keymaps")
-require("actions")
 require("marks")
 require("app-actions")
 require("resume")
-require("popups")
-require("history").setup({
-    watcher = true,
-    keys = { back = "`>-", forward = "`>=" },
-})
-local projects = require("projects")
+
+-- both came with server 1.1.0
+local plugins
+if rex.plugin and rex.fs then
+    plugins = require("block-plugins")
+else
+    rex.log("warn", "the pickers, kill prompts, tab history and project sessions need rex server 1.1.0")
+end
 
 -- after the keys above, so its own win
 local overrides = load_local()
 
-projects.extra_dirs = overrides.project_dirs or {}
-
-require("switcher").setup({
-    views = overrides.switcher_views or {
-        { "sessions", key = "`>s" },
-        { "tabs", key = "`>f" },
-        { "agents", key = "`>c" },
-        { "nvim", key = "`>n" },
-        { "processes", key = "`>shift+p" },
-    },
-    colours = require("theme").read,
-})
+if plugins then
+    plugins.setup(overrides)
+end
 
 -- every terminal's font size, not only the focused one's
 rex.bind("cmd+=", "client.setting.terminal.typography.size", { increase = 1 })

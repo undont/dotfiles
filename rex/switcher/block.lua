@@ -6,6 +6,7 @@ local ansi = require("switcher.ui.ansi")
 local constants = require("switcher.constants")
 local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
+local keys = require("switcher.ui.keys")
 local preview = require("switcher.ui.preview")
 local prompt = require("switcher.ui.prompt")
 local remotes = require("switcher.hosts.remotes")
@@ -299,7 +300,7 @@ local BROWSE = {
     g = function(self)
         select_index(self, 1)
     end,
-    ["shift+g"] = function(self)
+    G = function(self)
         select_index(self, #self.cache.shown)
     end,
     ["/"] = function(self)
@@ -321,10 +322,10 @@ local BROWSE = {
     ["shift+tab"] = function(self)
         show_view(self, self.cache.view - 1)
     end,
-    ["shift+["] = function(self)
+    ["{"] = function(self)
         step_host(self, -1)
     end,
-    ["shift+]"] = function(self)
+    ["}"] = function(self)
         step_host(self, 1)
     end,
     space = jump,
@@ -335,13 +336,14 @@ BROWSE.l, BROWSE.right = BROWSE.tab, BROWSE.tab
 BROWSE.h, BROWSE.left = BROWSE["shift+tab"], BROWSE["shift+tab"]
 
 local function browse_key(self, ev)
-    if BROWSE[ev.key] then
-        BROWSE[ev.key](self)
+    local key = keys.name(ev)
+    if BROWSE[key] then
+        BROWSE[key](self)
         return
     end
     for _, binding in ipairs(self.cache.views[self.cache.view].keys) do
         local row = selected_row(self)
-        if binding.key == ev.key and (row or not binding.needs_row) then
+        if binding.key == key and (row or not binding.needs_row) then
             binding.run(self, row)
             self.cache.revision = self.cache.revision + 1
             if not self.cache.closed then

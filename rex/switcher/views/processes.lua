@@ -101,6 +101,6 @@ return {
     keys = {
         { key = "r", label = "rerun", needs_row = true, run = rerun },
         { key = "x", label = "stop/clear", needs_row = true, run = dismiss },
-        { key = "shift+x", hint = "X", label = "kill", needs_row = true, run = kill },
+        { key = "X", label = "kill", needs_row = true, run = kill },
     },
 }
