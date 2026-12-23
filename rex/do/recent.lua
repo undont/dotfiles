@@ -1,14 +1,16 @@
 -- log which session, tab and pane you look at, for the pickers' most-recent
--- order. rex has no "session switched" event, but the app resizes the panes of
--- the session it shows, so a size change marks that session as viewed; within
--- it, view changes carry tab and pane focus
+-- order. rex has no "session switched" event, so a pane's size change or the
+-- app connecting to its data marks its session as viewed; within it, view
+-- changes carry tab and pane focus
 -- it also keeps the tab history nav.lua steps back and forward through, one
 -- history across hosts: the machine running the app runs one of these per
 -- server, all writing its own cache (start_recent in lua/hosts.lua)
 -- run with: rex [-S HOST] do --all recent.lua [host=HOST]
 
-package.path = os.getenv("HOME") .. "/.config/rex/do/?.lua;" .. package.path
+local config = os.getenv("HOME") .. "/.config/rex"
+package.path = config .. "/do/?.lua;" .. config .. "/lua/?.lua;" .. package.path
 local common = require("common")
+local history = require("history")
 local procs = require("procs")
 
 local cache = common.CACHE
@@ -34,7 +36,6 @@ local nav_current = cache .. "/nav/current"
 local nav_jumps = cache .. "/nav/jumps"
 -- how long after a nav.lua jump its events can still arrive
 local JUMP_SECONDS = 2
-local NAV_MAX = 100
 rex.exec({ "mkdir", "-p", cache .. "/nav" })
 
 local function read_lines(path)
@@ -50,34 +51,41 @@ local function read_lines(path)
     return lines
 end
 
--- several quick jumps can be made before the first one's events arrive, when
--- the position is already past its tab
-local function just_jumped_to(session)
-    for _, line in ipairs(read_lines(nav_jumps)) do
-        local time, target = line:match("^(%d+)\t(.*)$")
-        if target == host .. "\t" .. session and os.time() - tonumber(time) <= JUMP_SECONDS then
-            return true
+-- the last jump whose tab has shown; a different tab after that is a visit
+local shown_jump = ""
+
+-- whether tab is on screen because of a nav.lua jump still on its way. only a
+-- session that a recent jump left or went to can be: you went to any other
+---@param tab string
+---@return boolean
+local function jump_pending(tab)
+    local session = tab:match("^[^\t]*\t[^\t]*\t")
+    local latest, involved = "", false
+    for _, jump in ipairs(read_lines(nav_jumps)) do
+        local time = tonumber(jump:match("^%d+"))
+        if time and os.time() - time <= JUMP_SECONDS then
+            latest = jump
+            involved = involved or jump:find("\t" .. session, 1, true) ~= nil
         end
     end
-    return false
+    if not involved then
+        return false
+    end
+    local target, shown = latest:match("^%d+\t([^\t]*\t[^\t]*\t[^\t]*)\t.*\t([^\t]*)$")
+    if tab == target or shown == "shown" then
+        shown_jump = latest
+    end
+    return latest ~= shown_jump
 end
 
--- a visit after stepping back drops the forward entries, as in a browser.
 -- the tab at the current position is no visit: a repeat event, or the tab a
 -- nav.lua jump landed on. the history is shared with the other hosts'
 -- watchers, so it's the only record of where you are
 local function nav_visit(tab)
     local lines = read_lines(nav_history)
     local position = tonumber(common.read_file(nav_position)) or 0
-    if lines[#lines - position] == tab then
+    if not history.visit(lines, position, tab) then
         return
-    end
-    for _ = 1, position do
-        table.remove(lines)
-    end
-    table.insert(lines, tab)
-    while #lines > NAV_MAX do
-        table.remove(lines, 1)
     end
     -- another host's watcher writes the same file, so it's replaced whole
     common.write_file(nav_history .. ".tmp", table.concat(lines, "\n") .. "\n")
@@ -187,13 +195,28 @@ local function focus_of(session)
     return nil, nil
 end
 
+local settling = false
+
 local function record(session)
     local window, block = focus_of(session)
     if not window then
         return
     end
-    if not just_jumped_to(session) then
-        nav_visit(host .. "\t" .. session .. "\t" .. window)
+    local tab = host .. "\t" .. session .. "\t" .. window
+    if jump_pending(tab) then
+        -- in case no event follows once the jump is over
+        if not settling then
+            settling = true
+            rex.after(JUMP_SECONDS + 1, function()
+                settling = false
+                local shown_host, shown = (common.read_file(nav_current) or ""):match("^([^\t]*)\t(.*)$")
+                if shown_host == host then
+                    record(shown)
+                end
+            end)
+        end
+    else
+        nav_visit(tab)
     end
     if host ~= "" then
         return
@@ -218,19 +241,44 @@ local function record(session)
     end
 end
 
-rex.on("terminal.size_changed", function(_, ev)
+---@param session string
+local function session_shown(session)
     -- a switch resizes every pane in the session at once; one visit is enough,
     -- unless another host's session was shown in between
     local now = os.time()
-    local current = host .. "\t" .. ev.session_id
+    local current = host .. "\t" .. session
     local still_shown = common.read_file(nav_current) == current
-    if still_shown and ev.session_id == last_session and now - last_seen < 2 then
+    if still_shown and session == last_session and now - last_seen < 2 then
         return
     end
-    last_session, last_seen = ev.session_id, now
+    last_session, last_seen = session, now
     common.write_file(nav_current, current)
-    record(ev.session_id)
+    record(session)
+end
+
+rex.on("terminal.size_changed", function(_, ev)
+    session_shown(ev.session_id)
 end)
+
+-- the app opens a data connection to each pane of a session it switches to,
+-- which only the server's log shows. a log can only be read on its own machine,
+-- so other hosts' sessions have the size changes alone
+local function follow_log()
+    local partial = ""
+    rex.exec.start({ tostring(rex.args.rex), "server", "logs", "--follow", "--lines", "1" }, {
+        stderr = false,
+        stdout = function(chunk)
+            local text = partial .. chunk
+            partial = text:match("[^\n]*$")
+            for line in text:gmatch("([^\n]*)\n") do
+                local session = line:match("request_id=rex%-app%-%d+ netapi_method=data%.connect session_id=(%S+)")
+                if session then
+                    session_shown(session)
+                end
+            end
+        end,
+    })
+end
 
 -- a moved tab closes in one session and opens, with the same id, in another,
 -- so the close is acted on after the open has had a chance to claim the entries
@@ -297,6 +345,7 @@ if host == "" then
 end
 
 if host == "" and rex.args.rex then
+    follow_log()
     supervise()
     rex.every(SUPERVISE_SECONDS, supervise)
 end

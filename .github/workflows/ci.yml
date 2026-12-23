@@ -124,16 +124,16 @@ jobs:
       - name: Run luacheck on rex config
         run: luacheck rex --config rex/.luacheckrc
 
-  startup-benchmark:
-    name: Startup Benchmark
-    runs-on: macos-15
+  # decided on linux, so a mac runner is only requested when there's something
+  # to measure. a manual workflow_dispatch always measures
+  startup-changes:
+    name: Startup Changes
+    runs-on: ubuntu-latest
+    outputs:
+      measure: ${{ github.event_name == 'workflow_dispatch' || steps.changes.outputs.zsh == 'true' }}
     steps:
       - uses: actions/checkout@v4
 
-      # only benchmark when files sourced at zsh startup change. the job still
-      # runs on every push so auto-tag's `needs` stays satisfied, and the badge
-      # keeps its last measurement. a manual workflow_dispatch forces a
-      # re-measure regardless of changes
       - name: Detect zsh-affecting changes
         id: changes
         if: github.event_name != 'workflow_dispatch'
@@ -146,22 +146,29 @@ jobs:
               - 'scripts/hooks/cmd-alert-hook.zsh'
               - 'scripts/ci/benchmark-startup.sh'
 
+  # with nothing to measure the job still runs, on linux with every step
+  # skipped, because a skipped job would skip auto-tag too
+  startup-benchmark:
+    name: Startup Benchmark
+    needs: startup-changes
+    runs-on: ${{ needs.startup-changes.outputs.measure == 'true' && 'macos-15' || 'ubuntu-latest' }}
+    env:
+      MEASURE: ${{ needs.startup-changes.outputs.measure }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.MEASURE == 'true'
+
       - name: Install benchmark dependencies
-        if: steps.changes.outputs.zsh == 'true' || github.event_name == 'workflow_dispatch'
+        if: env.MEASURE == 'true'
         run: brew install hyperfine fzf direnv fnm
 
       - name: Benchmark zsh startup
         id: benchmark
-        if: steps.changes.outputs.zsh == 'true' || github.event_name == 'workflow_dispatch'
+        if: env.MEASURE == 'true'
         run: ./scripts/ci/benchmark-startup.sh 125
 
       - name: Update startup badge
-        if: >-
-          github.ref == 'refs/heads/main' &&
-          (
-            (github.event_name == 'push' && steps.changes.outputs.zsh == 'true') ||
-            github.event_name == 'workflow_dispatch'
-          )
+        if: github.ref == 'refs/heads/main' && env.MEASURE == 'true'
         uses: schneegans/dynamic-badges-action@v1.7.0
         with:
           auth: ${{ secrets.GIST_SECRET }}

@@ -9,6 +9,32 @@ local function cursorline_paints_row()
   return opt:find('both', 1, true) ~= nil or opt:find('line', 1, true) ~= nil
 end
 
+-- keeps the cursor row rendered in normal mode
+local function anti_conceal()
+  if not cursorline_paints_row() then
+    return { enabled = false }
+  end
+  return {
+    ignore = {
+      -- the code background would cover cursorline
+      code_background = false,
+      callout = true,
+      check_icon = true,
+      check_scope = true,
+      code_border = true,
+      code_language = true,
+      dash = true,
+      head_background = true,
+      head_border = true,
+      head_icon = true,
+      latex = true,
+      link = true,
+      quote = true,
+      table_border = true,
+    },
+  }
+end
+
 return {
   {
     'MeanderingProgrammer/render-markdown.nvim',
@@ -19,8 +45,8 @@ return {
     },
     opts = function()
       return {
-        -- cursorline paints over the code background on the cursor row
-        anti_conceal = { ignore = { code_background = not cursorline_paints_row() } },
+        anti_conceal = anti_conceal(),
+        win_options = { concealcursor = { rendered = 'nvic' } },
         heading = {
           sign = false,
           icons = {},
