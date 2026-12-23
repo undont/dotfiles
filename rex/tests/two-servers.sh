@@ -452,6 +452,18 @@ key j
 assert_success "the kill key asks" shows "Kill session 'dot-dev'?"
 close_picker
 
+section "a list that doesn't fit"
+
+for name in one two three four; do new_session here "$name"; done
+open_switcher blocks
+key g
+assert_success "it says how many rows are below" shows "↓ "
+assert_failure "and none above" shows "↑ "
+key shift+g
+assert_success "and above" shows "↑ "
+assert_failure "with none below" shows "↓ "
+close_picker
+
 section "the watcher"
 
 wait_for 10 pgrep -f "$T/h/.*watcher.lua host=there"

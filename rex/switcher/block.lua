@@ -435,21 +435,21 @@ local function draw_count(self, frame)
     frame:print(x, 1, DIM(string.rep("─", math.max(0, frame.width - x + 1))))
 end
 
--- the view's art and legend, between blank rows; returns the frame below them
+-- the view's art and legend, under a blank row; returns the frame below them, whose
+-- first row is the list's gap
 local function draw_art(self, frame)
     local view = self.cache.views[self.cache.view]
     if frame.width < MIN_LIST_COLUMNS or frame.height - view.art_height < MIN_LIST_ROWS then
-        local _, rest = frame:cut_top(1)
-        return rest
+        return frame
     end
-    local art, rest = frame:cut_top(view.art_height + 2)
+    local art, rest = frame:cut_top(view.art_height + 1)
     local lines = view.art(self.cache.colours, selected_row(self))
     local band = frames.sub(art, 0, view.art_height + 1 - #lines, art.width, #lines)
     frames.lines(band, ansi.lines(table.concat(lines, "\n")))
     if view.legend then
         local legend
         legend, rest = rest:cut_top(2)
-        frames.lines(legend, { view.legend })
+        frames.lines(frames.sub(legend, 0, 1, legend.width, 1), { view.legend })
     end
     return rest
 end
@@ -478,6 +478,13 @@ local function host_header(host)
     return (host == constants.THIS_MACHINE and LAPTOP or SERVER) .. "  " .. host
 end
 
+-- draws "↑ 2 more" or "↓ 3 more" for the part of the list scrolled out of view
+---@param arrow string
+---@param rows integer 0 when only headers are out of view
+local function draw_more(frame, arrow, rows)
+    frame:print(1, 1, DIM(rows > 0 and string.format("%s %d more", arrow, rows) or arrow .. " more"))
+end
+
 -- the list, under a header per host when others are connected, and per session in a
 -- view grouped by it
 local function draw_list(self, frame)
@@ -489,8 +496,7 @@ local function draw_list(self, frame)
         blank[i] = ""
     end
     local grouped = #(self.options.hosts or {}) > 0
-    local items, headers = {}, {}
-    local selected = 1
+    local items, headers, positions = {}, {}, {}
     for i, row in ipairs(cache.shown) do
         local previous = cache.shown[i - 1]
         if grouped and (not previous or previous.host ~= row.host) then
@@ -509,13 +515,16 @@ local function draw_list(self, frame)
         end
         local marker = i == cache.selected and frames.ACCENT or gutter
         table.insert(items, { marker("▌"), unpack(view.cells(row)) })
-        if i == cache.selected then
-            selected = #items
-        end
+        positions[i] = #items
+    end
+    local above, below
+    above, frame = frame:cut_top(1)
+    if #items > frame.height then
+        frame, below = frame:cut_bottom(1)
     end
     local list = frame:list({
         items = items,
-        selected = selected,
+        selected = positions[cache.selected] or 1,
         selected_style = highlight_style(self),
         columns = { { width = 1 }, unpack(view.columns) },
     })
@@ -525,6 +534,21 @@ local function draw_list(self, frame)
         if y >= 1 and y <= frame.height then
             frame:print(1, y, header)
         end
+    end
+    local bottom = list.top + frame.height - 1
+    local rows_above, rows_below = 0, 0
+    for _, position in ipairs(positions) do
+        if position < list.top then
+            rows_above = rows_above + 1
+        elseif position > bottom then
+            rows_below = rows_below + 1
+        end
+    end
+    if list.top > 1 then
+        draw_more(above, "↑", rows_above)
+    end
+    if below and bottom < #items then
+        draw_more(below, "↓", rows_below)
     end
 end
 
