@@ -103,9 +103,14 @@ find_picker() {
 }
 is_closed() { ! find_picker; }
 
+# usage: act ACTION, stopped after 5s so a stuck one fails the checks after it
+act() {
+    in_env here /usr/bin/perl -e 'alarm 5; exec @ARGV' "$REX" --autostart=false "do" -s "$session" "$1" >/dev/null
+}
+
 # usage: open_with ACTION, which has no other hosts here: rex.servers() needs an app
 open_with() {
-    rex_on here "do" -s "$session" "$1" >/dev/null
+    act "$1"
     wait_for 3 find_picker
     sleep 0.5
 }
@@ -120,7 +125,7 @@ is_on() { [[ "$(current_view)" == "$1" ]]; }
 comes_on() { wait_for 3 is_on "$1"; }
 # usage: press ACTION, over the open picker
 press() {
-    rex_on here "do" -s "$session" "$1" >/dev/null
+    act "$1"
     sleep 0.5
 }
 
@@ -214,6 +219,10 @@ press switch_tab
 assert_success "and so does the next one" comes_on tabs
 find_picker
 assert_equals "in the same switcher" "$opened" "$picker"
+press switch_process
+assert_success "and the processes, which are listed by an action too" comes_on processes
+press switch_tab
+comes_on tabs
 press switch_tab
 assert_success "the shown view's key closes it" wait_for 2 is_closed
 open_with kill_session

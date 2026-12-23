@@ -453,18 +453,19 @@ local function view_index(views, name)
     return 1
 end
 
--- a view key pressed over the open switcher
+-- a view key pressed over the open switcher. the key's action waits for this, and
+-- rex runs one action at a time, so a view listed by an action is shown after it returns
 local function show_or_close(self, args)
-    local cache = self.cache
-    if cache.views[cache.view].name == args.view then
-        self:after(0, function()
+    self:after(0, function()
+        local cache = self.cache
+        if cache.views[cache.view].name == args.view then
             focus.back(self)
-        end)
-        return {}
-    end
-    cache.prompt = nil
-    show_view(self, view_index(cache.views, args.view))
-    self:redraw()
+            return
+        end
+        cache.prompt = nil
+        show_view(self, view_index(cache.views, args.view))
+        self:redraw()
+    end)
     return {}
 end
 
