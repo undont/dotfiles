@@ -48,11 +48,6 @@ rex.bind("`>shift+e", "pane.move_to_new_tab")
 rex.bind("alt+shift+0", "pane.balance")
 
 rex.bind("cmd+\\", "client.sidebar.toggle")
-rex.bind("cmd+shift+\\", "client.sidebar.toggle")
-rex.bind("cmd+shift+/", "client.sidebar.toggle")
-
-rex.bind("cmd+p", "session.switch")
-rex.bind("cmd+k", "pane.go_to")
 
 rex.bind("cmd+[", "client.tab.previous")
 rex.bind("cmd+]", "client.tab.next")
@@ -90,10 +85,10 @@ projects.extra_dirs = overrides.project_dirs or {}
 require("switcher").setup({
     views = overrides.switcher_views or {
         { "sessions", key = { "`>s", "cmd+j" } },
-        { "tabs", key = "`>f" },
+        { "tabs", key = { "`>f", "cmd+k" } },
         { "agents", key = { "`>a", "cmd+l" } },
-        { "nvim", key = "`>n" },
-        { "processes", key = "`>shift+p" },
+        { "nvim", key = { "`>n", "cmd+;" } },
+        { "processes", key = { "`>shift+p", "cmd+'" } },
     },
     colours = require("theme").read,
 })

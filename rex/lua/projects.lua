@@ -255,13 +255,13 @@ local function in_picker(ctx)
     return not ctx.block_id or layers.is_picker(ctx.block_id)
 end
 
-layers.action("cmd+;", "new_project_session", "New Session in Project…", function(ctx)
+layers.action(nil, "new_project_session", "New Session in Project…", function(ctx)
     if not in_picker(ctx) then
         new_session(ctx, ctx.server)
     end
 end)
 
-layers.action("cmd+'", "new_project_session_other_host", "New Session in Project on Another Host…", function(ctx)
+layers.action(nil, "new_project_session_other_host", "New Session in Project on Another Host…", function(ctx)
     if in_picker(ctx) then
         return
     end
