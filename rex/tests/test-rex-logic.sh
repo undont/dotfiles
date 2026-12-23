@@ -37,5 +37,23 @@ else
     done <<<"$results"
 fi
 
+section "a server without block plugins"
+
+if command -v luajit >/dev/null 2>&1; then
+    fake_home=$(mktemp -d)
+    trap 'rm -rf "$fake_home"' EXIT
+    mkdir -p "$fake_home/.config/rex"
+    ln -s "$REX_DIR/init.lua" "$REX_DIR/lua" "$fake_home/.config/rex/"
+    echo 'rex.bind("local.lua", "") return {}' >"$fake_home/.config/rex/local.lua"
+    loaded=$(HOME="$fake_home" luajit -e '
+        local function ignore() end
+        local match = { uuid = "", under = ignore }
+        rex = { action = ignore, set = ignore, log = ignore, match = match }
+        rex.bind = function(key) print(key) end
+        dofile(os.getenv("HOME") .. "/.config/rex/init.lua")' 2>&1) || true
+    assert_equals "the config loads to its last key" "cmd+0" "$(tail -1 <<<"$loaded")"
+    assert_equals "with local.lua" "local.lua" "$(grep -x local.lua <<<"$loaded" || true)"
+fi
+
 print_summary
 [[ $FAIL -eq 0 ]]
