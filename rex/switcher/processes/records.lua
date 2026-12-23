@@ -2,11 +2,13 @@
 -- the last hour's finished ones, from what cmd-alert-hook.zsh records under
 -- _CMD_REX_DIR (running/, finished, stopped/)
 
-local common = require("switcher.common")
+local constants = require("switcher.constants")
+local files = require("switcher.files")
+local server = require("switcher.server")
 
 local M = {}
 
-local DIR = common.CACHE .. "/procs"
+local DIR = constants.CACHE .. "/procs"
 local RUNNING = DIR .. "/running"
 local FINISHED = DIR .. "/finished"
 local STOPPED = DIR .. "/stopped"
@@ -14,14 +16,6 @@ local FINISHED_MAX_AGE = 3600
 local RESTART_SECONDS = 5
 local FINISHED_MAX_SHOW = 20
 local FINISHED_MAX_KEEP = 200
-
--- glyphs and colours match tmux/scripts/_lib/alerts.sh
-M.GLYPHS = {
-    running = { "●", "#d8a657" },
-    done = { "✓", "#7aab88" },
-    failed = { "✗", "#c07878" },
-    stopped = { "⊘", "#8a8f98" },
-}
 
 -- a shell reports a signal death as 128+N, an interruption rather than a failure
 local function exit_state(code)
@@ -39,14 +33,6 @@ local function fields(line)
     return out
 end
 
-local function lines(text)
-    local out = {}
-    for line in (text or ""):gmatch("[^\n]+") do
-        table.insert(out, line)
-    end
-    return out
-end
-
 local function block_key(block)
     return (block:gsub("^block:", ""))
 end
@@ -60,11 +46,11 @@ end
 ---@return boolean complete false when a session couldn't be read
 local function places()
     local found, complete = {}, true
-    for _, session in ipairs(common.sessions()) do
-        local view = common.view(session.session_id)
+    for _, session in ipairs(server.sessions(rex)) do
+        local view = server.attach(rex, session.session_id)
         complete = complete and view ~= nil
         for tab, window in ipairs(view and view.windows or {}) do
-            for pane, block in ipairs(common.layout_blocks(common.tiled_layout(window))) do
+            for pane, block in ipairs(server.tiled_blocks(window)) do
                 found[block] = {
                     session = session.session_id,
                     window = window,
@@ -85,7 +71,7 @@ local function living(pids)
     end
     local script = 'for pid; do kill -0 "$pid" 2>/dev/null && echo "$pid"; done; true'
     local result = rex.exec({ "/bin/sh", "-c", script, "sh", unpack(pids) })
-    for _, pid in ipairs(lines(result and result.stdout)) do
+    for pid in (result and result.stdout or ""):gmatch("%d+") do
         alive[pid] = true
     end
     return alive
@@ -104,11 +90,11 @@ end
 -- its shell died before precmd could
 ---@return procs.Entry[]
 local function running_entries(where, complete, now)
-    local listing = rex.exec({ "ls", RUNNING })
     local records, shells = {}, {}
-    for _, name in ipairs(lines(listing and listing.ok and listing.stdout or "")) do
-        local f = fields((common.read_file(RUNNING .. "/" .. name) or ""):gsub("\n$", ""))
-        table.insert(records, { path = RUNNING .. "/" .. name, block = f[1], start = f[2], shell = f[3], label = f[4] })
+    for _, file in ipairs(rex.fs.list(RUNNING) or {}) do
+        local path = RUNNING .. "/" .. file.name
+        local f = fields((rex.fs.read(path) or ""):gsub("\n$", ""))
+        table.insert(records, { path = path, block = f[1], start = f[2], shell = f[3], label = f[4] })
         table.insert(shells, f[3] or "")
     end
     local alive = living(shells)
@@ -138,7 +124,7 @@ end
 -- the finished file's rows within FINISHED_MAX_AGE, newest first
 local function finished_records(now)
     local entries = {}
-    for _, line in ipairs(lines(common.read_file(FINISHED))) do
+    for _, line in ipairs(files.read_lines(FINISHED)) do
         local f = fields(line)
         local epoch = tonumber(f[1])
         if epoch and now - epoch <= FINISHED_MAX_AGE then
@@ -163,9 +149,7 @@ local function write_finished(entries)
     for _, entry in ipairs(entries) do
         table.insert(kept, entry.line .. "\n")
     end
-    local tmp = FINISHED .. ".tmp"
-    common.write_file(tmp, table.concat(kept))
-    os.rename(tmp, FINISHED)
+    files.replace(FINISHED, table.concat(kept))
 end
 
 -- the finished history; the file is trimmed to the newest FINISHED_MAX_KEEP
@@ -178,7 +162,7 @@ local function finished_entries(where, complete, now)
             table.insert(records, record)
         end
     end
-    if complete and #records ~= #lines(common.read_file(FINISHED)) then
+    if complete and #records ~= #files.read_lines(FINISHED) then
         write_finished(records)
     end
     local entries = {}
@@ -229,32 +213,29 @@ function M.rows()
             place = entry.place.position,
             label = entry.label,
             epoch = entry.epoch,
-            age = entry.seconds and common.elapsed(entry.seconds) or "",
+            seconds = entry.seconds,
         })
     end
     return rows
 end
 
 local function write_to(session_id, block_id, data)
-    common.view(session_id)
-    local args = common.block_args(session_id, block_id)
-    args.data = data
-    rex.block.call(common.TERMINAL, "write", args)
+    server.attach(rex, session_id)
+    server.terminal(rex, session_id, block_id, "write", { data = data })
 end
 
 ---@param key string
 ---@return string? shell its pid
 ---@return string? command nil from a shell older than the field
 local function running_record(key)
-    local text = common.read_file(RUNNING .. "/" .. key)
+    local text = rex.fs.read(RUNNING .. "/" .. key)
     local f = fields((text or ""):gsub("\n$", ""))
     return f[3], f[5]
 end
 
 -- the marker has precmd record the command as stopped
 local function mark_stopped(key)
-    rex.exec({ "mkdir", "-p", STOPPED })
-    common.write_file(STOPPED .. "/" .. key, "")
+    files.write(STOPPED .. "/" .. key, "")
 end
 
 -- x: interrupt a running command, or drop a finished row
@@ -300,7 +281,7 @@ end
 
 -- zsh turns bracketed paste on when it starts reading a line
 local function at_prompt(session_id, block_id)
-    local reply = rex.block.call(common.TERMINAL, "modes", common.block_args(session_id, block_id))
+    local reply = server.terminal(rex, session_id, block_id, "modes")
     for _, mode in ipairs(reply and reply.modes or {}) do
         if mode.name == "bracketed_paste" then
             return mode.set
@@ -333,7 +314,7 @@ end
 
 -- drop a pane's finished rows once it's focused; history/watcher.lua asks for it
 function M.clear_block(block)
-    local text = common.read_file(FINISHED)
+    local text = rex.fs.read(FINISHED)
     if not text or not text:find(block, 1, true) then
         return
     end

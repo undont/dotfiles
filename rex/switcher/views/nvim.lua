@@ -2,11 +2,13 @@
 
 local logo = require("switcher.ui.logo")
 local programs = require("switcher.programs")
+local rows = require("switcher.rows.nvim")
 
 local PROGRAM = "nvim"
 
 return {
     name = PROGRAM,
+    list = rows.list,
     art = function(colours)
         return logo.program(PROGRAM, colours)
     end,

@@ -1,7 +1,8 @@
 -- the theme list: favourites first, then the most recently used. picking one runs
 -- theme-switch on the host this is on. init.lua opens it in a floating layer
 
-local common = require("switcher.common")
+local commands = require("popups.commands")
+local constants = require("switcher.constants")
 local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
 local logo = require("switcher.ui.logo")
@@ -24,7 +25,7 @@ local TAGS = {
 
 ---@return themes.Item[]
 local function read()
-    local result = rex.exec(common.repo_script("scripts/theme-list"))
+    local result = rex.exec(commands.repo_script("scripts/theme-list"))
     local items = {}
     for line in (result and result.stdout or ""):gmatch("[^\n]+") do
         local name, current, tags = line:match("^([^\t]+)\t(%d)\t(.*)$")
@@ -57,7 +58,7 @@ end
 local function toggle_favourite(self, item)
     item.tags.favourite = not item.tags.favourite
     self:after(0, function()
-        rex.exec(common.repo_script("scripts/theme-list", "toggle-favourite", item.text))
+        rex.exec(commands.repo_script("scripts/theme-list", "toggle-favourite", item.text))
         picklist.set(self, read(), function(other)
             return other.text == item.text
         end)
@@ -73,7 +74,7 @@ local KEYS = {
 }
 
 rex.block_type({
-    name = "com.dotfiles.switcher.themes",
+    name = constants.PLUGIN .. ".themes",
     title = "Themes",
     options = { client = "string", session = "string", window = "string", block = "string" },
     create = function(self)

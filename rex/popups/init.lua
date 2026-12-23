@@ -2,13 +2,27 @@
 -- pane's scrollback (scrollback.lua), the themes (themes.lua) and
 -- the launchers (launchers.lua)
 
-local common = require("switcher.common")
-local hosts = require("switcher.hosts")
+local commands = require("popups.commands")
+local constants = require("switcher.constants")
 local layers = require("switcher.layers")
 
 local BOUNDS = { 0.15, 0.15, 0.7, 0.7 }
 local THEME_BOUNDS = { 0.25, 0.15, 0.5, 0.7 }
 local LAUNCHER_BOUNDS = { 0.2, 0.15, 0.6, 0.7 }
+
+-- copy to this machine for a scrollback list on the session's host
+---@param ctx rex.Context
+---@param block_id string the list's
+local function start_copies(ctx, block_id)
+    rex.exec.start({
+        constants.REX_BIN,
+        "do",
+        constants.ROOT .. "/popups/copies.lua",
+        "host=" .. ctx.server,
+        "session=" .. ctx.session_id,
+        "block=" .. block_id,
+    }, { detach = true, stdout = false, stderr = false })
+end
 
 ---@param key string
 ---@param name string
@@ -19,7 +33,7 @@ local function open_on(key, name, title, kind)
         local remote = ctx.server ~= nil
         local layer = layers.open_block(ctx, "scrollback", BOUNDS, { kind = kind, remote = remote })
         if layer and remote then
-            hosts.start_copies(ctx, layer.block_ids[1])
+            start_copies(ctx, layer.block_ids[1])
         end
     end)
 end
@@ -33,7 +47,7 @@ rex.action({
     title = "Switch Theme by Name (for the theme list)",
     args = { name = "string" },
     run = function(_, args)
-        rex.exec.start(common.repo_script("scripts/theme-switch", args.name, "--quiet"), { detach = true })
+        rex.exec.start(commands.repo_script("scripts/theme-switch", args.name, "--quiet"), { detach = true })
     end,
 })
 

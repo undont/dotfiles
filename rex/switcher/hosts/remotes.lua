@@ -1,8 +1,11 @@
 -- the switcher's side of hub.lua: keeps what each host's last reported, and
 -- queues what the switcher wants done there
 
+local focus = require("switcher.focus")
 local prompt = require("switcher.ui.prompt")
+local recent = require("switcher.recent")
 local remembered = require("switcher.hosts.remembered")
+local server = require("switcher.server")
 
 local M = {}
 
@@ -12,7 +15,7 @@ local SILENT_SECONDS = 8
 ---@class remotes.Call
 ---@field method string
 ---@field args table
----@field jump? boolean show what it creates; another host only
+---@field jump? boolean show what it creates, and close
 
 ---@class remotes.Remote
 ---@field rows switcher.Row[]
@@ -40,17 +43,27 @@ function M.rows(self, host)
     return remote and remote.rows or {}
 end
 
--- a host's sessions, or nil and a notice while its rows are only remembered ones
+-- a server's sessions, most recently viewed first on this one. nil and a notice
+-- while another host's rows are only remembered ones
 ---@param self table
----@param host string
+---@param host? string
 ---@param title string the notice's
 ---@return { id: string, text: string }[]?
 function M.sessions(self, host, title)
-    local sessions = self.cache.remotes[host].sessions
-    if not sessions then
-        prompt.notice(self, title, "Still connecting to " .. host .. ".")
+    if host then
+        local sessions = self.cache.remotes[host].sessions
+        if not sessions then
+            prompt.notice(self, title, "Still connecting to " .. host .. ".")
+        end
+        return sessions
     end
-    return sessions
+    local sessions = {}
+    for _, session in ipairs(server.sessions(rex)) do
+        table.insert(sessions, { id = session.session_id, text = session.label })
+    end
+    return recent.sort(sessions, "session", function(session)
+        return session.id
+    end)
 end
 
 -- forgets the rows of hosts that have gone quiet
@@ -64,25 +77,40 @@ function M.drop_silent(self)
     end
 end
 
--- runs calls on the row's server. on another host they run after this returns,
--- and an error there opens a notice
+-- shows what a call created
+---@param self table
+---@param call remotes.Call
+---@param result table
+local function show_created(self, call, result)
+    local session_id = result.session_id or call.args.session_id
+    focus.jump(self, session_id, result.window_id, result.block_ids and result.block_ids[1])
+end
+
+-- runs calls on the row's server, with a notice when one fails. another host's
+-- run after this returns, so true only means they were queued
 ---@param self table
 ---@param host? string
+---@param title string the notice's
 ---@param calls remotes.Call[]
----@return string? err
-function M.perform(self, host, calls)
+---@return boolean ok
+function M.perform(self, host, title, calls)
     if host then
         for _, call in ipairs(calls) do
             table.insert(self.cache.remotes[host].calls, call)
         end
-        return nil
+        return true
     end
     for _, call in ipairs(calls) do
-        local _, err = rex.call(call.method, call.args)
+        local result, err = rex.call(call.method, call.args)
         if err then
-            return err
+            prompt.notice(self, title, tostring(err))
+            return false
+        end
+        if call.jump then
+            show_created(self, call, result)
         end
     end
+    return true
 end
 
 -- the tab view has other hosts' rows only in its all mode

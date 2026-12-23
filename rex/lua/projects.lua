@@ -2,7 +2,8 @@
 -- the session's host, cmd+' on another one. a host is its rex.servers() label,
 -- or nil for the machine running this config
 
-local cache = require("cache")
+local constants = require("switcher.constants")
+local files = require("switcher.files")
 local hosts = require("switcher.hosts")
 local layers = require("switcher.layers")
 
@@ -13,11 +14,9 @@ local M = {
     extra_dirs = {},
 }
 
-local TERMINAL = "com.superlogical.terminal"
-local SHELL = "com.superlogical.terminal.shell"
 local HOME = os.getenv("HOME")
 -- picked dirs' keys, most recent first
-local MRU = "project-mru"
+local MRU = constants.CACHE .. "/project-mru"
 local THIS_MACHINE = "this machine"
 
 ---@param ctx rex.Context
@@ -57,7 +56,7 @@ local function remote_lister(host)
 
     local function list(terminal, dir)
         local args = { session_id = terminal.session_id, block_id = terminal.block_id, path = dir }
-        return assert(server.block.call(TERMINAL, "list_dir", args))
+        return assert(server.block.call(constants.TERMINAL, "list_dir", args))
     end
 
     local function find_terminal()
@@ -67,7 +66,7 @@ local function remote_lister(host)
             for _, window in ipairs(attached and attached.view.windows or {}) do
                 for _, layer in ipairs(window.layers) do
                     for _, block in ipairs(layer.blocks) do
-                        if block.creator_name == TERMINAL then
+                        if block.creator_name == constants.TERMINAL then
                             return { session_id = session.session_id, block_id = block.block_id }
                         end
                     end
@@ -151,12 +150,12 @@ end
 ---@param key string
 local function record(key)
     local lines = { key }
-    for _, picked in ipairs(cache.read_lines(MRU)) do
+    for _, picked in ipairs(files.read_lines(MRU)) do
         if picked ~= key then
             table.insert(lines, picked)
         end
     end
-    cache.write_lines(MRU, lines)
+    files.write(MRU, table.concat(lines, "\n") .. "\n")
 end
 
 ---@param host? string
@@ -164,7 +163,7 @@ end
 ---@return string[]
 local function by_recency(host, dirs)
     local rank = {}
-    for i, key in ipairs(cache.read_lines(MRU)) do
+    for i, key in ipairs(files.read_lines(MRU)) do
         rank[key] = i
     end
     table.sort(dirs, function(a, b)
@@ -185,7 +184,7 @@ end
 ---@param label? string
 ---@param cwd? string the home directory when nil
 local function create(ctx, host, label, cwd)
-    local window = { layout = { block = { flavor = SHELL, options = { cwd = cwd } } } }
+    local window = { layout = { block = { flavor = constants.SHELL, options = { cwd = cwd } } } }
     local created = call(ctx, host, "session.create", { label = label, initial_windows = { window } })
     hosts.show_session(ctx, host, created.session_id)
 end

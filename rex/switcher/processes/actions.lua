@@ -4,7 +4,7 @@
 local procs = require("switcher.processes.records")
 
 rex.action({
-    name = "list_processes",
+    name = "switcher_list_processes",
     title = "List Processes (for the switcher)",
     run = function()
         return procs.rows()
@@ -13,10 +13,10 @@ rex.action({
 
 -- each takes one of the rows
 for name, action in pairs({
-    dismiss_process = { title = "Stop or Clear a Process (for the switcher)", run = procs.dismiss },
-    kill_process = { title = "Kill a Process (for the switcher)", run = procs.kill },
-    restart_process = { title = "Restart a Process (for the switcher)", run = procs.restart },
-    rerun_process = { title = "Type a Finished Process Again (for the switcher)", run = procs.rerun },
+    switcher_dismiss_process = { title = "Stop or Clear a Process (for the switcher)", run = procs.dismiss },
+    switcher_kill_process = { title = "Kill a Process (for the switcher)", run = procs.kill },
+    switcher_restart_process = { title = "Restart a Process (for the switcher)", run = procs.restart },
+    switcher_rerun_process = { title = "Type a Finished Process Again (for the switcher)", run = procs.rerun },
 }) do
     rex.action({
         name = name,
@@ -29,7 +29,7 @@ for name, action in pairs({
 end
 
 rex.action({
-    name = "clear_finished_processes",
+    name = "switcher_clear_finished_processes",
     title = "Clear a Pane's Finished Processes (for the history watcher)",
     args = { block = "string" },
     run = function(_, args)

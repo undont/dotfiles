@@ -2,13 +2,14 @@
 -- it needs one. launchers/bin/ has the data and builds the sessions, on the host
 -- this is on. init.lua opens it in a floating layer
 
-local common = require("switcher.common")
+local commands = require("popups.commands")
+local constants = require("switcher.constants")
 local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
 local logo = require("switcher.ui.logo")
-local panes = require("switcher.panes")
 local picklist = require("popups.picklist")
 local prompt = require("switcher.ui.prompt")
+local server = require("switcher.server")
 local theme = require("switcher.theme")
 
 ---@class launchers.Launcher: picklist.Item
@@ -92,7 +93,7 @@ end
 ---@return string? output, string? err
 local function query(input, ...)
     local command = { "/usr/bin/env", unpack(input.env or {}) }
-    for _, arg in ipairs(common.repo_script("launchers/bin/query.sh", ...)) do
+    for _, arg in ipairs(commands.repo_script("launchers/bin/query.sh", ...)) do
         table.insert(command, arg)
     end
     local result, err = rex.exec(command, { stdin = input.stdin })
@@ -133,7 +134,7 @@ end
 ---@return picklist.Item[]
 local function running(base)
     local items = {}
-    for _, session in ipairs(common.sessions()) do
+    for _, session in ipairs(server.sessions(rex)) do
         local label = session.label or ""
         local is_instance = label:sub(1, #base + 1) == base .. "-" and #label > #base + 1
         if label == base or is_instance then
@@ -460,7 +461,7 @@ end
 local function show_capture(self)
     after_message(self, "Reading the session…", function()
         local env = { "LAUNCHER_BACKEND=rex", "PICK_ORIGIN_BLOCK=" .. self.options.block }
-        local label = common.session_label(self.options.session) or ""
+        local label = server.session_label(rex, self.options.session) or ""
         local output, err = query({ env = env }, "capture", label)
         if not output then
             prompt.notice(self, "Can't read the session", err)
@@ -494,11 +495,11 @@ local function show_capture(self)
         })
         local items = {}
         for _, window in ipairs(capture.windows) do
-            local commands = {}
+            local programs = {}
             for i, command in ipairs(window.commands) do
-                commands[i] = command ~= "" and command or "shell"
+                programs[i] = command ~= "" and command or "shell"
             end
-            local text = table.concat(commands, " · ")
+            local text = table.concat(programs, " · ")
             table.insert(items, { text = window.name .. " " .. text, name = window.name, commands = text })
         end
         picklist.set(self, items)
@@ -509,11 +510,11 @@ end
 ---@param self table
 ---@param path string
 local function open_editor(self, path)
-    local options = { command = common.edit_command(path) }
+    local options = { command = commands.edit_command(path) }
     local created, err = rex.call("session.new_window", {
         session_id = self.options.session,
         window_label = path:match("[^/]*$"),
-        layout = { block = { flavor = common.SHELL_FLAVOR, options = options } },
+        layout = { block = { flavor = constants.SHELL, options = options } },
     })
     if created then
         focus.jump(self, self.options.session, created.window_id, created.block_ids[1])
@@ -553,7 +554,7 @@ end
 
 local function new(self)
     make_and_edit(self, "New launcher", "", function(name)
-        local fg = panes.foreground(rex, self.options.session, self.options.block)
+        local fg = server.foreground(rex, self.options.session, self.options.block)
         return query({}, "new", name, fg and fg.cwd or os.getenv("HOME"))
     end)
 end
@@ -587,7 +588,7 @@ local function show_settings(self)
                             ask(typed)
                         end
                         with_folder(self, typed, function(folder)
-                            local script = common.repo_script("launchers/bin/settings.sh", "--set", name, folder)
+                            local script = commands.repo_script("launchers/bin/settings.sh", "--set", name, folder)
                             local set = rex.exec(script)
                             if set and set.ok then
                                 local where = name .. " is now " .. folder .. ". Shells already open keep the old one."
@@ -612,7 +613,7 @@ local function delete(self, launcher)
         return
     end
     prompt.confirm(self, title, "Delete launcher '" .. launcher.name .. "'?", function()
-        local result = rex.exec(common.repo_script("launchers/bin/delete.sh", launcher.name, "--yes"))
+        local result = rex.exec(commands.repo_script("launchers/bin/delete.sh", launcher.name, "--yes"))
         if not result or not result.ok then
             prompt.notice(self, title, result and result.stderr or "It couldn't be deleted.")
             return
@@ -624,14 +625,14 @@ local function delete(self, launcher)
 end
 
 rex.block_type({
-    name = "com.dotfiles.switcher.launchers",
+    name = constants.PLUGIN .. ".launchers",
     title = "Launchers",
     options = { client = "string", session = "string", window = "string", block = "string" },
     create = function(self)
         self.cache.colours = theme.read()
         self.cache.screens = {}
         -- rex only changes a session it's attached to
-        panes.attach(rex, self.options.session)
+        server.attach(rex, self.options.session)
         push(self, {
             look = {
                 art = logo.rex(self.cache.colours),

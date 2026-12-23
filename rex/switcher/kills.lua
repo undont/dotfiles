@@ -2,10 +2,10 @@
 -- shared by the switcher's views and the kill keys' prompt
 
 local focus = require("switcher.focus")
-local listing = require("switcher.listing")
-local panes = require("switcher.panes")
 local prompt = require("switcher.ui.prompt")
+local recent = require("switcher.recent")
 local remotes = require("switcher.hosts.remotes")
+local shared = require("switcher.rows.shared")
 
 local M = {}
 
@@ -22,25 +22,19 @@ local M = {}
 ---@param title string
 ---@return boolean? nil when its host hasn't said yet, with a notice open
 local function has_other_session(self, row, title)
-    if row.host then
-        local sessions = remotes.sessions(self, row.host, title)
-        return sessions and #sessions > 1
-    end
-    return panes.other_session(row.session) ~= nil
+    local sessions = remotes.sessions(self, row.host, title)
+    return sessions and #sessions > 1
 end
 
--- this block goes with what it was opened over
 ---@param self table
 ---@param row kills.Row
 ---@param title string
 ---@param call remotes.Call
----@param ends_this boolean
+---@param ends_this boolean whether this block goes with what it was opened over
 local function perform(self, row, title, call, ends_this)
     self.cache.closed = ends_this or nil
-    local err = remotes.perform(self, row.host, { call })
-    if err then
+    if not remotes.perform(self, row.host, title, { call }) then
         self.cache.closed = nil
-        prompt.notice(self, title, tostring(err))
     end
 end
 
@@ -50,7 +44,7 @@ end
 local function destroy(self, row, title)
     local ends_this = not row.host and row.session == self.options.session
     if ends_this then
-        focus.select(self, panes.other_session(row.session))
+        focus.select(self, recent.other_session(row.session))
     end
     perform(self, row, title, { method = "session.destroy", args = { session_id = row.session } }, ends_this)
 end
@@ -64,10 +58,10 @@ function M.session(self, row)
         return
     end
     if not has_other then
-        prompt.notice(self, title, "Can't kill " .. listing.where(row) .. ": it's the only session there.")
+        prompt.notice(self, title, "Can't kill " .. shared.where(row) .. ": it's the only session there.")
         return
     end
-    prompt.confirm(self, title, "Kill session " .. listing.where(row) .. "?", function()
+    prompt.confirm(self, title, "Kill session " .. shared.where(row) .. "?", function()
         destroy(self, row, title)
     end)
 end

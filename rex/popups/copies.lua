@@ -3,6 +3,10 @@
 -- these per list. it ends when the list closes
 -- run with: rex do copies.lua host=LABEL session=ID block=ID
 
+package.path = rex.fs.script_dir():gsub("/popups$", "") .. "/?.lua;" .. package.path
+
+local constants = require("switcher.constants")
+
 local POLL_SECONDS = 0.1
 
 local host = rex.server(tostring(rex.args.host))
@@ -13,7 +17,7 @@ while true do
     local reply = host.call("block.method", {
         session_id = session,
         block_id = block,
-        creator = "com.dotfiles.switcher",
+        creator = constants.PLUGIN,
         method = "take_copy",
         args = {},
     })

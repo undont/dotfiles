@@ -5,19 +5,15 @@
 -- run with: rex do --all hub.lua host=READ seat=SWITCHER session=ID block=ID client=ID
 --   host and seat are rex hosts labels, or "this mac" for this machine
 
-local home = os.getenv("HOME")
-package.path = home .. "/.config/rex/?.lua;" .. package.path
+package.path = rex.fs.script_dir():gsub("/switcher/hosts$", "") .. "/?.lua;" .. package.path
 
-local listing = require("switcher.listing")
-local panes = require("switcher.panes")
+local constants = require("switcher.constants")
 local screens = require("switcher.screens")
+local servers = require("switcher.server")
 
-local CREATOR = "com.dotfiles.switcher"
 local LIST_SECONDS = 2
 local PREVIEW_SECONDS = 0.5
 local IDLE_SECONDS = 0.05
-
-local THIS_MACHINE = "this mac"
 
 local host = tostring(rex.args.host)
 local seat = tostring(rex.args.seat)
@@ -28,7 +24,7 @@ local client = tostring(rex.args.client)
 ---@param label string
 ---@return servers.Server
 local function server(label)
-    return label == THIS_MACHINE and rex or rex.server(label)
+    return label == constants.THIS_MACHINE and rex or rex.server(label)
 end
 
 -- remote is the host this reads, and switcher the one the block is on
@@ -43,7 +39,7 @@ local function sync(report)
     local want = switcher.call("block.method", {
         session_id = session,
         block_id = block,
-        creator = CREATOR,
+        creator = constants.PLUGIN,
         method = "sync",
         args = report,
     })
@@ -94,7 +90,7 @@ local function jump(target)
         return tostring(err)
     end
     if target.block then
-        panes.attach(remote, target.session)
+        servers.attach(remote, target.session)
         remote.call("session.focus_block", { session_id = target.session, block_id = target.block })
     end
 end
@@ -126,10 +122,10 @@ local function list(want)
         return { revision = want.revision, rows = {}, sessions = {} }
     end
     local sessions = {}
-    for _, found in ipairs(panes.sessions(remote)) do
+    for _, found in ipairs(servers.sessions(remote)) do
         table.insert(sessions, { id = found.session_id, text = found.label })
     end
-    local rows = listing[want.view]({
+    local rows = require("switcher.rows." .. want.view).list({
         server = remote,
         host = host,
         switcher = block,

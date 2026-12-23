@@ -2,12 +2,13 @@
 -- on whichever host that is, so each host needs the plugin. it starts on its
 -- session, tab, agent, nvim or process view
 
+local constants = require("switcher.constants")
 local hosts = require("switcher.hosts")
 local layers = require("switcher.layers")
 
 local BOUNDS = { 0.05, 0.05, 0.9, 0.9 }
 
-rex.plugin({ name = "com.dotfiles.switcher", module = "switcher.block" })
+rex.plugin({ name = constants.PLUGIN, module = "switcher.block" })
 
 ---@param name string
 ---@param title string
@@ -18,7 +19,7 @@ local function open_on(name, title, view, key)
         local others = hosts.others(ctx)
         local layer = layers.open_block(ctx, "switcher", BOUNDS, {
             view = view,
-            host = ctx.server or hosts.THIS_MACHINE,
+            host = ctx.server or constants.THIS_MACHINE,
             hosts = others,
         })
         if layer then

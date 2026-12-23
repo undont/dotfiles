@@ -1,11 +1,10 @@
 -- opening and killing the panes that run a given program
 
-local common = require("switcher.common")
-local focus = require("switcher.focus")
-local listing = require("switcher.listing")
-local panes = require("switcher.panes")
+local constants = require("switcher.constants")
 local prompt = require("switcher.ui.prompt")
 local remotes = require("switcher.hosts.remotes")
+local server = require("switcher.server")
+local shared = require("switcher.rows.shared")
 
 local M = {}
 
@@ -24,7 +23,7 @@ kill -KILL "$1"
 ---@return table
 local function shell_running(program, directory)
     local options = { cwd = directory, initial_input = program .. "\r" }
-    return { block = { flavor = common.SHELL_FLAVOR, options = options } }
+    return { block = { flavor = constants.SHELL, options = options } }
 end
 
 -- a new tab with the program typed into its shell: in the origin session and
@@ -33,29 +32,24 @@ end
 ---@param program string
 ---@param row? switcher.Row
 function M.create(self, program, row)
-    if row and row.host then
-        local args = { session_id = row.session, layout = shell_running(program, row.directory) }
-        remotes.perform(self, row.host, { { method = "session.new_window", args = args, jump = true } })
-        return
+    local host = row and row.host
+    local session, directory
+    if host then
+        session, directory = row.session, row.directory
+    else
+        local origin = self.options
+        local fg = origin.block and server.foreground(rex, origin.session, origin.block)
+        session, directory = origin.session, fg and fg.cwd or os.getenv("HOME")
     end
-    local origin = self.options
-    local fg = origin.block and panes.foreground(rex, origin.session, origin.block)
-    local created, err = rex.call("session.new_window", {
-        session_id = origin.session,
-        layout = shell_running(program, fg and fg.cwd or os.getenv("HOME")),
-    })
-    if not created then
-        prompt.notice(self, "New " .. program, tostring(err))
-        return
-    end
-    focus.jump(self, origin.session, created.window_id, created.block_ids[1])
+    local args = { session_id = session, layout = shell_running(program, directory) }
+    remotes.perform(self, host, "New " .. program, { { method = "session.new_window", args = args, jump = true } })
 end
 
 ---@param self table
 ---@param row switcher.Row its label is the program
 ---@param pid integer
 local function stop(self, row, pid)
-    local now = panes.foreground(rex, row.session, row.block)
+    local now = server.foreground(rex, row.session, row.block)
     if not now or now.pid ~= pid then
         prompt.notice(self, "Kill " .. row.label, "It's no longer running.")
         return false
@@ -72,20 +66,20 @@ function M.kill(self, row)
     local title = "Kill " .. row.label
     local close = { { method = "block.close", args = { session_id = row.session, block_id = row.block } } }
     if row.host then
-        local message = string.format("Kill %s in %s and close its pane?", row.label, listing.where(row))
+        local message = string.format("Kill %s in %s and close its pane?", row.label, shared.where(row))
         prompt.confirm(self, title, message, function()
-            remotes.perform(self, row.host, close)
+            remotes.perform(self, row.host, title, close)
         end)
         return
     end
-    local fg = panes.foreground(rex, row.session, row.block)
+    local fg = server.foreground(rex, row.session, row.block)
     if not fg or not fg.pid then
         return
     end
     local message = string.format("Kill %s (pid %d) and close its pane?", row.label, fg.pid)
     prompt.confirm(self, title, message, function()
         if stop(self, row, fg.pid) then
-            remotes.perform(self, nil, close)
+            remotes.perform(self, nil, title, close)
         end
     end)
 end

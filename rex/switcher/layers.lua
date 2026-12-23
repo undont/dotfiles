@@ -1,10 +1,9 @@
 -- the floating layers the plugin's blocks open in, and the key + action helper
 
+local constants = require("switcher.constants")
 local hosts = require("switcher.hosts")
 
 local M = {}
-
-M.PICKER_LABEL = "picker"
 
 ---@param key string
 ---@param name string
@@ -25,13 +24,13 @@ function M.active_window()
 end
 
 function M.is_picker(block_id)
-    return rex.session.describe_block({ block_id = block_id }).block.label == M.PICKER_LABEL
+    return rex.session.describe_block({ block_id = block_id }).block.label == constants.PICKER_LABEL
 end
 
 -- one of the switcher plugin's blocks in a floating layer. it runs on the
 -- session's host, which knows the app by its own id
 ---@param ctx rex.Context
----@param block string its name after com.dotfiles.switcher.
+---@param block string its name after the plugin's
 ---@param bounds number[]
 ---@param options? table added to what every block takes: client, session, window and block
 ---@return table? layer nil over a picker
@@ -48,11 +47,11 @@ function M.open_block(ctx, block, bounds, options)
     for name, value in pairs(options or {}) do
         all[name] = value
     end
-    local flavor = "com.dotfiles.switcher." .. block
+    local flavor = constants.PLUGIN .. "." .. block
     local layer, err = rex.session.new_layer({
         bounds = bounds,
         focus = true,
-        layout = rex.layout.block({ flavor = flavor, label = M.PICKER_LABEL, options = all }),
+        layout = rex.layout.block({ flavor = flavor, label = constants.PICKER_LABEL, options = all }),
     })
     if not layer then
         rex.log("warn", flavor .. ": " .. tostring(err))

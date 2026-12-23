@@ -1,10 +1,10 @@
 -- the agent view: every pane running a coding agent, with the state it reports
 
 local frames = require("switcher.ui.frames")
-local listing = require("switcher.listing")
 local logo = require("switcher.ui.logo")
 local programs = require("switcher.programs")
 local prompt = require("switcher.ui.prompt")
+local rows = require("switcher.rows.agents")
 
 local style = rex.tui.style
 local GLYPHS = {
@@ -27,7 +27,7 @@ end
 
 local function new(self, row)
     local items = {}
-    for _, name in ipairs(listing.AGENTS) do
+    for _, name in ipairs(rows.PROGRAMS) do
         table.insert(items, { id = name, text = name })
     end
     prompt.choose(self, row and row.host and "New agent on " .. row.host or "New agent", items, function(program)
@@ -38,11 +38,12 @@ end
 return {
     -- the selected row's agent
     art = function(colours, row)
-        return logo.program(row and row.label or listing.AGENTS[1], colours)
+        return logo.program(row and row.label or rows.PROGRAMS[1], colours)
     end,
     art_height = 3,
     legend = LEGEND,
     name = "agents",
+    list = rows.list,
     columns = { { width = 1 }, { max_width = 24 }, { max_width = 10 }, {}, { max_width = 6 } },
     cells = function(row)
         return { STATES[row.state] or " ", row.place, frames.DIM(row.label), row.title, frames.DIM(row.age) }

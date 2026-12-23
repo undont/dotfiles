@@ -4,15 +4,17 @@
 -- changes carry tab and pane focus
 -- it also keeps the tab history init.lua steps back and forward through, one
 -- history across hosts: the machine running the app runs one of these per
--- server, all writing its own cache (start_recent in switcher/hosts/init.lua)
+-- server, all writing its own cache (start_watcher in init.lua)
 -- run with: rex [-S HOST] do --all watcher.lua [host=HOST]
 
-local config = os.getenv("HOME") .. "/.config/rex"
-package.path = config .. "/?.lua;" .. package.path
-local common = require("switcher.common")
+local dir = rex.fs.script_dir()
+package.path = dir:gsub("/history$", "") .. "/?.lua;" .. package.path
 local history = require("history.jumplist")
+local constants = require("switcher.constants")
+local files = require("switcher.files")
+local server = require("switcher.server")
 
-local cache = common.CACHE
+local cache = constants.CACHE
 -- the server this watcher listens to: "" for the home server, else its rex
 -- hosts label. only the home server's visits feed the pickers' recent order
 local host = rex.args.host and tostring(rex.args.host) or ""
@@ -35,20 +37,7 @@ local nav_current = cache .. "/nav/current"
 local nav_jumps = cache .. "/nav/jumps"
 -- how long after a init.lua jump its events can still arrive
 local JUMP_SECONDS = 2
-rex.exec({ "mkdir", "-p", cache .. "/nav" })
-
-local function read_lines(path)
-    local lines = {}
-    local f = io.open(path, "r")
-    if not f then
-        return lines
-    end
-    for line in f:lines() do
-        table.insert(lines, line)
-    end
-    f:close()
-    return lines
-end
+rex.fs.mkdir(cache .. "/nav")
 
 -- the last jump whose tab has shown; a different tab after that is a visit
 local shown_jump = ""
@@ -60,7 +49,7 @@ local shown_jump = ""
 local function jump_pending(tab)
     local session = tab:match("^[^\t]*\t[^\t]*\t")
     local latest, involved = "", false
-    for _, jump in ipairs(read_lines(nav_jumps)) do
+    for _, jump in ipairs(files.read_lines(nav_jumps)) do
         local time = tonumber(jump:match("^%d+"))
         if time and os.time() - time <= JUMP_SECONDS then
             latest = jump
@@ -81,15 +70,14 @@ end
 -- init.lua jump landed on. the history is shared with the other hosts'
 -- watchers, so it's the only record of where you are
 local function nav_visit(tab)
-    local lines = read_lines(nav_history)
-    local position = tonumber(common.read_file(nav_position)) or 0
+    local lines = files.read_lines(nav_history)
+    local position = tonumber((rex.fs.read(nav_position))) or 0
     if not history.visit(lines, position, tab) then
         return
     end
     -- another host's watcher writes the same file, so it's replaced whole
-    common.write_file(nav_history .. ".tmp", table.concat(lines, "\n") .. "\n")
-    os.rename(nav_history .. ".tmp", nav_history)
-    common.write_file(nav_position, "0")
+    files.replace(nav_history, table.concat(lines, "\n") .. "\n")
+    files.write(nav_position, "0")
 end
 
 -- rewrite this host's history entries: fn gets an entry's session and window
@@ -99,8 +87,8 @@ end
 -- that entry goes
 ---@param fn fun(session: string, window: string): string?
 local function nav_edit(fn)
-    local lines = read_lines(nav_history)
-    local position = tonumber(common.read_file(nav_position)) or 0
+    local lines = files.read_lines(nav_history)
+    local position = tonumber((rex.fs.read(nav_position))) or 0
     local kept, newer = {}, 0
     for i, line in ipairs(lines) do
         local entry_host, session, window = line:match("^([^\t]*)\t([^\t]*)\t(.*)$")
@@ -120,21 +108,20 @@ local function nav_edit(fn)
         return
     end
     -- another host's watcher writes the same file, so it's replaced whole
-    common.write_file(nav_history .. ".tmp", table.concat(kept, "\n") .. "\n")
-    os.rename(nav_history .. ".tmp", nav_history)
-    common.write_file(nav_position, tostring(newer))
+    files.replace(nav_history, table.concat(kept, "\n") .. "\n")
+    files.write(nav_position, tostring(newer))
 end
 
 -- each open window's session, or nil when a lookup fails, so a
 -- failed lookup drops nothing
 local function open_windows()
-    local ok, sessions = pcall(common.sessions)
+    local ok, sessions = pcall(server.sessions, rex)
     if not ok or not sessions then
         return nil
     end
     local open = {}
     for _, session in ipairs(sessions) do
-        local viewed, view = pcall(common.view, session.session_id)
+        local viewed, view = pcall(server.attach, rex, session.session_id)
         if not viewed or not view then
             return nil
         end
@@ -150,22 +137,20 @@ end
 ---@param open table<string, string>?
 local function compact(open)
     local lines, latest = {}, {}
-    for _, line in ipairs(read_lines(log_path)) do
+    for _, line in ipairs(files.read_lines(log_path)) do
         local window = line:match("^[^\t]*\t([^\t]*)")
         if not open or open[window] then
             table.insert(lines, line)
             latest[line] = #lines
         end
     end
-    local tmp = log_path .. ".tmp"
-    local out = assert(io.open(tmp, "w"))
+    local kept = {}
     for i, line in ipairs(lines) do
         if latest[line] == i then
-            out:write(line, "\n")
+            table.insert(kept, line .. "\n")
         end
     end
-    out:close()
-    os.rename(tmp, log_path)
+    files.replace(log_path, table.concat(kept))
     appended = 0
 end
 
@@ -183,7 +168,7 @@ local function focus_of(session)
         if win.window_id == view.active_window_id then
             for _, layer in ipairs(win.layers) do
                 for _, block in ipairs(layer.blocks) do
-                    if block.block_id == win.focused_block_id and block.label == "picker" then
+                    if block.block_id == win.focused_block_id and block.label == constants.PICKER_LABEL then
                         return nil, nil
                     end
                 end
@@ -208,7 +193,7 @@ local function record(session)
             settling = true
             rex.after(JUMP_SECONDS + 1, function()
                 settling = false
-                local shown_host, shown = (common.read_file(nav_current) or ""):match("^([^\t]*)\t(.*)$")
+                local shown_host, shown = (rex.fs.read(nav_current) or ""):match("^([^\t]*)\t(.*)$")
                 if shown_host == host then
                     record(shown)
                 end
@@ -224,7 +209,7 @@ local function record(session)
     last_entry = entry
     if block then
         -- the records are on the pane's own host
-        rex.call("client.action", { action = "clear_finished_processes", args = { block = block } })
+        rex.call("client.action", { action = "switcher_clear_finished_processes", args = { block = block } })
     end
     if host ~= "" then
         return
@@ -247,12 +232,12 @@ local function session_shown(session)
     -- unless another host's session was shown in between
     local now = os.time()
     local current = host .. "\t" .. session
-    local still_shown = common.read_file(nav_current) == current
+    local still_shown = rex.fs.read(nav_current) == current
     if still_shown and session == last_session and now - last_seen < 2 then
         return
     end
     last_session, last_seen = session, now
-    common.write_file(nav_current, current)
+    files.write(nav_current, current)
     record(session)
 end
 
@@ -308,7 +293,7 @@ end)
 -- tab and pane focus changes; only for the session on screen, on whichever
 -- host, since any session's view changes when something in it does, seen or not
 rex.on("session_view_changed", function(_, ev)
-    if common.read_file(nav_current) == host .. "\t" .. ev.session_id then
+    if rex.fs.read(nav_current) == host .. "\t" .. ev.session_id then
         record(ev.session_id)
     end
 end)
@@ -317,7 +302,7 @@ end)
 -- checks again every SUPERVISE_SECONDS: one for a host that doesn't answer
 -- exits, and comes back once the host does
 local SUPERVISE_SECONDS = 30
-local SELF = os.getenv("HOME") .. "/.config/rex/history/watcher.lua"
+local SELF = dir .. "/watcher.lua"
 
 local function supervise()
     for _, label in ipairs(rex.servers()) do

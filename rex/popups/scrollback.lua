@@ -1,17 +1,18 @@
 -- a list of the URLs or file paths in the scrollback of the pane it was opened
 -- over, newest first. init.lua opens it in a floating layer
 
-local common = require("switcher.common")
+local constants = require("switcher.constants")
 local focus = require("switcher.focus")
 local picklist = require("popups.picklist")
 local prompt = require("switcher.ui.prompt")
+local server = require("switcher.server")
 local theme = require("switcher.theme")
 
 local COPIED_SECONDS = 0.6
 
 -- runs on the pane's host and opens the url on the app's, forwarding a localhost one
 local function open(self, url)
-    local result, err = rex.exec({ common.REX_BIN, "-C", self.options.client, "open", url })
+    local result, err = rex.exec({ constants.REX_BIN, "-C", self.options.client, "open", url })
     if result and result.ok then
         focus.back(self)
     else
@@ -48,7 +49,7 @@ end
 local OPEN, COPY = with_text(open), with_text(copy)
 
 ---@class scrollback.Kind
----@field find fun(session_id: string, block_id: string): string[]
+---@field find fun(lines: string[]): string[] newest first
 ---@field none string
 ---@field keys table<string, fun(self: table, item: picklist.Item)>
 ---@field hints { key: string, label: string }[]
@@ -68,6 +69,19 @@ local KINDS = {
         hints = { { key = "y/space/enter", label = "copy" } },
     },
 }
+
+-- the pane's screen and scrollback, unwrapped
+---@param pane { session: string, block: string }
+---@return string[]
+local function scrollback(pane)
+    server.attach(rex, pane.session)
+    local result = server.terminal(rex, pane.session, pane.block, "format", { format = "text", unwrap = true })
+    local lines = {}
+    for line in ((result and result.content or "") .. "\n"):gmatch("([^\n]*)\n") do
+        table.insert(lines, line)
+    end
+    return lines
+end
 
 local function handle_key(self, ev)
     local cache = self.cache
@@ -108,7 +122,7 @@ local function draw(self, frame)
 end
 
 rex.block_type({
-    name = "com.dotfiles.switcher.scrollback",
+    name = constants.PLUGIN .. ".scrollback",
     title = "Scrollback",
     options = {
         client = "string",
@@ -123,7 +137,7 @@ rex.block_type({
         self.cache.colours = theme.read()
         picklist.create(self)
         local items = {}
-        for _, text in ipairs(kind.find(self.options.session, self.options.block)) do
+        for _, text in ipairs(kind.find(scrollback(self.options))) do
             table.insert(items, { text = text })
         end
         picklist.set(self, items)

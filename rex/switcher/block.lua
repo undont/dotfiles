@@ -7,9 +7,9 @@ require("popups.launchers")
 require("popups.scrollback")
 require("popups.themes")
 local ansi = require("switcher.ui.ansi")
+local constants = require("switcher.constants")
 local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
-local listing = require("switcher.listing")
 local preview = require("switcher.ui.preview")
 local prompt = require("switcher.ui.prompt")
 local remotes = require("switcher.hosts.remotes")
@@ -31,7 +31,8 @@ local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
 ---@field run fun(self: table, row: switcher.Row?)
 
 ---@class switcher.View
----@field name "sessions"|"tabs"|"agents"|"nvim"|"processes" its listing.lua function
+---@field name "sessions"|"tabs"|"agents"|"nvim"|"processes"
+---@field list fun(ctx: rows.Context): switcher.Row[]
 ---@field art fun(colours: theme.Colours, row: switcher.Row?): string[]
 ---@field art_height integer the art's rows; one line more reaches into the blank row above
 ---@field legend? table[] spans
@@ -57,8 +58,6 @@ local function selected_row(self)
     return self.cache.shown[self.cache.selected]
 end
 
-local THIS_MACHINE = "this mac"
-
 -- every host's rows: the machine running the app first, as in rex's own switcher,
 -- then this server's, then the rest
 local function merge_rows(self)
@@ -70,12 +69,12 @@ local function merge_rows(self)
         end
     end
     local hosts = self.options.hosts or {}
-    if hosts[1] == THIS_MACHINE then
-        add(remotes.rows(self, THIS_MACHINE))
+    if hosts[1] == constants.THIS_MACHINE then
+        add(remotes.rows(self, constants.THIS_MACHINE))
     end
     add(cache.home_rows)
     for _, host in ipairs(hosts) do
-        if host ~= THIS_MACHINE then
+        if host ~= constants.THIS_MACHINE then
             add(remotes.rows(self, host))
         end
     end
@@ -129,7 +128,7 @@ end
 local function refresh_list(self)
     local cache, options = self.cache, self.options
     local revision = cache.revision
-    local rows = listing[VIEWS[cache.view].name]({
+    local rows = VIEWS[cache.view].list({
         server = rex,
         switcher = self.id,
         origin_session = options.session,
@@ -327,7 +326,7 @@ local LAPTOP, SERVER = "\243\176\140\162", "\243\176\146\139"
 ---@param host string
 ---@return string
 local function host_header(host)
-    return (host == THIS_MACHINE and LAPTOP or SERVER) .. "  " .. host
+    return (host == constants.THIS_MACHINE and LAPTOP or SERVER) .. "  " .. host
 end
 
 -- the list, under a header per host when any row is from another one
@@ -349,7 +348,7 @@ local function draw_list(self, frame)
                 table.insert(items, blank)
             end
             table.insert(items, blank)
-            headers[#items] = host_header(row.host or self.options.host or THIS_MACHINE)
+            headers[#items] = host_header(row.host or self.options.host or constants.THIS_MACHINE)
         end
         local marker = i == cache.selected and frames.ACCENT or gutter
         table.insert(items, { marker("▌"), unpack(view.cells(row)) })
@@ -477,7 +476,7 @@ local function sync(self, report)
 end
 
 rex.block_type({
-    name = "com.dotfiles.switcher.switcher",
+    name = constants.PLUGIN .. ".switcher",
     title = "Switcher",
     options = {
         client = "string",

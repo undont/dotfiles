@@ -1,8 +1,8 @@
 -- the screens a preview shows, as plain data: one pane, or a whole tab's.
 -- hub.lua reads another host's with this, so no rex.tui here
 
-local common = require("switcher.common")
-local terminal = require("switcher.terminal")
+local constants = require("switcher.constants")
+local servers = require("switcher.server")
 
 local M = {}
 
@@ -42,14 +42,14 @@ local function window_boxes(window)
     local boxes = {}
     for _, layer in ipairs(window.layers) do
         each_block(layer, function(block, rect)
-            if block.label == "picker" then
+            if block.label == constants.PICKER_LABEL then
                 return
             end
             table.insert(boxes, {
                 block = block.block_id,
                 rect = rect,
                 label = block.label,
-                is_terminal = block.creator_name == common.TERMINAL,
+                is_terminal = block.creator_name == constants.TERMINAL,
                 minimized = layer.state == "minimized",
             })
         end)
@@ -67,11 +67,11 @@ local function read_box(server, session_id, box)
         return
     end
     if box.minimized then
-        local title = terminal(server, session_id, box.block, "title")
+        local title = servers.terminal(server, session_id, box.block, "title")
         box.title = title and title.title ~= "" and title.title or box.label
         return
     end
-    local result, err = terminal(server, session_id, box.block, "format", {
+    local result, err = servers.terminal(server, session_id, box.block, "format", {
         format = "vt",
         trim = true,
         area = { from = { tag = "active", x = 0, y = 0 } },

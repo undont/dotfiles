@@ -1,7 +1,5 @@
 -- the file paths in a pane's scrollback for the path list, newest first
 
-local common = require("switcher.common")
-
 local M = {}
 
 local function clean(token)
@@ -37,9 +35,9 @@ local function classify(token)
     return "maybe"
 end
 
+---@param lines string[]
 ---@return string[]
-function M.find(session_id, block_id)
-    local lines = common.text_lines(session_id, block_id)
+function M.find(lines)
     local found, seen, maybe = {}, {}, {}
     for i = #lines, 1, -1 do
         for token in lines[i]:gmatch("%S+") do

@@ -1,7 +1,8 @@
 -- each host's last rows, kept in a file so the switcher has something to show
 -- while hub.lua connects. the file is on the switcher's own machine
 
-local common = require("switcher.common")
+local constants = require("switcher.constants")
+local files = require("switcher.files")
 
 local M = {}
 
@@ -9,7 +10,7 @@ local M = {}
 ---@param view string
 ---@return string
 local function path(host, view)
-    return string.format("%s/switcher-%s-%s.json", common.CACHE, host:gsub("[^%w._-]", "_"), view)
+    return string.format("%s/switcher-%s-%s.json", constants.CACHE, host:gsub("[^%w._-]", "_"), view)
 end
 
 ---@param host string
@@ -17,16 +18,8 @@ end
 ---@param rows switcher.Row[]
 function M.write(host, view, rows)
     local file, text = path(host, view), rex.json.encode(rows)
-    if common.read_file(file) == text then
-        return
-    end
-    local tmp = file .. ".tmp"
-    common.write_file(tmp, text)
-    if not os.rename(tmp, file) then
-        -- the first write on a machine without the cache directory
-        rex.exec({ "mkdir", "-p", common.CACHE })
-        common.write_file(tmp, text)
-        os.rename(tmp, file)
+    if rex.fs.read(file) ~= text then
+        files.replace(file, text)
     end
 end
 
@@ -34,7 +27,7 @@ end
 ---@param view string
 ---@return switcher.Row[]
 function M.read(host, view)
-    local text = common.read_file(path(host, view))
+    local text = rex.fs.read(path(host, view))
     return text and rex.json.decode(text) or {}
 end
 

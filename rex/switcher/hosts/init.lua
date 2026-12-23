@@ -1,15 +1,9 @@
--- running rex against a host: the app's rex binary, background `rex do` runs
--- on the session's host, the history watcher, and the app's client label
+-- the app and its other hosts, for an action: calls to a host's server, showing a
+-- session there, and the hubs an open switcher reads them through
 
-local common = require("switcher.common")
+local constants = require("switcher.constants")
 
 local M = {}
-
--- the machine running the app, where other hosts go by their label
-M.THIS_MACHINE = "this mac"
-
-local config = os.getenv("HOME") .. "/.config/rex/"
-local rex_bin = common.REX_BIN
 
 -- the label the app gave its client, which names the same app on every host
 ---@param client_id string
@@ -40,7 +34,7 @@ function M.call(ctx, host, method, args)
         return rex.call(method, args)
     end
     local json = next(args) and rex.json.encode(args) or "{}"
-    local result, err = rex.exec({ rex_bin, "--timeout", "3s", "api", "call", method, json })
+    local result, err = rex.exec({ constants.REX_BIN, "--timeout", "3s", "api", "call", method, json })
     if not result then
         return nil, err
     end
@@ -91,32 +85,13 @@ function M.show_session(ctx, host, session_id, window_id)
     end
 end
 
--- run a script in do/ in the background, against the session's host when it isn't
--- this one. the server's PATH has no rex, so it's called by its installed path
----@param script string
----@param args string[] KEY=VALUE
----@param server? string ctx.server
-function M.run_do(script, args, server)
-    local command = { rex_bin, "--timeout", "3s" }
-    if server then
-        table.insert(command, "-S")
-        table.insert(command, server)
-    end
-    table.insert(command, "do")
-    table.insert(command, config .. "do/" .. script)
-    for _, arg in ipairs(args) do
-        table.insert(command, arg)
-    end
-    rex.exec.start(common.login_command(command), { detach = true })
-end
-
 -- the hosts the app is connected to besides the session's own, this machine first
 ---@param ctx rex.Context
 ---@return string[]
 function M.others(ctx)
     local labels = {}
     if ctx.server then
-        table.insert(labels, M.THIS_MACHINE)
+        table.insert(labels, constants.THIS_MACHINE)
     end
     for _, label in ipairs(rex.servers()) do
         if label ~= ctx.server then
@@ -133,50 +108,17 @@ end
 function M.start_hubs(ctx, labels, block_id)
     for _, label in ipairs(labels) do
         rex.exec.start({
-            rex_bin,
+            constants.REX_BIN,
             "do",
             "--all",
-            config .. "switcher/hosts/hub.lua",
+            constants.ROOT .. "/switcher/hosts/hub.lua",
             "host=" .. label,
-            "seat=" .. (ctx.server or M.THIS_MACHINE),
+            "seat=" .. (ctx.server or constants.THIS_MACHINE),
             "session=" .. ctx.session_id,
             "block=" .. block_id,
             "client=" .. ctx.client_id,
         }, { detach = true, stdout = false, stderr = false })
     end
-end
-
--- copy to this machine for a scrollback list on the session's host
----@param ctx rex.Context
----@param block_id string the list's
-function M.start_copies(ctx, block_id)
-    rex.exec.start({
-        rex_bin,
-        "do",
-        config .. "popups/copies.lua",
-        "host=" .. ctx.server,
-        "session=" .. ctx.session_id,
-        "block=" .. block_id,
-    }, { detach = true, stdout = false, stderr = false })
-end
-
--- start the history watcher unless one is running, so a config reload
--- doesn't start a second; it starts the other hosts' watchers itself, since
--- rex.servers() is empty while the config loads. only on the machine running
--- the app, which keeps the history. rex's own path has a space in it, so the
--- match is on the arguments
-function M.start_recent()
-    if not common.HAS_APP then
-        return
-    end
-    local running = rex.exec({ "/usr/bin/pgrep", "-f", "do --all .*/rex/history/watcher\\.lua rex=" })
-    if running and running.ok then
-        return
-    end
-    rex.exec.start(
-        { rex_bin, "do", "--all", config .. "history/watcher.lua", "rex=" .. rex_bin },
-        { detach = true, stdout = false, stderr = false }
-    )
 end
 
 return M
