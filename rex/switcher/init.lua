@@ -77,13 +77,6 @@ local function enabled_views(views)
 end
 
 ---@param ctx rex.Context
----@return boolean
-local function in_switcher(ctx)
-    local pressed = layers.pressed_block(ctx)
-    return pressed ~= nil and pressed.creator_name == constants.PLUGIN
-end
-
----@param ctx rex.Context
 ---@param view string
 local function show_or_close(ctx, view)
     local shown, err = rex.call("block.method", {
@@ -99,12 +92,13 @@ local function show_or_close(ctx, view)
 end
 
 ---@param ctx rex.Context
+---@param window rex.Window
 ---@param view string the one it starts on
 ---@param names string[]
 ---@param colours? fun(): switcher.Colours
-local function open(ctx, view, names, colours)
+local function open(ctx, window, view, names, colours)
     local others = hosts.others(ctx)
-    local layer = layers.open_block(ctx, constants.PLUGIN .. ".switcher", BOUNDS, {
+    local layer = layers.open_in(ctx, window, constants.PLUGIN .. ".switcher", BOUNDS, {
         view = view,
         views = names,
         host = ctx.server or constants.THIS_MACHINE,
@@ -123,10 +117,14 @@ function M.setup(config)
     for i, view in ipairs(enabled_views(config.views or all_views())) do
         names[i] = view.name
         layers.action(view.key, view.action, view.title, function(ctx)
-            if in_switcher(ctx) then
+            local pressed, window = layers.pressed_block(ctx)
+            if not pressed or not window then
+                return
+            end
+            if pressed.creator_name == constants.PLUGIN then
                 show_or_close(ctx, view.name)
-            else
-                open(ctx, view.name, names, config.colours)
+            elseif pressed.label ~= constants.PICKER_LABEL then
+                open(ctx, window, view.name, names, config.colours)
             end
         end)
         if view.name == "processes" then

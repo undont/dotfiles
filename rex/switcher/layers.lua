@@ -44,15 +44,12 @@ end
 -- a block in a floating layer. it runs on the
 -- session's host, which knows the app by its own id
 ---@param ctx rex.Context
+---@param window rex.Window
 ---@param flavor string
 ---@param bounds number[]
 ---@param options? table added to what every block takes: client, session, window and block
----@return table? layer nil over a picker
-function M.open_block(ctx, flavor, bounds, options)
-    local pressed, window = M.pressed_block(ctx)
-    if not pressed or not window or pressed.label == constants.PICKER_LABEL then
-        return
-    end
+---@return table? layer
+function M.open_in(ctx, window, flavor, bounds, options)
     local all = {
         client = ctx.server and hosts.app_on(ctx, ctx.server) or ctx.client_id,
         session = ctx.session_id,
@@ -71,6 +68,19 @@ function M.open_block(ctx, flavor, bounds, options)
         rex.log("warn", flavor .. ": " .. tostring(err))
     end
     return layer
+end
+
+-- open_in the window the key was pressed in, or nothing over a picker
+---@param ctx rex.Context
+---@param flavor string
+---@param bounds number[]
+---@param options? table
+---@return table? layer
+function M.open_block(ctx, flavor, bounds, options)
+    local pressed, window = M.pressed_block(ctx)
+    if pressed and window and pressed.label ~= constants.PICKER_LABEL then
+        return M.open_in(ctx, window, flavor, bounds, options)
+    end
 end
 
 return M
