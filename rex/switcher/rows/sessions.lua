@@ -5,7 +5,7 @@ local shared = require("switcher.rows.shared")
 
 local M = {}
 
--- the tab a session's row previews: the one h/l stepped to, else its current one
+-- the tab a session's row previews: the one [/] stepped to, else its current one
 ---@param ctx rows.Context
 ---@param view rex.View
 ---@return integer?

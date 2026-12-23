@@ -213,6 +213,10 @@ open_with switch_session
 opened=$picker
 key down
 assert_success "it opens on its key's view" comes_on sessions
+key l
+assert_success "l goes to the next view" comes_on tabs
+key h
+assert_success "and h back" comes_on sessions
 press switch_agent
 assert_success "another view's key switches to it" comes_on agents
 press switch_tab
@@ -237,6 +241,12 @@ section "another host"
 open_switcher sessions
 start_hub
 assert_success "its sessions are listed" comes_up gamma
+key g
+first=$(selected)
+key shift+]
+assert_success "} goes to its first one" grep -qE "^(gamma|delta)$" <<<"$(selected)"
+key shift+[
+assert_equals "and { back to this host's" "$first" "$(selected)"
 key /
 typed "delta there"
 key esc

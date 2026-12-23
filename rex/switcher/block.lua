@@ -146,6 +146,24 @@ local function select_index(self, index)
     refresh_preview(self)
 end
 
+-- to the first row of the previous or next host
+---@param step integer
+local function step_host(self, step)
+    local cache = self.cache
+    local starts, current = {}, 0
+    for i, row in ipairs(cache.shown) do
+        if i == 1 or row.host ~= cache.shown[i - 1].host then
+            table.insert(starts, i)
+        end
+        if i == cache.selected then
+            current = #starts
+        end
+    end
+    if #starts > 1 then
+        select_index(self, starts[frames.wrapped(current + step, #starts)])
+    end
+end
+
 -- the row for where the switcher was opened, else its host's first
 ---@param self table
 ---@return integer
@@ -241,12 +259,18 @@ local BROWSE = {
     ["shift+tab"] = function(self)
         show_view(self, self.cache.view - 1)
     end,
+    ["shift+["] = function(self)
+        step_host(self, -1)
+    end,
+    ["shift+]"] = function(self)
+        step_host(self, 1)
+    end,
     space = jump,
     q = focus.back,
     esc = clear_or_close,
 }
-BROWSE["]"] = BROWSE.tab
-BROWSE["["] = BROWSE["shift+tab"]
+BROWSE.l, BROWSE.right = BROWSE.tab, BROWSE.tab
+BROWSE.h, BROWSE.left = BROWSE["shift+tab"], BROWSE["shift+tab"]
 
 local function browse_key(self, ev)
     if BROWSE[ev.key] then
@@ -400,8 +424,11 @@ local function draw_footer(self, frame)
         { key = "j/k", label = "move" },
         { key = "space/enter", label = "jump" },
         { key = "/", label = "search" },
-        { key = "[/]", label = "view" },
+        { key = "h/l", label = "view" },
     }
+    if has_other_hosts(self.cache.rows) then
+        table.insert(hints, { key = "{/}", label = "host" })
+    end
     for _, binding in ipairs(self.cache.views[self.cache.view].keys) do
         if binding.label then
             table.insert(hints, { key = binding.hint or binding.key, label = binding.label })

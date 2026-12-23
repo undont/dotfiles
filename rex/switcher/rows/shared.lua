@@ -12,7 +12,7 @@ local M = {}
 ---@field origin_session string
 ---@field origin_block? string
 ---@field all_sessions? boolean
----@field stepped_tabs? table<string, string> session id to the window h/l stepped to
+---@field stepped_tabs? table<string, string> session id to the window [/] stepped to
 
 ---@class switcher.Row
 ---@field id string

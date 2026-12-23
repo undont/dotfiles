@@ -149,7 +149,7 @@ function M.receive(self, remote, report, view)
         return "close"
     elseif report.rows and report.revision == self.cache.revision then
         remote.rows, remote.sessions = report.rows, report.sessions or {}
-        -- a tab reached with h/l is only for this switcher
+        -- a tab reached with [/] is only for this switcher
         if next(self.cache.stepped_tabs) == nil and M.lists_others(self, view) then
             remembered.write(report.host, view, report.rows)
         end

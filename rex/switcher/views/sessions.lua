@@ -73,10 +73,8 @@ return {
         return { row.place, frames.DIM(position) }
     end,
     keys = {
-        { key = "h", hint = "h/l", label = "tab", needs_row = true, run = step_tab(-1) },
-        { key = "l", needs_row = true, run = step_tab(1) },
-        { key = "left", needs_row = true, run = step_tab(-1) },
-        { key = "right", needs_row = true, run = step_tab(1) },
+        { key = "[", hint = "[/]", label = "tab", needs_row = true, run = step_tab(-1) },
+        { key = "]", needs_row = true, run = step_tab(1) },
         { key = "n", label = "new", run = new },
         { key = "r", label = "rename", needs_row = true, run = rename },
         { key = "x", label = "kill", needs_row = true, run = kills.session },
