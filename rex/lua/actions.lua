@@ -1,7 +1,7 @@
 -- custom actions and their keys: duplicate tab, and the kill prompts
 
-local layers = require("layers")
-local hosts = require("hosts")
+local layers = require("switcher.layers")
+local hosts = require("switcher.hosts")
 local action = layers.action
 
 -- a copy of the current tab: layout, directories and scrollback
@@ -16,7 +16,7 @@ action("alt+shift+d", "duplicate_tab", "Duplicate Tab", function(ctx)
     }, ctx.server)
 end)
 
--- kills ask first (plugins/confirm.lua)
+-- kills ask first (popups/confirm.lua)
 local CONFIRM = { 0.35, 0.43, 0.3, 0.14 }
 
 ---@param kind "session"|"tab"

@@ -1,10 +1,10 @@
 -- keybindings migrated from tmux (prefix `) and ghostty, with rex's native closes.
--- the custom floats (pickers, y/n kills) are in lua/.
+-- the custom floats are in switcher/ and popups/
 -- ctrl+s and ctrl+o are zle widgets in ~/.zshrc
 
 local config_dir = os.getenv("HOME") .. "/.config/rex"
--- block plugins load as plugins.NAME, in an environment of their own
-package.path = config_dir .. "/lua/?.lua;" .. config_dir .. "/do/?.lua;" .. config_dir .. "/?.lua;" .. package.path
+-- block plugins load as FOLDER.NAME, in an environment of their own
+package.path = config_dir .. "/lua/?.lua;" .. config_dir .. "/?.lua;" .. config_dir .. "/?/init.lua;" .. package.path
 
 -- rex encodes modified enter as \e[27;<mod>;13~, which zsh leaks as text
 rex.bind("shift+enter", "com.superlogical.terminal.write", { data = "\27\r" })
@@ -67,15 +67,15 @@ rex.bind("copy/shift+m", "pane.copy_mode.move", { to = "line_end" })
 rex.bind("copy/u", "pane.copy_mode.move", { to = "half_page_up" })
 rex.bind("copy/d", "pane.copy_mode.move", { to = "half_page_down" })
 
-require("nav")
+require("history")
 require("actions")
 require("marks")
 require("app-actions")
 require("resume")
 local projects = require("projects")
-require("processes")
+require("switcher.processes.actions")
 require("switcher")
-require("lists")
+require("popups")
 
 local overrides = {}
 local local_path = os.getenv("HOME") .. "/.config/rex/local.lua"

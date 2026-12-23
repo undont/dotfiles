@@ -3,8 +3,8 @@
 -- or nil for the machine running this config
 
 local cache = require("cache")
-local hosts = require("hosts")
-local layers = require("layers")
+local hosts = require("switcher.hosts")
+local layers = require("switcher.layers")
 
 local M = {
     -- local.lua's project_dirs, set by init.lua: extra dirs offered as they are,

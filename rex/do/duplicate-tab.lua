@@ -2,9 +2,9 @@
 -- scrollback, and the copy becomes the active tab
 -- run with: rex do duplicate-tab.lua session=ID block=ID client=ID
 
-package.path = os.getenv("HOME") .. "/.config/rex/do/?.lua;" .. package.path
+package.path = os.getenv("HOME") .. "/.config/rex/?.lua;" .. package.path
 
-local common = require("common")
+local common = require("switcher.common")
 
 local session, block = tostring(rex.args.session), tostring(rex.args.block)
 
