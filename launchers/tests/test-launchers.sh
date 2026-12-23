@@ -165,7 +165,8 @@ else
     pass "launchers/list.sh avoids temp-dir churn"
 fi
 
-if grep -q 'launcher_field "\$USER_LAUNCHERS" description' "$LIST_LAUNCHERS" &&
+if grep -q 'launchers_in_order' "$LIST_LAUNCHERS" &&
+    grep -q 'launcher_field "\$USER_LAUNCHERS" session instance description' "$DOTFILES_ROOT/launchers/lib/data.sh" &&
     grep -q '"\${files\[@\]}"' "$DOTFILES_ROOT/launchers/lib/data.sh"; then
     pass "launchers/list.sh reads every description in one yq run (launcher_field)"
 else
@@ -404,11 +405,11 @@ section "launchers/new.sh: Name Validation"
 
 nl_content=$(cat "$NEW_LAUNCHER")
 
-# sanitise_launcher_name lives in tmux/scripts/_lib/common.sh
-COMMON_LIB="$DOTFILES_ROOT/tmux/scripts/_lib/common.sh"
-common_lib_content=$(cat "$COMMON_LIB")
+# sanitise_launcher_name lives in scripts/_lib/picker.sh
+PICKER_LIB="$DOTFILES_ROOT/scripts/_lib/picker.sh"
+picker_lib_content=$(cat "$PICKER_LIB")
 
-# launchers/new.sh should call sanitise_launcher_name (from common.sh)
+# launchers/new.sh should call sanitise_launcher_name (from picker.sh)
 if [[ "$nl_content" == *"sanitise_launcher_name"* ]]; then
     pass "calls sanitise_launcher_name from shared library"
 else
@@ -416,35 +417,35 @@ else
 fi
 
 # should sanitise special characters
-if [[ "$common_lib_content" == *"tr -c '[:alnum:]_.-' '-'"* ]] || [[ "$common_lib_content" == *"tr -c '[:alnum:]_-' '-'"* ]]; then
+if [[ "$picker_lib_content" == *"tr -c '[:alnum:]_.-' '-'"* ]] || [[ "$picker_lib_content" == *"tr -c '[:alnum:]_-' '-'"* ]]; then
     pass "sanitises special characters in launcher names"
 else
     fail "should sanitise special characters in launcher names"
 fi
 
 # should lowercase names
-if [[ "$common_lib_content" == *"tr '[:upper:]' '[:lower:]'"* ]]; then
+if [[ "$picker_lib_content" == *"tr '[:upper:]' '[:lower:]'"* ]]; then
     pass "lowercases launcher names"
 else
     fail "should lowercase launcher names"
 fi
 
 # should strip leading dots/dashes
-if [[ "$common_lib_content" == *'strip leading dots/dashes'* ]] || [[ "$common_lib_content" == *'%%[[:alnum:]_]'* ]]; then
+if [[ "$picker_lib_content" == *'strip leading dots/dashes'* ]] || [[ "$picker_lib_content" == *'%%[[:alnum:]_]'* ]]; then
     pass "strips leading dots/dashes from names"
 else
     fail "should strip leading dots/dashes from names"
 fi
 
 # should enforce length limit
-if [[ "$common_lib_content" == *':0:64'* ]] || [[ "$common_lib_content" == *'{name:0:64}'* ]]; then
+if [[ "$picker_lib_content" == *':0:64'* ]] || [[ "$picker_lib_content" == *'{name:0:64}'* ]]; then
     pass "enforces 64-character name length limit"
 else
     fail "should enforce 64-character name length limit"
 fi
 
 # should block shell reserved words
-if [[ "$common_lib_content" == *"test|cd|ls"* ]] || [[ "$common_lib_content" == *"test | cd | ls"* ]]; then
+if [[ "$picker_lib_content" == *"test|cd|ls"* ]] || [[ "$picker_lib_content" == *"test | cd | ls"* ]]; then
     pass "blocks shell reserved words as launcher names"
 else
     fail "should block shell reserved words (test, cd, ls, etc.)"
@@ -835,24 +836,22 @@ fi
 
 section "Shared Library: Launcher Path Constants"
 
-common_content=$(cat "$DOTFILES_ROOT/tmux/scripts/_lib/common.sh")
-
-if [[ "$common_content" == *"USER_LAUNCHERS="* ]]; then
-    pass "common.sh defines USER_LAUNCHERS constant"
+if [[ "$picker_lib_content" == *"USER_LAUNCHERS="* ]]; then
+    pass "picker.sh defines USER_LAUNCHERS constant"
 else
-    fail "common.sh should define USER_LAUNCHERS constant"
+    fail "picker.sh should define USER_LAUNCHERS constant"
 fi
 
-if [[ "$common_content" == *"DOTFILES_LAUNCHERS="* ]]; then
-    pass "common.sh defines DOTFILES_LAUNCHERS constant"
+if [[ "$picker_lib_content" == *"DOTFILES_LAUNCHERS="* ]]; then
+    pass "picker.sh defines DOTFILES_LAUNCHERS constant"
 else
-    fail "common.sh should define DOTFILES_LAUNCHERS constant"
+    fail "picker.sh should define DOTFILES_LAUNCHERS constant"
 fi
 
-if [[ "$common_content" == *"require_fzf()"* ]]; then
-    pass "common.sh defines require_fzf helper"
+if [[ "$picker_lib_content" == *"require_fzf()"* ]]; then
+    pass "picker.sh defines require_fzf helper"
 else
-    fail "common.sh should define require_fzf helper"
+    fail "picker.sh should define require_fzf helper"
 fi
 
 section "Shared Library: list_project_dirs"
@@ -864,8 +863,8 @@ pd_root="$(cd "$pd_root" && pwd -P)"
 mkdir -p "$pd_root/alpha" "$pd_root/beta"
 
 pd_output=$(
-    # shellcheck source=tmux/scripts/_lib/common.sh
-    source "$DOTFILES_ROOT/tmux/scripts/_lib/common.sh"
+    # shellcheck source=scripts/_lib/picker.sh
+    source "$DOTFILES_ROOT/scripts/_lib/picker.sh"
     # stand-in for fd, emitting its trailing-slash format
     # shellcheck disable=SC2329  # Called by list_project_dirs via command -v
     fd() { printf '%s/\n' "${!#}/alpha" "${!#}/beta"; }

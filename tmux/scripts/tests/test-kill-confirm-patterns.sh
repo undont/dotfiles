@@ -11,10 +11,10 @@ LIB_DIR="$SCRIPTS_DIR/_lib"
 source "$SCRIPT_DIR/_test-helpers.sh"
 
 section "Standardized confirmation functions"
-if grep -q "^show_visual_confirm()" "$LIB_DIR/ui.sh"; then
-    pass "show_visual_confirm defined in ui.sh"
+if grep -q "^show_visual_confirm()" "$REPO_ROOT/scripts/_lib/picker.sh"; then
+    pass "show_visual_confirm defined in picker.sh"
 else
-    fail "show_visual_confirm not found in ui.sh"
+    fail "show_visual_confirm not found in picker.sh"
 fi
 
 if grep -q "^tmux_confirm_last_item()" "$LIB_DIR/ui.sh"; then

@@ -25,7 +25,8 @@ Repository (tracked in git):
   scripts/generate-theme           - CLI wrapper for the Lua generator (bash)
   scripts/theme-delete             - Remove generated themes
   scripts/theme-switch             - Apply themes to all tools
-  tmux/scripts/themes/reload-rex.sh - Import the active theme into the rex app
+  scripts/theme-list               - Themes in picker order, and favourites
+  scripts/reload-rex.sh            - Import the active theme into the rex app
 
 Generated (gitignored, created by `dotfiles theme generate`):
   themes/generated/*.theme         - Auto-generated themes from Ghostty

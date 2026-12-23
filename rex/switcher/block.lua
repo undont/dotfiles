@@ -1,0 +1,706 @@
+-- a block listing sessions, tabs, agents, nvims or processes beside a live preview of the
+-- selected one. init.lua opens it in a floating layer.
+-- rex refuses api calls made inside pcall here
+
+local ansi = require("switcher.ui.ansi")
+local constants = require("switcher.constants")
+local focus = require("switcher.focus")
+local frames = require("switcher.ui.frames")
+local preview = require("switcher.ui.preview")
+local prompt = require("switcher.ui.prompt")
+local remotes = require("switcher.hosts.remotes")
+local screens = require("switcher.screens")
+local search = require("switcher.ui.search")
+local server = require("switcher.server")
+
+local PREVIEW_SECONDS = 0.5
+local LIST_SECONDS = 2
+-- narrower than this, the preview goes below the list
+local SIDE_BY_SIDE_COLUMNS = 80
+-- the art and the legend are left out when the list would get smaller than this
+local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
+
+---@class switcher.Key
+---@field key string
+---@field hint? string shown in the footer in place of key
+---@field label? string left out of the footer when nil
+---@field needs_row? boolean
+---@field run fun(self: table, row: switcher.Row?)
+
+---@class switcher.View
+---@field name "sessions"|"tabs"|"agents"|"nvim"|"processes"
+---@field list fun(ctx: rows.Context): switcher.Row[]
+---@field starts_on "session"|"window"|"block" what a row shares with the pane the switcher opened over
+---@field art fun(colours: switcher.Colours, row: switcher.Row?): string[]
+---@field art_height integer the art's rows; one line more reaches into the blank row above
+---@field legend? table[] spans
+---@field columns table[]
+---@field cells fun(row: switcher.Row): table one per column
+---@field keys switcher.Key[]
+
+-- a dark grey of the terminal's extended palette
+local HIGHLIGHT = 236
+
+local DIM = frames.DIM
+local ACTIVE_VIEW = rex.tui.style({ fg = 4, bold = true })
+
+---@param self table
+---@return switcher.Row?
+local function selected_row(self)
+    return self.cache.shown[self.cache.selected]
+end
+
+-- every host's rows: the machine running the app first, as in rex's own switcher,
+-- then this server's, then the rest
+local function merge_rows(self)
+    local cache = self.cache
+    cache.rows = {}
+    local function add(rows)
+        for _, row in ipairs(rows) do
+            table.insert(cache.rows, row)
+        end
+    end
+    local hosts = self.options.hosts or {}
+    if hosts[1] == constants.THIS_MACHINE then
+        add(remotes.rows(self, constants.THIS_MACHINE))
+    end
+    add(cache.home_rows)
+    for _, host in ipairs(hosts) do
+        if host ~= constants.THIS_MACHINE then
+            add(remotes.rows(self, host))
+        end
+    end
+end
+
+-- the shown rows, keeping the selected one selected while it's still listed
+local function refilter(self)
+    local cache = self.cache
+    local current = selected_row(self)
+    local terms = search.parse(cache.query.text)
+    local previous = cache.selected
+    cache.shown = {}
+    cache.selected = nil
+    for _, row in ipairs(cache.rows) do
+        if search.matches(terms, row.text, row.host) then
+            table.insert(cache.shown, row)
+            if current and row.id == current.id then
+                cache.selected = #cache.shown
+            end
+        end
+    end
+    cache.selected = cache.selected or math.max(1, math.min(previous, #cache.shown))
+end
+
+---@param row switcher.Row
+---@return boolean
+local function is_split(row)
+    return #server.tiled_blocks(row.view) > 1
+end
+
+-- the pane previewed alone, or nil for the whole tab
+---@param row switcher.Row
+---@return string?
+local function shown_pane(self, row)
+    if not self.cache.pane_only or not is_split(row) then
+        return nil
+    end
+    if row.block then
+        return row.block
+    end
+    for _, pane in ipairs(server.terminals(row.view)) do
+        if pane.block == self.cache.stepped_pane then
+            return pane.block
+        end
+    end
+    return server.next_terminal(row.view, row.shown_block)
+end
+
+-- what t previews next: a pane, or nil for the whole tab
+---@param row switcher.Row
+---@return string?
+local function next_pane(self, row)
+    local shown = shown_pane(self, row)
+    if row.block then
+        return not shown and row.block or nil
+    end
+    return server.next_terminal(row.view, row.shown_block, shown)
+end
+
+-- what the preview shows, to tell a screen read for something else
+---@param row switcher.Row
+---@return string
+local function preview_key(self, row)
+    return table.concat({ row.id, row.window or "", shown_pane(self, row) or "" }, " ")
+end
+
+local function refresh_preview(self)
+    local cache = self.cache
+    local row = selected_row(self)
+    local key = row and preview_key(self, row)
+    if not row or row.host then
+        -- a hub reads another host's screens, so the last row's would stay up
+        if cache.previewed ~= key then
+            cache.preview, cache.previewed = {}, key
+        end
+        return
+    end
+    local pane = shown_pane(self, row)
+    local boxes = pane and screens.pane(rex, row.session, pane) or screens.tab(rex, row.session, row.view)
+    preview.parse(boxes)
+    -- the selection and the pane can change while the calls are in flight
+    local now = selected_row(self)
+    if now and preview_key(self, now) == key then
+        cache.preview, cache.previewed = boxes, key
+    end
+end
+
+---@param view switcher.View
+---@return switcher.Row[]
+local function home_rows(self, view)
+    local cache, options = self.cache, self.options
+    return view.list({
+        server = rex,
+        switcher = self.id,
+        origin_session = options.session,
+        origin_block = options.block,
+        all_sessions = cache.all_sessions,
+        stepped_tabs = cache.stepped_tabs,
+    })
+end
+
+local function refresh_list(self)
+    local cache = self.cache
+    local revision = cache.revision
+    local rows = home_rows(self, cache.views[cache.view])
+    if cache.revision == revision then
+        cache.home_rows = rows
+        remotes.drop_silent(self)
+        merge_rows(self)
+        refilter(self)
+    end
+end
+
+local function refresh(self)
+    refresh_list(self)
+    refresh_preview(self)
+end
+
+---@param index integer
+local function select_index(self, index)
+    self.cache.selected = frames.wrapped(index, #self.cache.shown)
+    self.cache.stepped_pane = nil
+    refresh_preview(self)
+end
+
+-- to the first row of the previous or next host
+---@param step integer
+local function step_host(self, step)
+    local cache = self.cache
+    local starts, current = {}, 0
+    for i, row in ipairs(cache.shown) do
+        if i == 1 or row.host ~= cache.shown[i - 1].host then
+            table.insert(starts, i)
+        end
+        if i == cache.selected then
+            current = #starts
+        end
+    end
+    if #starts > 1 then
+        select_index(self, starts[frames.wrapped(current + step, #starts)])
+    end
+end
+
+-- the row for where the switcher was opened, else its host's first
+---@param self table
+---@return integer
+local function starting_row(self)
+    local cache = self.cache
+    local field = cache.views[cache.view].starts_on
+    local first
+    for i, row in ipairs(cache.shown) do
+        if not row.host then
+            if row[field] == self.options[field] then
+                return i
+            end
+            first = first or i
+        end
+    end
+    return first or 1
+end
+
+---@param index integer
+local function show_view(self, index)
+    local cache = self.cache
+    index = (index - 1) % #cache.views + 1
+    -- rex draws while this waits, so the old view stays until the new one's rows are here
+    local rows = home_rows(self, cache.views[index])
+    cache.view = index
+    cache.revision = cache.revision + 1
+    cache.home_rows, cache.shown = rows, {}
+    remotes.recall(self, cache.views[index].name)
+    cache.selected = 1
+    cache.stepped_pane = nil
+    cache.searching = false
+    cache.query = rex.tui.field({})
+    merge_rows(self)
+    refilter(self)
+    cache.selected = starting_row(self)
+    refresh_preview(self)
+end
+
+local function jump(self)
+    local row = selected_row(self)
+    if row then
+        focus.jump_to(self, {
+            host = row.host,
+            session = row.session,
+            window = row.window,
+            block = row.block or shown_pane(self, row),
+        })
+    end
+end
+
+local MOVES = {
+    up = -1,
+    down = 1,
+    ["ctrl+k"] = -1,
+    ["ctrl+j"] = 1,
+    ["ctrl+p"] = -1,
+    ["ctrl+n"] = 1,
+}
+
+local function search_key(self, ev)
+    if ev.key == "esc" then
+        self.cache.searching = false
+    elseif self.cache.query:key(ev) then
+        refilter(self)
+        refresh_preview(self)
+    end
+end
+
+---@param self table
+local function clear_or_close(self)
+    if self.cache.query.text == "" then
+        focus.back(self)
+        return
+    end
+    self.cache.query = rex.tui.field({})
+    refilter(self)
+    refresh_preview(self)
+end
+
+local BROWSE = {
+    j = function(self)
+        select_index(self, self.cache.selected + 1)
+    end,
+    k = function(self)
+        select_index(self, self.cache.selected - 1)
+    end,
+    g = function(self)
+        select_index(self, 1)
+    end,
+    ["shift+g"] = function(self)
+        select_index(self, #self.cache.shown)
+    end,
+    ["/"] = function(self)
+        self.cache.searching = true
+    end,
+    t = function(self)
+        local row = selected_row(self)
+        if not row or not is_split(row) then
+            return
+        end
+        local pane = next_pane(self, row)
+        self.cache.pane_only = pane ~= nil
+        self.cache.stepped_pane = pane
+        refresh_preview(self)
+    end,
+    tab = function(self)
+        show_view(self, self.cache.view + 1)
+    end,
+    ["shift+tab"] = function(self)
+        show_view(self, self.cache.view - 1)
+    end,
+    ["shift+["] = function(self)
+        step_host(self, -1)
+    end,
+    ["shift+]"] = function(self)
+        step_host(self, 1)
+    end,
+    space = jump,
+    q = focus.back,
+    esc = clear_or_close,
+}
+BROWSE.l, BROWSE.right = BROWSE.tab, BROWSE.tab
+BROWSE.h, BROWSE.left = BROWSE["shift+tab"], BROWSE["shift+tab"]
+
+local function browse_key(self, ev)
+    if BROWSE[ev.key] then
+        BROWSE[ev.key](self)
+        return
+    end
+    for _, binding in ipairs(self.cache.views[self.cache.view].keys) do
+        local row = selected_row(self)
+        if binding.key == ev.key and (row or not binding.needs_row) then
+            binding.run(self, row)
+            self.cache.revision = self.cache.revision + 1
+            if not self.cache.closed then
+                refresh(self)
+            end
+            return
+        end
+    end
+end
+
+local function handle_key(self, ev)
+    if self.cache.prompt then
+        prompt.key(self, ev)
+        if not self.cache.closed and not self.cache.prompt then
+            refresh(self)
+        end
+    elseif ev.key == "enter" then
+        jump(self)
+    elseif MOVES[ev.key] then
+        select_index(self, self.cache.selected + MOVES[ev.key])
+    elseif self.cache.searching then
+        search_key(self, ev)
+    else
+        browse_key(self, ev)
+    end
+    if not self.cache.closed then
+        self:redraw()
+    end
+end
+
+local function draw_header(self, frame)
+    local cache = self.cache
+    if cache.searching then
+        local slash, input = frame:cut_left(2)
+        slash:print(1, 1, "/")
+        input:field(cache.query)
+        return
+    end
+    if cache.query.text ~= "" then
+        frame:print(1, 1, "/ " .. cache.query.text)
+        return
+    end
+    local x = 1
+    for i, view in ipairs(cache.views) do
+        local style = i == cache.view and ACTIVE_VIEW or DIM
+        x = frame:print(x, 1, style(view.name)) + 2
+    end
+end
+
+local function draw_count(self, frame)
+    local x = frame:print(1, 1, DIM(string.format("%d/%d ", #self.cache.shown, #self.cache.rows)))
+    frame:print(x, 1, DIM(string.rep("─", math.max(0, frame.width - x + 1))))
+end
+
+-- the view's art and legend, between blank rows; returns the frame below them
+local function draw_art(self, frame)
+    local view = self.cache.views[self.cache.view]
+    if frame.width < MIN_LIST_COLUMNS or frame.height - view.art_height < MIN_LIST_ROWS then
+        local _, rest = frame:cut_top(1)
+        return rest
+    end
+    local art, rest = frame:cut_top(view.art_height + 2)
+    local lines = view.art(self.cache.colours, selected_row(self))
+    local band = frames.sub(art, 0, view.art_height + 1 - #lines, art.width, #lines)
+    frames.lines(band, ansi.lines(table.concat(lines, "\n")))
+    if view.legend then
+        local legend
+        legend, rest = rest:cut_top(2)
+        frames.lines(legend, { view.legend })
+    end
+    return rest
+end
+
+local function highlight_style(self)
+    return rex.tui.style({ bg = self.cache.colours.highlight, bold = true })
+end
+
+---@param rows switcher.Row[]
+---@return boolean
+local function has_other_hosts(rows)
+    for _, row in ipairs(rows) do
+        if row.host then
+            return true
+        end
+    end
+    return false
+end
+
+-- nerd font laptop and server
+local LAPTOP, SERVER = "\243\176\140\162", "\243\176\146\139"
+
+---@param host string
+---@return string
+local function host_header(host)
+    return (host == constants.THIS_MACHINE and LAPTOP or SERVER) .. "  " .. host
+end
+
+-- the list, under a header per host when any row is from another one
+local function draw_list(self, frame)
+    local cache = self.cache
+    local view = cache.views[cache.view]
+    local gutter = rex.tui.style({ fg = cache.colours.highlight })
+    local blank = {}
+    for i = 1, #view.columns + 1 do
+        blank[i] = ""
+    end
+    local grouped = has_other_hosts(cache.rows)
+    local items, headers = {}, {}
+    local selected = 1
+    for i, row in ipairs(cache.shown) do
+        local previous = cache.shown[i - 1]
+        if grouped and (not previous or previous.host ~= row.host) then
+            if previous then
+                table.insert(items, blank)
+            end
+            table.insert(items, blank)
+            headers[#items] = host_header(row.host or self.options.host or constants.THIS_MACHINE)
+        end
+        local marker = i == cache.selected and frames.ACCENT or gutter
+        table.insert(items, { marker("▌"), unpack(view.cells(row)) })
+        if i == cache.selected then
+            selected = #items
+        end
+    end
+    local list = frame:list({
+        items = items,
+        selected = selected,
+        selected_style = highlight_style(self),
+        columns = { { width = 1 }, unpack(view.columns) },
+    })
+    -- a header is wider than the first column, so it's printed over its blank row
+    for i, header in pairs(headers) do
+        local y = i - list.top + 1
+        if y >= 1 and y <= frame.height then
+            frame:print(1, y, DIM(header))
+        end
+    end
+end
+
+---@param row switcher.Row
+---@return string
+local function pane_label(self, row)
+    if not next_pane(self, row) then
+        return "show whole tab"
+    end
+    return shown_pane(self, row) and "next pane" or "show pane"
+end
+
+-- what each pane's border says: its number, as in a row's "session:tab.pane"
+---@param row switcher.Row
+---@return table<string, string> by block id, empty for a tab with one pane
+local function pane_titles(self, row)
+    local blocks = server.tiled_blocks(row.view)
+    local titles = {}
+    if #blocks < 2 then
+        return titles
+    end
+    for i, block_id in ipairs(blocks) do
+        titles[block_id] = tostring(i)
+    end
+    local pane = shown_pane(self, row)
+    if pane and titles[pane] then
+        titles[pane] = string.format("pane %s/%d", titles[pane], #blocks)
+    end
+    return titles
+end
+
+local function draw_footer(self, frame)
+    local hints = {
+        { key = "j/k", label = "move" },
+        { key = "space/enter", label = "jump" },
+        { key = "/", label = "search" },
+        { key = "h/l", label = "view" },
+    }
+    if has_other_hosts(self.cache.rows) then
+        table.insert(hints, { key = "{/}", label = "host" })
+    end
+    for _, binding in ipairs(self.cache.views[self.cache.view].keys) do
+        if binding.label then
+            table.insert(hints, { key = binding.hint or binding.key, label = binding.label })
+        end
+    end
+    local row = selected_row(self)
+    if row and is_split(row) then
+        table.insert(hints, { key = "t", label = pane_label(self, row) })
+    end
+    table.insert(hints, { key = "q/esc", label = "close" })
+    frames.centred_hints(frame, frames.fitting(hints, frame.width))
+end
+
+local function draw(self, frame)
+    -- rex can draw before create returns
+    if not self.cache.shown then
+        return
+    end
+    frame = frames.sub(frame, 1, 0, frame.width - 2, frame.height)
+    local body, footer = frame:cut_bottom(1)
+    draw_footer(self, footer)
+    body = frames.sub(body, 0, 1, body.width, body.height - 1)
+    local list, right
+    if frame.width < SIDE_BY_SIDE_COLUMNS then
+        list, right = body:cut_top(math.floor(body.height * 0.6))
+    else
+        list, right = body:cut_left(math.floor(body.width * 0.35))
+        list = list:cut_right(2)
+    end
+    local header, count
+    header, list = list:cut_top(1)
+    count, list = list:cut_top(1)
+    draw_header(self, header)
+    draw_count(self, count)
+    draw_list(self, draw_art(self, list))
+    local row = selected_row(self)
+    if row then
+        preview.draw(right, self.cache.preview, shown_pane(self, row) or row.shown_block, pane_titles(self, row))
+    end
+    if self.cache.prompt then
+        prompt.draw(body, self.cache.prompt, highlight_style(self))
+    end
+end
+
+---@param views switcher.View[]
+---@param name string
+---@return integer
+local function view_index(views, name)
+    for i, view in ipairs(views) do
+        if view.name == name then
+            return i
+        end
+    end
+    return 1
+end
+
+-- a view key pressed over the open switcher. the key's action waits for this, and
+-- rex runs one action at a time, so a view listed by an action is shown after it returns
+local function show_or_close(self, args)
+    self:after(0, function()
+        local cache = self.cache
+        if cache.views[cache.view].name == args.view then
+            focus.back(self)
+            return
+        end
+        cache.prompt = nil
+        show_view(self, view_index(cache.views, args.view))
+        self:redraw()
+    end)
+    return {}
+end
+
+-- hub.lua's call: takes what it read, returns what to read or do next
+local function sync(self, report)
+    local cache = self.cache
+    local remote = remotes.get(self, report.host)
+    local received = remotes.receive(self, remote, report, cache.views[cache.view].name)
+    if received == "close" then
+        self:after(0, function()
+            focus.back(self)
+        end)
+    elseif received == "list" then
+        if cache.prompt and cache.prompt.waiting_on == report.host and #remote.calls == 0 then
+            cache.prompt = nil
+        end
+        merge_rows(self)
+        refilter(self)
+    end
+    local row = selected_row(self)
+    local key = row and row.host == report.host and preview_key(self, row)
+    if received == "preview" and report.preview.key == key then
+        cache.preview, cache.previewed = preview.parse(report.preview.boxes), key
+    end
+    if received or report.error then
+        self:redraw()
+    end
+    local pane = key and shown_pane(self, row)
+    local calls, jump_target = remote.calls, remote.jump
+    remote.calls = {}
+    if #calls == 0 then
+        remote.jump = nil
+    end
+    return {
+        view = cache.views[cache.view].name,
+        revision = cache.revision,
+        all_sessions = cache.all_sessions,
+        stepped_tabs = cache.stepped_tabs,
+        calls = #calls > 0 and calls or nil,
+        -- after the calls, which may move the tab it goes to
+        jump = #calls == 0 and jump_target or nil,
+        preview = key and {
+            key = key,
+            session = row.session,
+            view = row.view,
+            shown_block = pane or row.shown_block,
+            whole_tab = not pane,
+        } or nil,
+    }
+end
+
+rex.block_type({
+    name = constants.PLUGIN .. ".switcher",
+    title = "Switcher",
+    options = {
+        client = "string",
+        session = "string",
+        window = "string?",
+        block = "string?",
+        view = "string",
+        views = "any",
+        colours = "any?",
+        host = "string?",
+        hosts = "any?",
+    },
+    create = function(self)
+        self:set_title("Switcher")
+        self.cache.pane_only = false
+        self.cache.preview = {}
+        self.cache.revision = 0
+        self.cache.stepped_tabs = {}
+        self.cache.remotes = {}
+        local colours = self.options.colours or {}
+        self.cache.colours = {
+            highlight = colours.highlight or HIGHLIGHT,
+            cyan = colours.cyan,
+            purple = colours.purple,
+            green = colours.green,
+        }
+        self.cache.views = {}
+        for i, name in ipairs(self.options.views) do
+            self.cache.views[i] = require("switcher.views." .. name)
+        end
+        show_view(self, view_index(self.cache.views, self.options.view))
+        self:every(PREVIEW_SECONDS, function()
+            refresh_preview(self)
+            self:redraw()
+        end)
+        self:every(LIST_SECONDS, function()
+            refresh_list(self)
+            self:redraw()
+        end)
+    end,
+    methods = {
+        show_or_close = {
+            description = "Shows a view, or closes the switcher when it's already on it.",
+            args = { view = "string" },
+            run = show_or_close,
+        },
+        sync = {
+            description = "Takes what hosts/hub.lua read on another host, and returns what to read or do there next.",
+            args = {
+                host = "string",
+                revision = "number?",
+                rows = "any?",
+                sessions = "any?",
+                preview = "any?",
+                error = "string?",
+                jumped = "boolean?",
+            },
+            run = sync,
+        },
+    },
+    key = handle_key,
+    draw = draw,
+})

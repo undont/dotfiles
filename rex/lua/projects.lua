@@ -2,22 +2,21 @@
 -- the session's host, cmd+' on another one. a host is its rex.servers() label,
 -- or nil for the machine running this config
 
-local cache = require("cache")
-local hosts = require("hosts")
-local layers = require("layers")
+local constants = require("switcher.constants")
+local files = require("switcher.files")
+local hosts = require("switcher.hosts")
+local layers = require("switcher.layers")
 
 local M = {
     -- local.lua's project_dirs, set by init.lua: extra dirs offered as they are,
-    -- `~` allowed. list entries are this machine's, a table under a host's label
-    -- is that host's
+    -- `~` allowed. list entries are every host's, a table under a rex label is
+    -- that host's. this machine's label is the app's
     extra_dirs = {},
 }
 
-local TERMINAL = "com.superlogical.terminal"
-local SHELL = "com.superlogical.terminal.shell"
 local HOME = os.getenv("HOME")
 -- picked dirs' keys, most recent first
-local MRU = "project-mru"
+local MRU = constants.CACHE .. "/project-mru"
 local THIS_MACHINE = "this machine"
 
 ---@param ctx rex.Context
@@ -57,7 +56,7 @@ local function remote_lister(host)
 
     local function list(terminal, dir)
         local args = { session_id = terminal.session_id, block_id = terminal.block_id, path = dir }
-        return assert(server.block.call(TERMINAL, "list_dir", args))
+        return assert(server.block.call(constants.TERMINAL, "list_dir", args))
     end
 
     local function find_terminal()
@@ -67,7 +66,7 @@ local function remote_lister(host)
             for _, window in ipairs(attached and attached.view.windows or {}) do
                 for _, layer in ipairs(window.layers) do
                     for _, block in ipairs(layer.blocks) do
-                        if block.creator_name == TERMINAL then
+                        if block.creator_name == constants.TERMINAL then
                             return { session_id = session.session_id, block_id = block.block_id }
                         end
                     end
@@ -96,10 +95,11 @@ end
 
 -- dirs to offer, plus the project each worktree belongs to: the children of a
 -- `<project>-worktrees` dir are worktrees of <project>
+---@param ctx rex.Context
 ---@param host? string
 ---@param lister projects.Lister
 ---@return string[], table<string, string>
-local function project_dirs(host, lister)
+local function project_dirs(ctx, host, lister)
     local roots = lister.home .. "/code:" .. lister.home .. "/playground"
     if not host then
         roots = os.getenv("PROJECT_DIRS") or roots
@@ -111,17 +111,18 @@ local function project_dirs(host, lister)
             table.insert(dirs, dir)
         end
     end
-    local extra = M.extra_dirs
-    if host then
-        extra = extra[host] or {}
-    end
-    for _, dir in ipairs(extra) do
-        local path = dir:gsub("/+$", "")
-        if path:sub(1, 1) == "~" then
-            path = lister.home .. path:sub(2)
+    local function add_extra(extra)
+        for _, dir in ipairs(extra) do
+            local path = dir:gsub("/+$", "")
+            if path:sub(1, 1) == "~" then
+                path = lister.home .. path:sub(2)
+            end
+            add(path)
         end
-        add(path)
     end
+    local label = host or hosts.client_label(ctx.client_id)
+    add_extra(M.extra_dirs)
+    add_extra(M.extra_dirs[label] or {})
     for root in roots:gmatch("[^:]+") do
         for _, name in ipairs(lister.children(root)) do
             local dir = root .. "/" .. name
@@ -149,12 +150,12 @@ end
 ---@param key string
 local function record(key)
     local lines = { key }
-    for _, picked in ipairs(cache.read_lines(MRU)) do
+    for _, picked in ipairs(files.read_lines(MRU)) do
         if picked ~= key then
             table.insert(lines, picked)
         end
     end
-    cache.write_lines(MRU, lines)
+    files.write(MRU, table.concat(lines, "\n") .. "\n")
 end
 
 ---@param host? string
@@ -162,7 +163,7 @@ end
 ---@return string[]
 local function by_recency(host, dirs)
     local rank = {}
-    for i, key in ipairs(cache.read_lines(MRU)) do
+    for i, key in ipairs(files.read_lines(MRU)) do
         rank[key] = i
     end
     table.sort(dirs, function(a, b)
@@ -183,7 +184,7 @@ end
 ---@param label? string
 ---@param cwd? string the home directory when nil
 local function create(ctx, host, label, cwd)
-    local window = { layout = { block = { flavor = SHELL, options = { cwd = cwd } } } }
+    local window = { layout = { block = { flavor = constants.SHELL, options = { cwd = cwd } } } }
     local created = call(ctx, host, "session.create", { label = label, initial_windows = { window } })
     hosts.show_session(ctx, host, created.session_id)
 end
@@ -215,7 +216,7 @@ local function new_session(ctx, host)
         return
     end
     local items = {}
-    local dirs, owner = project_dirs(host, lister)
+    local dirs, owner = project_dirs(ctx, host, lister)
     for _, dir in ipairs(by_recency(host, dirs)) do
         local path = dir
         if dir:sub(1, #lister.home + 1) == lister.home .. "/" then
@@ -254,13 +255,13 @@ local function in_picker(ctx)
     return not ctx.block_id or layers.is_picker(ctx.block_id)
 end
 
-layers.action("cmd+;", "new_project_session", "New Session in Project…", function(ctx)
+layers.action(nil, "new_project_session", "New Session in Project…", function(ctx)
     if not in_picker(ctx) then
         new_session(ctx, ctx.server)
     end
 end)
 
-layers.action("cmd+'", "new_project_session_other_host", "New Session in Project on Another Host…", function(ctx)
+layers.action(nil, "new_project_session_other_host", "New Session in Project on Another Host…", function(ctx)
     if in_picker(ctx) then
         return
     end

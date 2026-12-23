@@ -25,9 +25,11 @@ _CMD_FINISHED_FILE="${_CMD_FINISHED_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/tmux
 # per pane, touched by proclist-action.sh before it interrupts a tracked
 # command; precmd then skips the alert and the finished row
 _CMD_SUPPRESS_DIR="${_CMD_SUPPRESS_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/tmux-alerts/suppress}"
-# rex panes get the same three under _CMD_REX_DIR (running/, finished,
-# suppress/), keyed on block id. proclist.sh drops running entries for panes
-# tmux doesn't know, so they're kept apart
+# rex panes get running/ and finished under _CMD_REX_DIR, keyed on block id, and
+# stopped/ for a command rex's process picker stops
+# (rex/switcher/processes/records.lua), which precmd then records as interrupted.
+# proclist.sh drops running entries for panes tmux doesn't know, so they're kept
+# apart
 _CMD_REX_DIR="${_CMD_REX_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/rex/procs}"
 # $EPOCHSECONDS: wall-clock start time for the proclist reader
 zmodload zsh/datetime 2>/dev/null || true
@@ -178,28 +180,30 @@ _cmd_alert_preexec() {
             >"$_CMD_RUNNING_DIR/${_cmd_alert_pane#%}" 2>/dev/null
     fi
 
-    # fields: block_id, start epoch, shell pid, label
+    # fields: block_id, start epoch, shell pid, label, command
     if [[ -n "$_cmd_alert_block" ]]; then
         [[ -d "$_CMD_REX_DIR/running" ]] || mkdir -p "$_CMD_REX_DIR/running" 2>/dev/null
-        printf '%s\t%s\t%s\t%s\n' \
-            "$_cmd_alert_block" "${EPOCHSECONDS:-0}" "$$" "${_cmd_alert_label//\#\#/#}" \
+        rm -f "$_CMD_REX_DIR/stopped/${_cmd_alert_block#block:}" 2>/dev/null
+        printf '%s\t%s\t%s\t%s\t%s\n' \
+            "$_cmd_alert_block" "${EPOCHSECONDS:-0}" "$$" "${_cmd_alert_label//\#\#/#}" "$_cmd_alert_cmd" \
             >"$_CMD_REX_DIR/running/${_cmd_alert_block#block:}" 2>/dev/null
     fi
 }
 
 # precmd for a rex pane: drop the running entry, then append the finished row
-# (epoch, exit, block_id, label, command) unless the process picker
-# stopped the command, it ran under the threshold, or ctrl-c stopped it
+# (epoch, exit, block_id, label, command) unless it ran under the threshold or
+# a ctrl-c typed in the pane stopped it. one the process picker stopped always
+# gets a row, with SIGINT's exit code whatever it exited with
 _cmd_alert_rex_finish() {
     local elapsed="$1"
     local key="${_cmd_alert_block#block:}"
     rm -f "$_CMD_REX_DIR/running/$key" 2>/dev/null
-    if [[ -e "$_CMD_REX_DIR/suppress/$key" ]]; then
-        rm -f "$_CMD_REX_DIR/suppress/$key" 2>/dev/null
+    if [[ -e "$_CMD_REX_DIR/stopped/$key" ]]; then
+        rm -f "$_CMD_REX_DIR/stopped/$key" 2>/dev/null
+        _cmd_alert_exit=130
+    elif ((elapsed < _CMD_ALERT_MIN_SECONDS || _cmd_alert_exit == 130)); then
         return 0
     fi
-    # 130 is SIGINT: a ctrl-c typed in the pane, so already seen
-    ((elapsed >= _CMD_ALERT_MIN_SECONDS && _cmd_alert_exit != 130)) || return 0
     printf '%s\t%s\t%s\t%s\t%s\n' \
         "${EPOCHSECONDS:-0}" "$_cmd_alert_exit" "$_cmd_alert_block" \
         "${_cmd_alert_label//\#\#/#}" "$_cmd_alert_cmd" \

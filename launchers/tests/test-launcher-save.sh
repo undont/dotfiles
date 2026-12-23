@@ -542,5 +542,38 @@ assert_equals "a different captured command replaces it" "echo other" \
 
 cleanup_test_server
 
+section "Unnamed windows and backups"
+
+cat >"$USER_LAUNCHERS/plain.toml" <<'EOF'
+description = "plain" # stays
+session = "plain"
+
+# the first window
+[[window]]
+cmd = "nvim"
+
+[[window]]
+name = "logs"
+EOF
+plain_rows=$'session\tplain\nlauncher\t\ndir\t/p\nactive\t1\t1\nwindow\t1\tnvim\t1\t1\nwindow\t2\tlogs\t1\t0\n'
+plain_rows+=$'pane\t1\t1\t0\t0\t0\t0\t/p\tnvim\t\npane\t2\t1\t0\t0\t0\t0\t/p\t\t'
+build_state_from_capture "$plain_rows"
+assert_equals "a window the file leaves unnamed isn't given a name" "" "$(update_changes plain)"
+
+plain="$USER_LAUNCHERS/plain.toml"
+for version in 1 2 3 4 5 6; do
+    printf '# version %s\n' "$version" >"$plain"
+    backup_launcher "$plain"
+    backup_launcher "$plain"
+done
+assert_equals "the last five backups are kept, newest first, without repeats" "6 5 4 3 2" \
+    "$(cat "$LAUNCHER_BACKUPS"/plain.toml{,.1,.2,.3,.4} | sed 's/.* //' | xargs)"
+if [[ ! -e "$LAUNCHER_BACKUPS/plain.toml.5" ]]; then
+    pass "there's no sixth backup"
+else
+    fail "backups should stop at five"
+fi
+rm -f "$plain"
+
 print_summary
 [[ $FAIL -eq 0 ]]

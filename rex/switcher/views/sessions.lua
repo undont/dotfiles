@@ -1,0 +1,82 @@
+-- the session view: every session on this server
+
+local constants = require("switcher.constants")
+local focus = require("switcher.focus")
+local frames = require("switcher.ui.frames")
+local kills = require("switcher.kills")
+local logo = require("switcher.ui.logo")
+local prompt = require("switcher.ui.prompt")
+local remotes = require("switcher.hosts.remotes")
+local rows = require("switcher.rows.sessions")
+local server = require("switcher.server")
+
+---@param step integer
+---@return fun(self: table, row: switcher.Row)
+local function step_tab(step)
+    return function(self, row)
+        row.tab = (row.tab - 1 + step) % #row.windows + 1
+        row.view = row.windows[row.tab]
+        row.window = row.view.window_id
+        row.shown_block = server.focused(row.view, self.id, self.options.block)
+        self.cache.stepped_tabs[row.session] = row.window
+    end
+end
+
+-- goes to the session with that name if there is one
+local function create(self, host, title, name)
+    local sessions = remotes.sessions(self, host, title)
+    if not sessions then
+        return
+    end
+    for _, session in ipairs(sessions) do
+        if session.text == name then
+            focus.jump_to(self, { host = host, session = session.id })
+            return
+        end
+    end
+    -- without a directory the shell starts in that host's home
+    local options = not host and { cwd = os.getenv("HOME") } or nil
+    local window = { layout = { block = { flavor = constants.SHELL, options = options } } }
+    local args = { label = name, initial_windows = { window } }
+    remotes.perform(self, host, title, { { method = "session.create", args = args, jump = true } })
+end
+
+-- on the selected row's host
+local function new(self, row)
+    local host = row and row.host
+    local title = host and "New session on " .. host or "New session"
+    prompt.input(self, title, "", function(name)
+        if name ~= "" then
+            create(self, host, title, name)
+        end
+    end)
+end
+
+local function rename(self, row)
+    prompt.input(self, "Rename session", row.label, function(name)
+        if name ~= "" then
+            local args = { session_id = row.session, label = name }
+            remotes.perform(self, row.host, "Rename session", { { method = "session.set_label", args = args } })
+        end
+    end)
+end
+
+return {
+    art = logo.rex,
+    art_height = logo.HEIGHT,
+    name = "sessions",
+    starts_on = "session",
+    list = rows.list,
+    columns = { { max_width = 40 }, {} },
+    cells = function(row)
+        local position = #row.windows == 1 and "1 tab" or string.format("tab %d/%d", row.tab, #row.windows)
+        return { row.place, frames.DIM(position) }
+    end,
+    keys = {
+        { key = "[", hint = "[/]", label = "tab", needs_row = true, run = step_tab(-1) },
+        { key = "]", needs_row = true, run = step_tab(1) },
+        { key = "n", label = "new", run = new },
+        { key = "r", label = "rename", needs_row = true, run = rename },
+        { key = "x", label = "kill", needs_row = true, run = kills.session },
+    },
+}

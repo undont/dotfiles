@@ -42,13 +42,7 @@ if [[ -z "$name" ]]; then
     exit 0
 fi
 
-# record launcher usage for MRU ordering
-mkdir -p "$(dirname "$LAUNCHER_HISTORY")"
-printf '%s\n' "$name" >>"$LAUNCHER_HISTORY"
-# cap the history length
-if [[ $(wc -l <"$LAUNCHER_HISTORY") -gt 100 ]]; then
-    tail -100 "$LAUNCHER_HISTORY" >"$LAUNCHER_HISTORY.tmp" && mv "$LAUNCHER_HISTORY.tmp" "$LAUNCHER_HISTORY"
-fi
+record_launch "$name"
 
 if ! LAUNCHER_FILE=$(launcher_file "$name"); then
     show_error "Launcher not found: $name"

@@ -9,8 +9,6 @@ SCRIPT_DIR="${BASH_SOURCE%/*}"
 source "$SCRIPT_DIR/../lib/data.sh"
 # shellcheck source=launchers/lib/backend.sh
 source "$SCRIPT_DIR/../lib/backend.sh"
-# shellcheck source=tmux/scripts/_lib/ui.sh
-source "$SCRIPT_DIR/../../tmux/scripts/_lib/ui.sh"
 
 name="${1:-}"
 dir="${2:-}"

@@ -7,14 +7,12 @@ set -euo pipefail
 # deletes a user-created launcher file after showing a
 # confirmation dialog. repo launchers cannot be deleted.
 #
-# usage: delete.sh <launcher_name>
+# usage: delete.sh <launcher_name> [--yes]   (--yes: already confirmed)
 
 SCRIPT_DIR="${BASH_SOURCE%/*}"
 
-# shellcheck source=tmux/scripts/_lib/common.sh
-source "$SCRIPT_DIR/../../tmux/scripts/_lib/common.sh"
-# shellcheck source=tmux/scripts/_lib/ui.sh
-source "$SCRIPT_DIR/../../tmux/scripts/_lib/ui.sh"
+# shellcheck source=scripts/_lib/picker.sh
+source "$SCRIPT_DIR/../../scripts/_lib/picker.sh"
 
 load_fzf_theme
 
@@ -30,7 +28,7 @@ fi
 
 # only user launchers can be deleted
 if [[ -f "$USER_LAUNCHERS/$name.toml" ]]; then
-    if ! show_visual_confirm "Delete Launcher" "Delete launcher '${name}'?"; then
+    if [[ "${2:-}" != "--yes" ]] && ! show_visual_confirm "Delete Launcher" "Delete launcher '${name}'?"; then
         exit 0
     fi
     rm "$USER_LAUNCHERS/$name.toml"

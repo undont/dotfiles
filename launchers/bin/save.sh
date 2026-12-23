@@ -13,7 +13,7 @@ set -euo pipefail
 #          @launcher tag, else the launcher whose session or instance it is):
 #          replace its windows, keeping its directory, description, instance
 #          and worktree settings, and the file's comments. the original is
-#          copied to LAUNCHER_BACKUPS first
+#          copied to LAUNCHER_BACKUPS first, which keeps the last five
 #   name = anything else: save a new launcher rooted at the session's
 #          directory, or at the main checkout with worktree instances when the
 #          repo has linked worktrees
@@ -24,10 +24,8 @@ set -euo pipefail
 # usage: save.sh [session]    (default: the current session)
 
 SCRIPT_DIR="${BASH_SOURCE%/*}"
-# shellcheck source=tmux/scripts/_lib/common.sh
-source "$SCRIPT_DIR/../../tmux/scripts/_lib/common.sh"
-# shellcheck source=tmux/scripts/_lib/ui.sh
-source "$SCRIPT_DIR/../../tmux/scripts/_lib/ui.sh"
+# shellcheck source=scripts/_lib/picker.sh
+source "$SCRIPT_DIR/../../scripts/_lib/picker.sh"
 # shellcheck source=launchers/lib/gen.sh
 source "$SCRIPT_DIR/../lib/gen.sh"
 # shellcheck source=launchers/lib/layout.sh
@@ -493,6 +491,11 @@ update_message() {
     return 0
 }
 
+# the name to offer for the captured session
+default_launcher_name() {
+    update_target || sanitise_launcher_name "$cap_session"
+}
+
 # summary shown above the name prompt
 render_summary() {
     local target="${1:-}" message="${2:-}" i cmd split_cmd k pane_cmds_line
@@ -551,11 +554,7 @@ main() {
 
     local target default_name
     target=$(update_target || true)
-    if [[ -n "$target" ]]; then
-        default_name="$target"
-    else
-        default_name=$(sanitise_launcher_name "$cap_session")
-    fi
+    default_name=$(default_launcher_name)
 
     local message="" query="$default_name" input
     while true; do

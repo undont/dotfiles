@@ -14,123 +14,21 @@ SCRIPT_DIR="${BASH_SOURCE%/*}"
 source "$SCRIPT_DIR/../_lib/common.sh"
 
 load_fzf_theme
-THEMES_DIR="$DOTFILES_ROOT/themes"
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles"
-CURRENT_THEME_FILE="$CONFIG_DIR/current-theme"
+THEME_LIST="$DOTFILES_ROOT/scripts/theme-list"
 
-get_current_theme() {
-    if [[ -f "$CURRENT_THEME_FILE" ]]; then
-        cat "$CURRENT_THEME_FILE"
-    else
-        echo "dracula"
-    fi
-}
-
-# check if a hand-crafted theme exists for a given name
-is_custom_theme() {
-    [[ -f "$THEMES_DIR/$1.theme" ]]
-}
-
-# list themes in fzf-compatible format, sorted by most recently used
+# theme-list's rows in fzf's format: the name, then what the picker shows
 list_themes_for_fzf() {
-    local current_theme
-    current_theme=$(get_current_theme)
-
-    # collect all themes into temp files
-    tmpdir=$(mktemp -d)
-    trap 'rm -rf "${tmpdir:-}"' EXIT
-
-    local all_themes="$tmpdir/all"
-    {
-        "$DOTFILES_ROOT/scripts/generate-theme" list 2>/dev/null || true
-        for theme_file in "$THEMES_DIR"/*.theme; do
-            if [[ -f "$theme_file" ]]; then
-                basename "$theme_file" .theme
-            fi
-        done
-    } | sort -u >"$all_themes"
-
-    # build MRU list from history (most recent first, deduplicated)
-    local mru_file="$tmpdir/mru"
-    touch "$mru_file"
-    if [[ -f "$THEME_HISTORY" ]]; then
-        awk '{ lines[NR] = $0; count = NR } END { for (i = count; i >= 1; i--) print lines[i] }' "$THEME_HISTORY" |
-            awk '!seen[$0]++' >"$mru_file"
-    fi
-
-    # build lookup sets using associative arrays (O(1) vs per-line grep)
-    declare -A valid_set fav_set custom_set bright_set emitted
-
-    while IFS= read -r t; do valid_set["$t"]=1; done <"$all_themes"
-    if [[ -f "$THEME_FAVOURITES" ]]; then
-        while IFS= read -r t; do [[ -n "$t" ]] && fav_set["$t"]=1; done <"$THEME_FAVOURITES"
-    fi
-    for theme_file in "$THEMES_DIR"/*.theme; do
-        [[ -f "$theme_file" ]] && custom_set["$(basename "$theme_file" .theme)"]=1
-    done
-    while IFS= read -r t; do [[ -n "$t" ]] && bright_set["$t"]=1; done \
-        < <("$DOTFILES_ROOT/scripts/generate-theme" bright-list 2>/dev/null)
-
-    local -a mru_list=()
-    while IFS= read -r t; do [[ -n "$t" ]] && mru_list+=("$t"); done <"$mru_file"
-
-    # format a single theme line for fzf
-    _format_line() {
-        local id="$1"
-        local marker
-        if [[ "$id" == "$current_theme" ]]; then
-            marker="${GREEN}● ${NC}"
-        else
-            marker="${GREY}○ ${NC}"
-        fi
-        local tag=""
-        [[ -n "${custom_set[$id]:-}" ]] && tag+=" ${YELLOW}#custom${NC}"
-        [[ -n "${bright_set[$id]:-}" ]] && tag+=" ${RED}#bright${NC}"
-        [[ -n "${fav_set[$id]:-}" ]] && tag+=" ${CYAN}★${NC}"
-        printf "%s %b%s%b\n" "$id" "$marker" "$id" "$tag"
-    }
-
-    # order: favourites (MRU then alpha) -> non-fav MRU -> remaining alpha
-
-    # pass 1: fav MRU
-    for t in "${mru_list[@]}"; do
-        [[ -n "${valid_set[$t]:-}" && -n "${fav_set[$t]:-}" && -z "${emitted[$t]:-}" ]] || continue
-        emitted["$t"]=1
-        _format_line "$t"
-    done
-    # pass 2: fav non-MRU (alpha; all_themes is pre-sorted)
-    while IFS= read -r t; do
-        [[ -n "${fav_set[$t]:-}" && -z "${emitted[$t]:-}" ]] || continue
-        emitted["$t"]=1
-        _format_line "$t"
-    done <"$all_themes"
-    # pass 3: non-fav MRU
-    for t in "${mru_list[@]}"; do
-        [[ -n "${valid_set[$t]:-}" && -z "${emitted[$t]:-}" ]] || continue
-        emitted["$t"]=1
-        _format_line "$t"
-    done
-    # pass 4: remaining alpha
-    while IFS= read -r t; do
-        [[ -z "${emitted[$t]:-}" ]] || continue
-        emitted["$t"]=1
-        _format_line "$t"
-    done <"$all_themes"
-
-}
-
-toggle_favourite() {
-    local theme_id="$1"
-    local fav_dir
-    fav_dir="$(dirname "$THEME_FAVOURITES")"
-    mkdir -p "$fav_dir"
-
-    if [[ -f "$THEME_FAVOURITES" ]] && grep -qxF "$theme_id" "$THEME_FAVOURITES" 2>/dev/null; then
-        grep -vxF "$theme_id" "$THEME_FAVOURITES" >"$THEME_FAVOURITES.tmp" || true
-        mv "$THEME_FAVOURITES.tmp" "$THEME_FAVOURITES"
-    else
-        printf '%s\n' "$theme_id" >>"$THEME_FAVOURITES"
-    fi
+    local name current tags marker display
+    # \x1f, since read collapses tabs around an empty field
+    while IFS=$'\x1f' read -r name current tags; do
+        marker="${GREY}○ ${NC}"
+        [[ "$current" == 1 ]] && marker="${GREEN}● ${NC}"
+        display=""
+        [[ ",$tags," == *,custom,* ]] && display+=" ${YELLOW}#custom${NC}"
+        [[ ",$tags," == *,bright,* ]] && display+=" ${RED}#bright${NC}"
+        [[ ",$tags," == *,favourite,* ]] && display+=" ${CYAN}★${NC}"
+        printf "%s %b%s%b\n" "$name" "$marker" "$name" "$display"
+    done < <("$THEME_LIST" | tr '\t' '\037')
 }
 
 # 1-based position of the current theme in the fzf item list: generates the
@@ -144,11 +42,11 @@ get_current_position() {
 }
 
 # generate theme list for fzf reload and stash the target theme's position
-# usage: pick.sh --reload [theme-id]
+# usage: pick.sh --reload THEME
 # outputs the full list to stdout (for fzf reload-sync)
 # writes "pos(N)" to /tmp/.fzf-theme-pos (for fzf transform)
 reload_with_position() {
-    local target="${1:-$(get_current_theme)}"
+    local target="$1"
     local pos_file="/tmp/.fzf-theme-pos"
     local output
     output=$(list_themes_for_fzf)
@@ -164,10 +62,10 @@ main() {
             get_current_position
             ;;
         --reload)
-            reload_with_position "${2:-}"
+            reload_with_position "${2:?theme name required}"
             ;;
         --toggle-fav)
-            toggle_favourite "${2:?theme name required}"
+            "$THEME_LIST" toggle-favourite "${2:?theme name required}"
             ;;
         *)
             list_themes_for_fzf

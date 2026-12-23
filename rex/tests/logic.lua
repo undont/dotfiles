@@ -1,0 +1,156 @@
+-- the rex config's logic that needs no server. prints "ok" or "FAIL", then the
+-- check's name, for test-rex-logic.sh to count
+-- run with: luajit rex/tests/logic.lua REX_DIR
+
+local root = arg[1]
+package.path = root .. "/?.lua;" .. root .. "/?/init.lua;" .. package.path
+
+local function check(name, ok)
+    print((ok and "ok" or "FAIL") .. "\t" .. name)
+end
+
+---@param name string
+---@param want string
+---@param got string
+local function same(name, want, got)
+    check(want == got and name or string.format("%s: wanted '%s', got '%s'", name, want, got), want == got)
+end
+
+---@param items { text: string }[]
+---@return string
+local function texts(items)
+    local out = {}
+    for i, item in ipairs(items) do
+        out[i] = item.text
+    end
+    return table.concat(out, " ")
+end
+
+local search = require("switcher.ui.search")
+
+for _, case in ipairs({
+    { "words in any order", "nvim dot", "dotfiles:2 nvim", true },
+    { "every word has to match", "dot emacs", "dotfiles:2 nvim", false },
+    { "it isn't fuzzy", "dtfls", "dotfiles", false },
+    { "! excludes", "dot !dev", "dot-dev", false },
+    { "^ matches the start", "^dev", "dot-dev", false },
+    { "$ matches the end", "dev$", "dot-dev", true },
+    { "^ and $ match the whole text", "^dot$", "dotfiles", false },
+    { "lowercase matches any case", "dot", "DotFiles", true },
+    { "a capital counts", "Dot", "dotfiles", false },
+    { "an operator alone matches everything", "! ^ $", "dotfiles", true },
+    { "lua's pattern characters are literal", "a.b%d", "axb1", false },
+}) do
+    check("search: " .. case[1], search.matches(search.parse(case[2]), case[3]) == case[4])
+end
+check("search: a host's name finds its rows", search.matches(search.parse("^home pi"), "homelab", "pi"))
+check("search: and excludes them", not search.matches(search.parse("!pi"), "homelab", "pi"))
+check("search: a path's spaces are kept", not search.matches(search.literal("~/a b"), "~/a/b"))
+same(
+    "search: the start of a name ranks first, then of a word, then the rest",
+    "ai-config work-ai daily other-daily",
+    texts(search.ranked(search.parse("ai"), {
+        { text = "daily" },
+        { text = "other-daily" },
+        { text = "work-ai" },
+        { text = "ai-config" },
+    }))
+)
+
+local paths = require("popups.paths")
+
+same(
+    "paths: the newest line first, a bare folder last, and no URLs",
+    "./x.sh src/a.ts:12 rex/init.lua:42 maps/geo",
+    texts(paths.find({ "(rex/init.lua:42)", "maps/geo https://acme.dev/a.lua", './x.sh: "src/a.ts:12:3",' }))
+)
+local item = paths.find({ "/tmp/file.lua:7:" })[1]
+check("paths: the line is apart from the path", item.path == "/tmp/file.lua" and item.line == "7")
+
+same(
+    "urls: newest first, once each, without trailing punctuation",
+    "https://acme.dev/b https://acme.dev/a_(c)",
+    texts(require("popups.urls").find({ "https://acme.dev/b", "https://acme.dev/a_(c).", "(https://acme.dev/b)," }))
+)
+
+local jumplist = require("history.jumplist")
+
+local tabs = { "a", "b", "c" }
+check("history: the tab you're on is no visit", not jumplist.visit(tabs, 0, "c"))
+jumplist.visit(tabs, 0, "a")
+same("history: a visited tab moves to the end", "b c a", table.concat(tabs, " "))
+jumplist.visit(tabs, 2, "d")
+same("history: so does the one it was visited from", "c a b d", table.concat(tabs, " "))
+
+---@param config? table
+---@return string actions, string keys, string? err
+local function setup(config)
+    local actions, keys = {}, {}
+    _G.rex = {
+        fs = {
+            script_dir = function()
+                return root .. "/switcher"
+            end,
+            exists = function()
+                return false
+            end,
+        },
+        plugin = function() end,
+        action = function(action)
+            if action.name:find("^switch_") then
+                table.insert(actions, action.name)
+            end
+        end,
+        bind = function(key)
+            table.insert(keys, key)
+        end,
+    }
+    for name in pairs(package.loaded) do
+        if name:find("^switcher") then
+            package.loaded[name] = nil
+        end
+    end
+    local ok, err = pcall(require("switcher").setup, config)
+    return table.concat(actions, " "), table.concat(keys, " "), not ok and err or nil
+end
+
+local actions, keys = setup()
+same("setup: every view by default", "switch_session switch_tab switch_agent switch_nvim switch_process", actions)
+same("setup: and no keys", "", keys)
+actions, keys = setup({ views = { { "nvim", key = "ctrl+g" }, { "tabs" } } })
+same("setup: only the listed views, in order", "switch_nvim switch_tab", actions)
+same("setup: with their keys", "ctrl+g", keys)
+actions, keys = setup({ views = { { "nvim", key = { "ctrl+g", "cmd+g" } } } })
+same("setup: a view can have several keys", "ctrl+g cmd+g", keys)
+same("setup: and one action for them", "switch_nvim", actions)
+local _, _, err = setup({ views = { { "session" } } })
+check("setup: an unknown view names the real ones", err ~= nil and err:find("sessions, tabs", 1, true) ~= nil)
+_, _, err = setup({ views = { { "tabs" }, { "tabs" } } })
+check("setup: a repeated view is refused", err ~= nil and err:find("twice", 1, true) ~= nil)
+
+-- after setup, since it needs the stub
+local server = require("switcher.server")
+
+local function terminal(id)
+    return { block_id = id, creator_name = "com.superlogical.terminal" }
+end
+local window = {
+    layers = {
+        {
+            kind = "tiled",
+            layout = {
+                split = {
+                    before = { block_id = "left" },
+                    after = {
+                        split = { before = { block_id = "page" }, after = { block_id = "right" } },
+                    },
+                },
+            },
+            blocks = { terminal("left"), { block_id = "page", creator_name = "acme.page" }, terminal("right") },
+        },
+    },
+}
+same("panes: the focused one comes first", "right", server.next_terminal(window, "right"))
+same("panes: then the ones after it, wrapping around", "left", server.next_terminal(window, "right", "right"))
+check("panes: and nothing once all were shown", server.next_terminal(window, "right", "left") == nil)
+same("panes: one that isn't a terminal is skipped", "right", server.next_terminal(window, "page", "left"))

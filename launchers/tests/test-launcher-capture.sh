@@ -10,6 +10,8 @@ source "$SCRIPT_DIR/../../tmux/scripts/tests/_test-helpers.sh"
 CAPTURE="$SCRIPT_DIR/../bin/capture.sh"
 # shellcheck source=launchers/bin/capture.sh
 source "$CAPTURE"
+# shellcheck source=launchers/lib/rex.sh
+source "$SCRIPT_DIR/../lib/rex.sh"
 
 TEST_DIR="$(mktemp -d)"
 TEST_DIR="$(cd "$TEST_DIR" && pwd -P)"

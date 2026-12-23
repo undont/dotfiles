@@ -6,11 +6,6 @@
 [[ -n "${_LAUNCHER_BACKEND_SH_LOADED:-}" ]] && return 0
 _LAUNCHER_BACKEND_SH_LOADED=1
 
-# shellcheck source=launchers/lib/tmux.sh
-source "${BASH_SOURCE%/*}/tmux.sh"
-# shellcheck source=launchers/lib/rex.sh
-source "${BASH_SOURCE%/*}/rex.sh"
-
 launcher_backend() {
     if [[ -n "${LAUNCHER_BACKEND:-}" ]]; then
         printf '%s\n' "$LAUNCHER_BACKEND"
@@ -22,6 +17,10 @@ launcher_backend() {
         printf 'tmux\n'
     fi
 }
+
+# only the active one: tmux.sh loads from tmux/, which rex doesn't depend on
+# shellcheck source=launchers/lib/tmux.sh
+source "${BASH_SOURCE%/*}/$(launcher_backend).sh"
 
 launcher_sessions() {
     "$(launcher_backend)_sessions"

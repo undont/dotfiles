@@ -8,7 +8,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=tmux/scripts/tests/_test-helpers.sh
 source "$SCRIPT_DIR/../../tmux/scripts/tests/_test-helpers.sh"
-source "$SCRIPT_DIR/../../tmux/scripts/_lib/common.sh"
+source "$SCRIPT_DIR/../../scripts/_lib/picker.sh"
 # shellcheck source=launchers/lib/layout.sh
 source "$SCRIPT_DIR/../lib/layout.sh"
 
