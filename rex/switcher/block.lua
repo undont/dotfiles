@@ -453,6 +453,21 @@ local function view_index(views, name)
     return 1
 end
 
+-- a view key pressed over the open switcher
+local function show_or_close(self, args)
+    local cache = self.cache
+    if cache.views[cache.view].name == args.view then
+        self:after(0, function()
+            focus.back(self)
+        end)
+        return {}
+    end
+    cache.prompt = nil
+    show_view(self, view_index(cache.views, args.view))
+    self:redraw()
+    return {}
+end
+
 -- hub.lua's call: takes what it read, returns what to read or do next
 local function sync(self, report)
     local cache = self.cache
@@ -542,6 +557,11 @@ rex.block_type({
         end)
     end,
     methods = {
+        show_or_close = {
+            description = "Shows a view, or closes the switcher when it's already on it.",
+            args = { view = "string" },
+            run = show_or_close,
+        },
         sync = {
             description = "Takes what hosts/hub.lua read on another host, and returns what to read or do there next.",
             args = {

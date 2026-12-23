@@ -110,6 +110,20 @@ open_with() {
     sleep 0.5
 }
 
+# the header's blue name
+current_view() {
+    rex_on here block capture -s "$session" -b "$picker" --format vt |
+        perl -ne 'if (/\e\[38;5;4m(sessions|tabs|agents|nvim|processes)/) { print $1; exit }'
+}
+is_on() { [[ "$(current_view)" == "$1" ]]; }
+# usage: comes_on VIEW
+comes_on() { wait_for 3 is_on "$1"; }
+# usage: press ACTION, over the open picker
+press() {
+    rex_on here "do" -s "$session" "$1" >/dev/null
+    sleep 0.5
+}
+
 # the switcher as the action opens it for an app that's connected to "there"
 # usage: open_switcher VIEW
 open_switcher() {
@@ -189,6 +203,25 @@ typed fresh
 key enter
 assert_success "a new session closes it" wait_for 2 is_closed
 assert_equals "and is there" "alpha dot-dev fresh" "$(names here)"
+
+open_with switch_session
+opened=$picker
+key down
+assert_success "it opens on its key's view" comes_on sessions
+press switch_agent
+assert_success "another view's key switches to it" comes_on agents
+press switch_tab
+assert_success "and so does the next one" comes_on tabs
+find_picker
+assert_equals "in the same switcher" "$opened" "$picker"
+press switch_tab
+assert_success "the shown view's key closes it" wait_for 2 is_closed
+open_with kill_session
+opened=$picker
+press switch_session
+find_picker
+assert_equals "a view's key does nothing over another picker" "$opened" "$picker"
+close_picker
 
 section "another host"
 

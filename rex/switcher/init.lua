@@ -77,6 +77,31 @@ local function enabled_views(views)
 end
 
 ---@param ctx rex.Context
+---@return boolean
+local function in_switcher(ctx)
+    if not ctx.block_id then
+        return false
+    end
+    local described = rex.session.describe_block({ block_id = ctx.block_id })
+    return described ~= nil and described.block.creator_name == constants.PLUGIN
+end
+
+---@param ctx rex.Context
+---@param view string
+local function show_or_close(ctx, view)
+    local shown, err = rex.call("block.method", {
+        session_id = ctx.session_id,
+        block_id = ctx.block_id,
+        creator = constants.PLUGIN,
+        method = "show_or_close",
+        args = { view = view },
+    })
+    if not shown then
+        rex.log("warn", "switcher: show_or_close: " .. tostring(err))
+    end
+end
+
+---@param ctx rex.Context
 ---@param view string the one it starts on
 ---@param names string[]
 ---@param colours? fun(): switcher.Colours
@@ -101,7 +126,11 @@ function M.setup(config)
     for i, view in ipairs(enabled_views(config.views or all_views())) do
         names[i] = view.name
         layers.action(view.key, view.action, view.title, function(ctx)
-            open(ctx, view.name, names, config.colours)
+            if in_switcher(ctx) then
+                show_or_close(ctx, view.name)
+            else
+                open(ctx, view.name, names, config.colours)
+            end
         end)
         if view.name == "processes" then
             require("switcher.processes.actions")
