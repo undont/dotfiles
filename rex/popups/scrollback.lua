@@ -6,7 +6,6 @@ local focus = require("switcher.focus")
 local picklist = require("popups.picklist")
 local prompt = require("switcher.ui.prompt")
 local server = require("switcher.server")
-local theme = require("switcher.theme")
 
 local COPIED_SECONDS = 0.6
 
@@ -131,10 +130,11 @@ rex.block_type({
         block = "string",
         kind = "string",
         remote = "boolean",
+        colours = "any",
     },
     create = function(self)
         local kind = KINDS[self.options.kind]
-        self.cache.colours = theme.read()
+        self.cache.colours = self.options.colours
         picklist.create(self)
         local items = {}
         for _, text in ipairs(kind.find(scrollback(self.options))) do

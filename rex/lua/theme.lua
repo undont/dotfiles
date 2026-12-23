@@ -1,4 +1,4 @@
--- colours from the active dotfiles theme, for what the terminal palette lacks
+-- the active dotfiles theme's colours, for the switcher and the popups
 
 local M = {}
 
@@ -10,13 +10,8 @@ highlight=${FZF_DEFAULT_OPTS#*bg+:}
 printf '%s\n' "${highlight%%,*}" "$TMUX_ACCENT_CYAN" "$TMUX_ACCENT_PURPLE" "$TMUX_ACCENT_GREEN"
 ]]
 
----@class theme.Colours
----@field highlight string the selected row, as in fzf
----@field cyan? string nil when the theme can't be read, as are the rest
----@field purple? string
----@field green? string
-
----@return theme.Colours
+-- highlight is fzf's selected row. the others are nil when the theme can't be read
+---@return switcher.Colours
 function M.read()
     local result = rex.exec({ "/bin/bash", "-c", SCRIPT })
     local values = {}

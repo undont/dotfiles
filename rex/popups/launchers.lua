@@ -10,7 +10,6 @@ local logo = require("switcher.ui.logo")
 local picklist = require("popups.picklist")
 local prompt = require("switcher.ui.prompt")
 local server = require("switcher.server")
-local theme = require("switcher.theme")
 
 ---@class launchers.Launcher: picklist.Item
 ---@field name string
@@ -627,9 +626,9 @@ end
 rex.block_type({
     name = constants.PLUGIN .. ".launchers",
     title = "Launchers",
-    options = { client = "string", session = "string", window = "string", block = "string" },
+    options = { client = "string", session = "string", window = "string", block = "string", colours = "any" },
     create = function(self)
-        self.cache.colours = theme.read()
+        self.cache.colours = self.options.colours
         self.cache.screens = {}
         -- rex only changes a session it's attached to
         server.attach(rex, self.options.session)

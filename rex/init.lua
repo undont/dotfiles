@@ -73,9 +73,17 @@ require("marks")
 require("app-actions")
 require("resume")
 local projects = require("projects")
-require("switcher.processes.actions")
-require("switcher")
 require("popups")
+require("switcher").setup({
+    views = {
+        { "sessions", key = "`>s" },
+        { "tabs", key = "`>f" },
+        { "agents", key = "`>a" },
+        { "nvim", key = "`>n" },
+        { "processes", key = "`>shift+p" },
+    },
+    colours = require("theme").read,
+})
 
 local overrides = {}
 local local_path = os.getenv("HOME") .. "/.config/rex/local.lua"

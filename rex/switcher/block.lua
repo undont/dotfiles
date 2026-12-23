@@ -14,7 +14,6 @@ local preview = require("switcher.ui.preview")
 local prompt = require("switcher.ui.prompt")
 local remotes = require("switcher.hosts.remotes")
 local screens = require("switcher.screens")
-local theme = require("switcher.theme")
 
 local PREVIEW_SECONDS = 0.5
 local LIST_SECONDS = 2
@@ -33,21 +32,15 @@ local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
 ---@class switcher.View
 ---@field name "sessions"|"tabs"|"agents"|"nvim"|"processes"
 ---@field list fun(ctx: rows.Context): switcher.Row[]
----@field art fun(colours: theme.Colours, row: switcher.Row?): string[]
+---@field art fun(colours: switcher.Colours, row: switcher.Row?): string[]
 ---@field art_height integer the art's rows; one line more reaches into the blank row above
 ---@field legend? table[] spans
 ---@field columns table[]
 ---@field cells fun(row: switcher.Row): table one per column
 ---@field keys switcher.Key[]
 
----@type switcher.View[]
-local VIEWS = {
-    require("switcher.views.sessions"),
-    require("switcher.views.tabs"),
-    require("switcher.views.agents"),
-    require("switcher.views.nvim"),
-    require("switcher.views.processes"),
-}
+-- a dark grey of the terminal's extended palette
+local HIGHLIGHT = 236
 
 local DIM = frames.DIM
 local ACTIVE_VIEW = rex.tui.style({ fg = 4, bold = true })
@@ -128,7 +121,7 @@ end
 local function refresh_list(self)
     local cache, options = self.cache, self.options
     local revision = cache.revision
-    local rows = VIEWS[cache.view].list({
+    local rows = cache.views[cache.view].list({
         server = rex,
         switcher = self.id,
         origin_session = options.session,
@@ -158,10 +151,10 @@ end
 ---@param index integer
 local function show_view(self, index)
     local cache = self.cache
-    cache.view = (index - 1) % #VIEWS + 1
+    cache.view = (index - 1) % #cache.views + 1
     cache.revision = cache.revision + 1
     cache.home_rows, cache.rows, cache.shown, cache.preview = {}, {}, {}, {}
-    remotes.recall(self, VIEWS[cache.view].name)
+    remotes.recall(self, cache.views[cache.view].name)
     cache.selected = 1
     cache.searching = false
     cache.query = rex.tui.field({})
@@ -233,7 +226,7 @@ local function browse_key(self, ev)
         BROWSE[ev.key](self)
         return
     end
-    for _, binding in ipairs(VIEWS[self.cache.view].keys) do
+    for _, binding in ipairs(self.cache.views[self.cache.view].keys) do
         local row = selected_row(self)
         if binding.key == ev.key and (row or not binding.needs_row) then
             binding.run(self, row)
@@ -275,7 +268,7 @@ local function draw_header(self, frame)
         return
     end
     local x = 1
-    for i, view in ipairs(VIEWS) do
+    for i, view in ipairs(cache.views) do
         local style = i == cache.view and ACTIVE_VIEW or DIM
         x = frame:print(x, 1, style(view.name)) + 2
     end
@@ -288,7 +281,7 @@ end
 
 -- the view's art and legend, between blank rows; returns the frame below them
 local function draw_art(self, frame)
-    local view = VIEWS[self.cache.view]
+    local view = self.cache.views[self.cache.view]
     if frame.width < MIN_LIST_COLUMNS or frame.height - view.art_height < MIN_LIST_ROWS then
         local _, rest = frame:cut_top(1)
         return rest
@@ -332,7 +325,7 @@ end
 -- the list, under a header per host when any row is from another one
 local function draw_list(self, frame)
     local cache = self.cache
-    local view = VIEWS[cache.view]
+    local view = cache.views[cache.view]
     local gutter = rex.tui.style({ fg = cache.colours.highlight })
     local blank = {}
     for i = 1, #view.columns + 1 do
@@ -378,7 +371,7 @@ local function draw_footer(self, frame)
         { key = "/", label = "search" },
         { key = "[/]", label = "view" },
     }
-    for _, binding in ipairs(VIEWS[self.cache.view].keys) do
+    for _, binding in ipairs(self.cache.views[self.cache.view].keys) do
         if binding.label then
             table.insert(hints, { key = binding.hint or binding.key, label = binding.label })
         end
@@ -417,10 +410,11 @@ local function draw(self, frame)
     end
 end
 
----@param name? string
+---@param views switcher.View[]
+---@param name string
 ---@return integer
-local function view_index(name)
-    for i, view in ipairs(VIEWS) do
+local function view_index(views, name)
+    for i, view in ipairs(views) do
         if view.name == name then
             return i
         end
@@ -432,7 +426,7 @@ end
 local function sync(self, report)
     local cache = self.cache
     local remote = remotes.get(self, report.host)
-    local received = remotes.receive(self, remote, report, VIEWS[cache.view].name)
+    local received = remotes.receive(self, remote, report, cache.views[cache.view].name)
     if received == "close" then
         self:after(0, function()
             focus.back(self)
@@ -458,7 +452,7 @@ local function sync(self, report)
         remote.jump = nil
     end
     return {
-        view = VIEWS[cache.view].name,
+        view = cache.views[cache.view].name,
         revision = cache.revision,
         all_sessions = cache.all_sessions,
         stepped_tabs = cache.stepped_tabs,
@@ -483,7 +477,9 @@ rex.block_type({
         session = "string",
         window = "string?",
         block = "string?",
-        view = "string?",
+        view = "string",
+        views = "any",
+        colours = "any?",
         host = "string?",
         hosts = "any?",
     },
@@ -492,8 +488,18 @@ rex.block_type({
         self.cache.revision = 0
         self.cache.stepped_tabs = {}
         self.cache.remotes = {}
-        self.cache.colours = theme.read()
-        show_view(self, view_index(self.options.view))
+        local colours = self.options.colours or {}
+        self.cache.colours = {
+            highlight = colours.highlight or HIGHLIGHT,
+            cyan = colours.cyan,
+            purple = colours.purple,
+            green = colours.green,
+        }
+        self.cache.views = {}
+        for i, name in ipairs(self.options.views) do
+            self.cache.views[i] = require("switcher.views." .. name)
+        end
+        show_view(self, view_index(self.cache.views, self.options.view))
         self:every(PREVIEW_SECONDS, function()
             refresh_preview(self)
             self:redraw()

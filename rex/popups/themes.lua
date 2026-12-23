@@ -8,7 +8,6 @@ local frames = require("switcher.ui.frames")
 local logo = require("switcher.ui.logo")
 local picklist = require("popups.picklist")
 local prompt = require("switcher.ui.prompt")
-local theme = require("switcher.theme")
 
 ---@class themes.Item: picklist.Item text is the theme's name
 ---@field current boolean
@@ -76,9 +75,9 @@ local KEYS = {
 rex.block_type({
     name = constants.PLUGIN .. ".themes",
     title = "Themes",
-    options = { client = "string", session = "string", window = "string", block = "string" },
+    options = { client = "string", session = "string", window = "string", block = "string", colours = "any" },
     create = function(self)
-        self.cache.colours = theme.read()
+        self.cache.colours = self.options.colours
         picklist.create(self)
         self.cache.loading = true
         self:after(0, function()

@@ -5,13 +5,15 @@ local hosts = require("switcher.hosts")
 
 local M = {}
 
----@param key string
+---@param key? string
 ---@param name string
 ---@param title string
 ---@param run fun(ctx: table)
 function M.action(key, name, title, run)
     rex.action({ name = name, title = title, run = run })
-    rex.bind(key, name)
+    if key then
+        rex.bind(key, name)
+    end
 end
 
 function M.active_window()
