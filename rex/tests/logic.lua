@@ -160,3 +160,26 @@ same("panes: the focused one comes first", "right", server.next_terminal(window,
 same("panes: then the ones after it, wrapping around", "left", server.next_terminal(window, "right", "right"))
 check("panes: and nothing once all were shown", server.next_terminal(window, "right", "left") == nil)
 same("panes: one that isn't a terminal is skipped", "right", server.next_terminal(window, "page", "left"))
+
+_G.rex = {
+    tui = {
+        style = function(attrs)
+            return function(text)
+                return { text = text, dim = attrs.dim, fg = attrs.fg }
+            end
+        end,
+    },
+    text = {
+        -- zero for the combining marks used below
+        width = function(char)
+            return char:find("^\204") and 0 or 1
+        end,
+    },
+}
+local ansi = require("switcher.ui.ansi")
+
+local IMAGE_CELL = "\244\142\187\174"
+local spans = ansi.lines("│\27[32m" .. IMAGE_CELL .. "\204\133\204\141" .. IMAGE_CELL .. "\27[39m│")[1]
+same("preview: an image's cells are blocks, without their marks", "│ ░ ░ │", texts(spans))
+check("preview: dim, and not in the image's own colour", spans[2].dim and spans[2].fg == nil)
+same("preview: text after an image is kept", "░ é", texts(ansi.lines(IMAGE_CELL .. "\204\133é")[1]))

@@ -2,6 +2,12 @@
 
 local M = {}
 
+-- where a program puts a cell of a kitty image, followed by up to three zero-width
+-- marks. the image isn't in the terminal's output, so a dim block stands for it
+local IMAGE_CELL = "\244\142\187\174"
+local MAX_MARKS = 3
+local IMAGE_BLOCK = rex.tui.style({ dim = true })("░")
+
 ---@class ansi.Attrs
 ---@field fg? string|integer
 ---@field bg? string|integer
@@ -101,6 +107,39 @@ local function only_sgr(text)
     return (text:gsub("\r", ""))
 end
 
+---@param text string
+---@param at integer
+---@return integer the first byte after the marks
+local function skip_marks(text, at)
+    for _ = 1, MAX_MARKS do
+        local mark = text:match("^[\194-\244][\128-\191]+", at)
+        if not mark or rex.text.width(mark) > 0 then
+            break
+        end
+        at = at + #mark
+    end
+    return at
+end
+
+---@param spans table[]
+---@param text string
+---@param style fun(text: string): table
+local function add_spans(spans, text, style)
+    local at = 1
+    while at <= #text do
+        local image = text:find(IMAGE_CELL, at, true)
+        local before = text:sub(at, (image or #text + 1) - 1)
+        if before ~= "" then
+            table.insert(spans, style(before))
+        end
+        if not image then
+            return
+        end
+        table.insert(spans, IMAGE_BLOCK)
+        at = skip_marks(text, image + #IMAGE_CELL)
+    end
+end
+
 -- each line as a list of spans; a style carries over to the next line
 ---@param text string
 ---@return table[][]
@@ -112,10 +151,7 @@ function M.lines(text)
         local spans, at = {}, 1
         while at <= #line do
             local from, to, params = line:find("\27%[([%d;:]*)m", at)
-            local chunk = line:sub(at, (from or #line + 1) - 1)
-            if chunk ~= "" then
-                table.insert(spans, style(chunk))
-            end
+            add_spans(spans, line:sub(at, (from or #line + 1) - 1), style)
             if not from then
                 break
             end
