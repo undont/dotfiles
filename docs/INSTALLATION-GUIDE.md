@@ -368,6 +368,7 @@ Step 5: Creating symlinks...
 
 - **TPM (Tmux Plugin Manager)**: Clones the repository to `~/.tmux/plugins/tpm`
 - **lazy.nvim**: Auto-installed by Neovim configuration on first launch
+- **rex-fingers** (macOS, core and above): Downloads the pinned release to `~/.config/rex/plugins/rex-fingers`
 
 **TPM (Tmux)**:
 
@@ -516,6 +517,7 @@ Step 10: Setting up secrets...
 | Symlinks  | full    | `karabiner.json` (file check)                                                                            |
 | TPM       | minimal | `~/.tmux/plugins/tpm` exists                                                                             |
 | lazy.nvim | core    | `~/.local/share/nvim/lazy` exists (after first nvim launch)                                              |
+| Rex       | core    | the rex-fingers plugin is installed (macOS)                                                              |
 | Secrets   | minimal | `~/.config/zsh/secrets.zsh` or `~/.config/dotfiles/secrets` exists                                       |
 
 **What you'll see**:

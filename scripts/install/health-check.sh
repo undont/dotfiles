@@ -243,6 +243,17 @@ if should_install "core"; then
     else
         printf '%sOK%s\n' "${GREEN}" "${NC}"
     fi
+
+    if is_macos; then
+        printf "Checking %-44s " "rex-fingers (Rex)..."
+        if [[ -x "$HOME/.config/rex/plugins/rex-fingers/bin/rex-fingers" ]]; then
+            printf '%sOK%s\n' "${GREEN}" "${NC}"
+        else
+            printf '%sMISSING%s\n' "${YELLOW}" "${NC}"
+            printf '  Install with: ./scripts/install/install-rex-fingers.sh\n'
+            ISSUES=1
+        fi
+    fi
 fi
 
 echo ""

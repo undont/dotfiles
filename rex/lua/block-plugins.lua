@@ -3,6 +3,7 @@
 
 require("actions")
 require("popups")
+require("fingers")
 require("history").setup({
     watcher = true,
     keys = { back = "`>-", forward = "`>=" },
