@@ -9,14 +9,15 @@ local PROGRAM = "nvim"
 return {
     name = PROGRAM,
     starts_on = "block",
+    by_session = true,
     list = rows.list,
     art = function(colours)
         return logo.program(PROGRAM, colours)
     end,
     art_height = 3,
-    columns = { { max_width = 24 }, {} },
+    columns = { {} },
     cells = function(row)
-        return { row.place, row.cwd }
+        return { row.cwd }
     end,
     keys = {
         {

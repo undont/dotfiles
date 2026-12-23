@@ -396,6 +396,17 @@ key x
 assert_success "a remembered row waits for its host" shows "Still connecting to there."
 close_picker
 
+over fresh
+run_in_pane "nvim -u NONE"
+sleep 1
+over dot-dev
+open_switcher nvim
+key f1
+assert_success "a host has its header when only its rows are listed" shows "this mac"
+assert_success "over the session's" shows fresh
+assert_failure "which the row leaves out" shows "fresh:1"
+close_picker
+
 section "processes"
 
 run_in_pane "sleep 97"

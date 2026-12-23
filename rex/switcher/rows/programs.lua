@@ -1,4 +1,5 @@
--- the panes running given programs, for the agent and nvim views
+-- the panes running given programs, for the agent and nvim views: sessions by
+-- recency, and their panes in layout order
 
 local server = require("switcher.server")
 local shared = require("switcher.rows.shared")
@@ -12,7 +13,7 @@ local M = {}
 ---@return switcher.Row[]
 function M.list(ctx, wanted, detail)
     local rows = {}
-    for _, session in ipairs(server.sessions(ctx.server)) do
+    for _, session in ipairs(shared.sessions(ctx)) do
         local view = server.attach(ctx.server, session.session_id)
         for tab, window in ipairs(view and view.windows or {}) do
             for _, pane in ipairs(server.terminals(window)) do
@@ -37,7 +38,7 @@ function M.list(ctx, wanted, detail)
             end
         end
     end
-    return shared.by_recency(rows, "block")
+    return rows
 end
 
 return M

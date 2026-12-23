@@ -44,10 +44,11 @@ return {
     legend = LEGEND,
     name = "agents",
     starts_on = "block",
+    by_session = true,
     list = rows.list,
-    columns = { { width = 1 }, { max_width = 24 }, { max_width = 10 }, {}, { max_width = 6 } },
+    columns = { { width = 1 }, { max_width = 10 }, {}, { max_width = 6 } },
     cells = function(row)
-        return { STATES[row.state] or " ", row.place, frames.DIM(row.label), row.title, frames.DIM(row.age) }
+        return { STATES[row.state] or " ", frames.DIM(row.label), row.title, frames.DIM(row.age) }
     end,
     keys = {
         { key = "n", label = "new", run = new },

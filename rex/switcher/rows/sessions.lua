@@ -27,7 +27,7 @@ end
 ---@return switcher.Row[]
 function M.list(ctx)
     local rows = {}
-    for _, session in ipairs(server.sessions(ctx.server)) do
+    for _, session in ipairs(shared.sessions(ctx)) do
         local view = server.attach(ctx.server, session.session_id)
         local tab = view and shown_tab(ctx, view)
         if tab then
@@ -47,7 +47,7 @@ function M.list(ctx)
             })
         end
     end
-    return shared.by_recency(rows, "session")
+    return rows
 end
 
 return M

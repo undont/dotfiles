@@ -478,8 +478,8 @@ local function host_header(host)
     return (host == constants.THIS_MACHINE and LAPTOP or SERVER) .. "  " .. host
 end
 
--- the list, under a header per host when any row is from another one, and per session
--- in a view grouped by it
+-- the list, under a header per host when others are connected, and per session in a
+-- view grouped by it
 local function draw_list(self, frame)
     local cache = self.cache
     local view = cache.views[cache.view]
@@ -488,7 +488,7 @@ local function draw_list(self, frame)
     for i = 1, #view.columns + 1 do
         blank[i] = ""
     end
-    local grouped = has_other_hosts(cache.rows)
+    local grouped = #(self.options.hosts or {}) > 0
     local items, headers = {}, {}
     local selected = 1
     for i, row in ipairs(cache.shown) do
@@ -505,7 +505,7 @@ local function draw_list(self, frame)
                 table.insert(items, blank)
             end
             table.insert(items, blank)
-            headers[#items] = SESSION(row.session_label)
+            headers[#items] = SESSION(row.place:match("^(.*):"))
         end
         local marker = i == cache.selected and frames.ACCENT or gutter
         table.insert(items, { marker("▌"), unpack(view.cells(row)) })

@@ -1,7 +1,7 @@
 -- every pane on a server: sessions by recency, and their panes in layout order
 
-local recent = require("switcher.recent")
 local server = require("switcher.server")
+local shared = require("switcher.rows.shared")
 
 local M = {}
 
@@ -39,11 +39,8 @@ end
 ---@param ctx rows.Context
 ---@return switcher.Row[]
 function M.list(ctx)
-    local sessions = recent.sort(server.sessions(ctx.server), "session", function(session)
-        return session.session_id
-    end)
     local rows = {}
-    for _, session in ipairs(sessions) do
+    for _, session in ipairs(shared.sessions(ctx)) do
         local view = server.attach(ctx.server, session.session_id)
         for tab, window in ipairs(view and view.windows or {}) do
             for _, pane in ipairs(server.terminals(window)) do
@@ -57,7 +54,6 @@ function M.list(ctx)
                     title = title,
                     place = place,
                     session = session.session_id,
-                    session_label = session.label,
                     window = window.window_id,
                     block = pane.block,
                     view = window,

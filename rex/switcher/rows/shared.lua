@@ -2,6 +2,7 @@
 -- own server and hub.lua another host's, so nothing in rows/ uses rex.tui
 
 local recent = require("switcher.recent")
+local server = require("switcher.server")
 
 local M = {}
 
@@ -19,7 +20,6 @@ local M = {}
 ---@field label string
 ---@field place string where it is: "session", "session:tab" or "session:tab.pane"
 ---@field session string
----@field session_label? string set in a view that groups by session
 ---@field window? string the tab to jump to
 ---@field block? string the pane to jump to
 ---@field view rex.Window the tab to preview
@@ -35,12 +35,12 @@ function M.where(row)
     return row.host and place .. " on " .. row.host or place
 end
 
----@param rows switcher.Row[]
----@param kind "session"|"window"|"block"
----@return switcher.Row[]
-function M.by_recency(rows, kind)
-    return recent.sort(rows, kind, function(row)
-        return row.id
+-- the server's sessions, most recently viewed first
+---@param ctx rows.Context
+---@return table[]
+function M.sessions(ctx)
+    return recent.sort(server.sessions(ctx.server), "session", function(session)
+        return session.session_id
     end)
 end
 
