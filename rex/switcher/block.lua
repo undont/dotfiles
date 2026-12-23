@@ -142,7 +142,7 @@ end
 
 ---@param index integer
 local function select_index(self, index)
-    self.cache.selected = math.max(1, math.min(#self.cache.shown, index))
+    self.cache.selected = frames.wrapped(index, #self.cache.shown)
     refresh_preview(self)
 end
 

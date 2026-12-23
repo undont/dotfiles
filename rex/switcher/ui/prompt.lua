@@ -92,7 +92,7 @@ end
 
 function KEYS.choose(self, prompt, ev)
     if MOVES[ev.key] then
-        prompt.selected = math.max(1, math.min(#prompt.items, prompt.selected + MOVES[ev.key]))
+        prompt.selected = frames.wrapped(prompt.selected + MOVES[ev.key], #prompt.items)
     elseif ev.key == "enter" or ev.key == "space" then
         self.cache.prompt = nil
         prompt.done(prompt.items[prompt.selected].id)

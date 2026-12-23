@@ -108,18 +108,27 @@ local function page(pages)
     end
 end
 
+-- one row, from the last to the first and back
+---@param by 1|-1
+---@return fun(list: table)
+local function next_row(by)
+    return function(list)
+        list.selected = frames.wrapped(list.selected + by, #list.shown)
+    end
+end
+
 local ALWAYS = {
-    up = step(-1),
-    down = step(1),
-    ["ctrl+k"] = step(-1),
-    ["ctrl+j"] = step(1),
-    ["ctrl+p"] = step(-1),
-    ["ctrl+n"] = step(1),
+    up = next_row(-1),
+    down = next_row(1),
+    ["ctrl+k"] = next_row(-1),
+    ["ctrl+j"] = next_row(1),
+    ["ctrl+p"] = next_row(-1),
+    ["ctrl+n"] = next_row(1),
 }
 
 local BROWSE = {
-    j = step(1),
-    k = step(-1),
+    j = next_row(1),
+    k = next_row(-1),
     g = step(-math.huge),
     ["shift+g"] = step(math.huge),
     f = page(1),

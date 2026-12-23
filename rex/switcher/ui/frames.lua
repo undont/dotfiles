@@ -18,6 +18,14 @@ function M.sub(frame, x, y, width, height)
     return (rest:cut_left(width))
 end
 
+-- a list's row after the last is the first, and the one before the first the last
+---@param index integer
+---@param count integer
+---@return integer 1 in an empty list
+function M.wrapped(index, count)
+    return count == 0 and 1 or (index - 1) % count + 1
+end
+
 -- a rounded border on the frame's edge, and the frame inside it
 function M.border(frame, style)
     local width, height = frame.width, frame.height
