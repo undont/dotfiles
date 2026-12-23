@@ -54,7 +54,9 @@ function M.selected(self)
     return self.cache.list.shown[self.cache.list.selected]
 end
 
-local function refilter(list)
+---@param list table
+---@param kept? picklist.Item stays selected while it's shown; the first row when nil
+local function refilter(list, kept)
     local query = list.query.text
     local is_path = list.options.typed_paths and query:find("^[/~]")
     local terms = is_path and search.literal(query) or search.parse(query)
@@ -67,6 +69,11 @@ local function refilter(list)
     end
     if list.options.ranked and #terms > 0 then
         list.shown = search.ranked(terms, list.shown)
+    end
+    for i, item in ipairs(list.shown) do
+        if item == kept then
+            list.selected = i
+        end
     end
 end
 
@@ -127,17 +134,21 @@ local BROWSE = {
 local function search_key(list, ev)
     if ev.key == "esc" then
         list.searching = false
-        list.query = rex.tui.field({})
-    elseif not list.query:key(ev) then
-        return
+    elseif list.query:key(ev) then
+        refilter(list)
     end
-    refilter(list)
+end
+
+local function clear_search(list)
+    local selected = list.shown[list.selected]
+    list.query = rex.tui.field({})
+    refilter(list, selected)
 end
 
 ---@param self table
 ---@param ev rex.KeyEvent
 ---@param keys table<string, fun(self: table, item?: picklist.Item)> only enter's works in a search
----@param close fun(self: table) for q and esc
+---@param close fun(self: table) for q, and esc without a search
 ---@param needs_no_row? table<string, boolean> the keys that run without a selected row
 function M.key(self, ev, keys, close, needs_no_row)
     local list = self.cache.list
@@ -150,6 +161,8 @@ function M.key(self, ev, keys, close, needs_no_row)
         if item or needs_no_row and needs_no_row[ev.key] then
             keys[ev.key](self, item)
         end
+    elseif ev.key == "esc" and list.query.text ~= "" then
+        clear_search(list)
     elseif ev.key == "q" or ev.key == "esc" then
         close(self)
     elseif BROWSE[ev.key] then
@@ -165,6 +178,8 @@ local function draw_search(list, frame)
     symbol:print(1, 1, frames.ACCENT(list.searching and SEARCHING or BROWSING))
     if list.searching then
         input:field(list.query)
+    else
+        input:print(1, 1, list.query.text)
     end
 end
 

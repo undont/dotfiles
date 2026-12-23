@@ -198,10 +198,19 @@ local MOVES = {
 local function search_key(self, ev)
     if ev.key == "esc" then
         self.cache.searching = false
-        self.cache.query = rex.tui.field({})
-    elseif not self.cache.query:key(ev) then
+    elseif self.cache.query:key(ev) then
+        refilter(self)
+        refresh_preview(self)
+    end
+end
+
+---@param self table
+local function clear_or_close(self)
+    if self.cache.query.text == "" then
+        focus.back(self)
         return
     end
+    self.cache.query = rex.tui.field({})
     refilter(self)
     refresh_preview(self)
 end
@@ -234,7 +243,7 @@ local BROWSE = {
     end,
     space = jump,
     q = focus.back,
-    esc = focus.back,
+    esc = clear_or_close,
 }
 BROWSE["]"] = BROWSE.tab
 BROWSE["["] = BROWSE["shift+tab"]
@@ -283,6 +292,10 @@ local function draw_header(self, frame)
         local slash, input = frame:cut_left(2)
         slash:print(1, 1, "/")
         input:field(cache.query)
+        return
+    end
+    if cache.query.text ~= "" then
+        frame:print(1, 1, "/ " .. cache.query.text)
         return
     end
     local x = 1
