@@ -13,7 +13,7 @@ local LOGIN_SHELL = 's=${SHELL:-$(getent passwd "$(id -un)" 2>/dev/null | cut -d
 
 ---@param argv string[]
 ---@return string[]
-function M.login_command(argv)
+local function login_command(argv)
     local command = { "/bin/sh", "-c", LOGIN_SHELL, "sh" }
     for _, arg in ipairs(argv) do
         table.insert(command, arg)
@@ -39,7 +39,7 @@ local REPO = rex.fs.realpath(constants.ROOT):match("^(.*)/")
 ---@param ... string
 ---@return string[]
 function M.repo_script(script, ...)
-    return M.login_command({ REPO .. "/" .. script, ... })
+    return login_command({ REPO .. "/" .. script, ... })
 end
 
 return M
