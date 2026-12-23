@@ -49,6 +49,8 @@ rex.bind("alt+shift+0", "pane.balance")
 
 rex.bind("cmd+\\", "client.sidebar.toggle")
 
+rex.bind("cmd+p", "session.switch")
+
 rex.bind("cmd+[", "client.tab.previous")
 rex.bind("cmd+]", "client.tab.next")
 
