@@ -231,6 +231,15 @@ assert_success "a new session closes it" wait_for 2 is_closed
 assert_equals "and is there" "alpha dot-dev fresh" "$(names here)"
 
 open_with switch_session
+key n
+key enter
+assert_success "so does one with no name" wait_for 2 is_closed
+named=$(names here | tr ' ' '\n' | grep -vxE 'alpha|dot-dev|fresh')
+assert_success "which rex names" grep -qxE '[a-z]+-[a-z]+' <<<"$named"
+api here session.destroy "{\"session_id\":\"$(session_id here "$named")\"}" >/dev/null
+assert_equals "and is cleaned up" "alpha dot-dev fresh" "$(names here)"
+
+open_with switch_session
 opened=$picker
 key down
 assert_success "it opens on its key's view" comes_on sessions
