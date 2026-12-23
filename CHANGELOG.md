@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.178] - 2026-12-23
+
+### Added
+
+- The rex switcher's blocks view, in place of tabs, lists every pane on every connected host under its session. `rex/switcher/rows/blocks.lua`, `rex/switcher/views/blocks.lua`
+- `x` closes one pane in the blocks view, and `n` opens a shell in the selected session. `rex/switcher/kills.lua`, `rex/switcher/views/blocks.lua`
+- The rex switcher returns to the row and pane each view was left on, while it's open. `rex/switcher/block.lua`
+- The rex switcher shows how many rows are scrolled out of view. `rex/switcher/block.lua`
+- A new rex session with a blank name gets one from rex. `rex/switcher/views/sessions.lua`
+
+### Changed
+
+- The rex switcher's agents and nvim views are grouped by session, and `{`/`}` step between sessions. `rex/switcher/rows/panes.lua`, `rex/switcher/block.lua`
+- `n` in the agents and nvim views opens in the selected session. `rex/switcher/programs.lua`
+- Host names show in every rex switcher view while another host is connected. `rex/switcher/block.lua`
+
+### Fixed
+
+- The rex pickers open faster, most of all over a session on another host. `rex/switcher/layers.lua`, `rex/switcher/init.lua`, `rex/lua/theme.lua`
+- Every rex switcher view's list starts at the same row. `rex/switcher/block.lua`, `rex/switcher/views/processes.lua`
+
+### Removed
+
+- The rex process view's legend. `rex/switcher/views/processes.lua`
+
 ## [0.2.177] - 2026-12-23
 
 ### Changed
