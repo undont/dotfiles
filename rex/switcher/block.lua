@@ -2,10 +2,6 @@
 -- selected one. init.lua opens it in a floating layer.
 -- rex refuses api calls made inside pcall here
 
-require("popups.confirm")
-require("popups.launchers")
-require("popups.scrollback")
-require("popups.themes")
 local ansi = require("switcher.ui.ansi")
 local constants = require("switcher.constants")
 local focus = require("switcher.focus")

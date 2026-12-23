@@ -5,7 +5,7 @@
 
 package.path = rex.fs.script_dir():gsub("/popups$", "") .. "/?.lua;" .. package.path
 
-local constants = require("switcher.constants")
+local PLUGIN = require("popups.plugin")
 
 local POLL_SECONDS = 0.1
 
@@ -17,7 +17,7 @@ while true do
     local reply = host.call("block.method", {
         session_id = session,
         block_id = block,
-        creator = constants.PLUGIN,
+        creator = PLUGIN,
         method = "take_copy",
         args = {},
     })

@@ -1,7 +1,7 @@
 -- the prompt behind the kill keys: asks, then kills the session or tab it was
 -- opened over. lua/actions.lua opens it in a floating layer
 
-local constants = require("switcher.constants")
+local PLUGIN = require("popups.plugin")
 local focus = require("switcher.focus")
 local kills = require("switcher.kills")
 local prompt = require("switcher.ui.prompt")
@@ -41,7 +41,7 @@ local function tab_row(self, view)
 end
 
 rex.block_type({
-    name = constants.PLUGIN .. ".confirm",
+    name = PLUGIN .. ".confirm",
     title = "Confirm",
     options = {
         client = "string",

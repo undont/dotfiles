@@ -1,8 +1,8 @@
 -- the theme list: favourites first, then the most recently used. picking one runs
 -- theme-switch on the host this is on. init.lua opens it in a floating layer
 
+local PLUGIN = require("popups.plugin")
 local commands = require("popups.commands")
-local constants = require("switcher.constants")
 local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
 local logo = require("switcher.ui.logo")
@@ -73,7 +73,7 @@ local KEYS = {
 }
 
 rex.block_type({
-    name = constants.PLUGIN .. ".themes",
+    name = PLUGIN .. ".themes",
     title = "Themes",
     options = { client = "string", session = "string", window = "string", block = "string", colours = "any" },
     create = function(self)

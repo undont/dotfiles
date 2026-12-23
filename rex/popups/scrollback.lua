@@ -1,6 +1,7 @@
 -- a list of the URLs or file paths in the scrollback of the pane it was opened
 -- over, newest first. init.lua opens it in a floating layer
 
+local PLUGIN = require("popups.plugin")
 local constants = require("switcher.constants")
 local focus = require("switcher.focus")
 local picklist = require("popups.picklist")
@@ -121,7 +122,7 @@ local function draw(self, frame)
 end
 
 rex.block_type({
-    name = constants.PLUGIN .. ".scrollback",
+    name = PLUGIN .. ".scrollback",
     title = "Scrollback",
     options = {
         client = "string",

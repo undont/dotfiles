@@ -1,5 +1,6 @@
 -- custom actions and their keys: the kill prompts
 
+local PLUGIN = require("popups.plugin")
 local layers = require("switcher.layers")
 local action = layers.action
 
@@ -9,7 +10,7 @@ local CONFIRM = { 0.35, 0.43, 0.3, 0.14 }
 ---@param kind "session"|"tab"
 local function confirm_kill(kind)
     return function(ctx)
-        layers.open_block(ctx, "confirm", CONFIRM, { kind = kind })
+        layers.open_block(ctx, PLUGIN .. ".confirm", CONFIRM, { kind = kind })
     end
 end
 

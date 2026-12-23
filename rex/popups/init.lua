@@ -1,7 +1,8 @@
 -- opens the lists that aren't switcher views: the URLs or paths in the focused
 -- pane's scrollback (scrollback.lua), the themes (themes.lua) and
--- the launchers (launchers.lua)
+-- the launchers (launchers/)
 
+local PLUGIN = require("popups.plugin")
 local commands = require("popups.commands")
 local constants = require("switcher.constants")
 local layers = require("switcher.layers")
@@ -10,6 +11,8 @@ local theme = require("theme")
 local BOUNDS = { 0.15, 0.15, 0.7, 0.7 }
 local THEME_BOUNDS = { 0.25, 0.15, 0.5, 0.7 }
 local LAUNCHER_BOUNDS = { 0.2, 0.15, 0.6, 0.7 }
+
+rex.plugin({ name = PLUGIN, module = "popups.blocks" })
 
 -- copy to this machine for a scrollback list on the session's host
 ---@param ctx rex.Context
@@ -32,7 +35,7 @@ end
 local function open_on(key, name, title, kind)
     layers.action(key, name, title, function(ctx)
         local remote = ctx.server ~= nil
-        local layer = layers.open_block(ctx, "scrollback", BOUNDS, { kind = kind, remote = remote, colours = theme.read() })
+        local layer = layers.open_block(ctx, PLUGIN .. ".scrollback", BOUNDS, { kind = kind, remote = remote, colours = theme.read() })
         if layer and remote then
             start_copies(ctx, layer.block_ids[1])
         end
@@ -53,9 +56,9 @@ rex.action({
 })
 
 layers.action("`>t", "switch_theme", "Switch Theme", function(ctx)
-    layers.open_block(ctx, "themes", THEME_BOUNDS, { colours = theme.read() })
+    layers.open_block(ctx, PLUGIN .. ".themes", THEME_BOUNDS, { colours = theme.read() })
 end)
 
 layers.action("`>p", "open_launcher", "Launch Session", function(ctx)
-    layers.open_block(ctx, "launchers", LAUNCHER_BOUNDS, { colours = theme.read() })
+    layers.open_block(ctx, PLUGIN .. ".launchers", LAUNCHER_BOUNDS, { colours = theme.read() })
 end)

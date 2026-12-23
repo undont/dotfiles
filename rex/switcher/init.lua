@@ -82,7 +82,7 @@ end
 ---@param colours? fun(): switcher.Colours
 local function open(ctx, view, names, colours)
     local others = hosts.others(ctx)
-    local layer = layers.open_block(ctx, "switcher", BOUNDS, {
+    local layer = layers.open_block(ctx, constants.PLUGIN .. ".switcher", BOUNDS, {
         view = view,
         views = names,
         host = ctx.server or constants.THIS_MACHINE,

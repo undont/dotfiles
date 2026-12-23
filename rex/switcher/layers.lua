@@ -1,4 +1,4 @@
--- the floating layers the plugin's blocks open in, and the key + action helper
+-- the floating layers blocks open in, and the key + action helper
 
 local constants = require("switcher.constants")
 local hosts = require("switcher.hosts")
@@ -29,14 +29,14 @@ function M.is_picker(block_id)
     return rex.session.describe_block({ block_id = block_id }).block.label == constants.PICKER_LABEL
 end
 
--- one of the switcher plugin's blocks in a floating layer. it runs on the
+-- a block in a floating layer. it runs on the
 -- session's host, which knows the app by its own id
 ---@param ctx rex.Context
----@param block string its name after the plugin's
+---@param flavor string
 ---@param bounds number[]
 ---@param options? table added to what every block takes: client, session, window and block
 ---@return table? layer nil over a picker
-function M.open_block(ctx, block, bounds, options)
+function M.open_block(ctx, flavor, bounds, options)
     if not ctx.block_id or M.is_picker(ctx.block_id) then
         return
     end
@@ -49,7 +49,6 @@ function M.open_block(ctx, block, bounds, options)
     for name, value in pairs(options or {}) do
         all[name] = value
     end
-    local flavor = constants.PLUGIN .. "." .. block
     local layer, err = rex.session.new_layer({
         bounds = bounds,
         focus = true,
