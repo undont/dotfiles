@@ -154,10 +154,11 @@ local function refresh_preview(self)
     end
 end
 
-local function refresh_list(self)
+---@param view switcher.View
+---@return switcher.Row[]
+local function home_rows(self, view)
     local cache, options = self.cache, self.options
-    local revision = cache.revision
-    local rows = cache.views[cache.view].list({
+    return view.list({
         server = rex,
         switcher = self.id,
         origin_session = options.session,
@@ -165,6 +166,12 @@ local function refresh_list(self)
         all_sessions = cache.all_sessions,
         stepped_tabs = cache.stepped_tabs,
     })
+end
+
+local function refresh_list(self)
+    local cache = self.cache
+    local revision = cache.revision
+    local rows = home_rows(self, cache.views[cache.view])
     if cache.revision == revision then
         cache.home_rows = rows
         remotes.drop_silent(self)
@@ -224,15 +231,19 @@ end
 ---@param index integer
 local function show_view(self, index)
     local cache = self.cache
-    cache.view = (index - 1) % #cache.views + 1
+    index = (index - 1) % #cache.views + 1
+    -- rex draws while this waits, so the old view stays until the new one's rows are here
+    local rows = home_rows(self, cache.views[index])
+    cache.view = index
     cache.revision = cache.revision + 1
-    cache.home_rows, cache.rows, cache.shown, cache.preview = {}, {}, {}, {}
-    remotes.recall(self, cache.views[cache.view].name)
+    cache.home_rows, cache.shown = rows, {}
+    remotes.recall(self, cache.views[index].name)
     cache.selected = 1
     cache.stepped_pane = nil
     cache.searching = false
     cache.query = rex.tui.field({})
-    refresh_list(self)
+    merge_rows(self)
+    refilter(self)
     cache.selected = starting_row(self)
     refresh_preview(self)
 end
@@ -645,6 +656,7 @@ rex.block_type({
     create = function(self)
         self:set_title("Switcher")
         self.cache.pane_only = false
+        self.cache.preview = {}
         self.cache.revision = 0
         self.cache.stepped_tabs = {}
         self.cache.remotes = {}
