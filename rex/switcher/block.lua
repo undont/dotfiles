@@ -229,23 +229,45 @@ local function starting_row(self)
     return first or 1
 end
 
+-- the row the shown view was left on, if it's still listed, and the pane t had stepped to
+---@param self table
+---@return integer? index
+---@return string? pane
+local function left_row(self)
+    local cache = self.cache
+    local left = cache.left_on[cache.view]
+    if not left then
+        return
+    end
+    for i, row in ipairs(cache.shown) do
+        if row.id == left.row then
+            return i, left.pane
+        end
+    end
+end
+
 ---@param index integer
 local function show_view(self, index)
     local cache = self.cache
     index = (index - 1) % #cache.views + 1
     -- rex draws while this waits, so the old view stays until the new one's rows are here
     local rows = home_rows(self, cache.views[index])
+    local row = cache.view and selected_row(self)
+    if row then
+        cache.left_on[cache.view] = { row = row.id, pane = cache.stepped_pane }
+    end
     cache.view = index
     cache.revision = cache.revision + 1
     cache.home_rows, cache.shown = rows, {}
     remotes.recall(self, cache.views[index].name)
     cache.selected = 1
-    cache.stepped_pane = nil
     cache.searching = false
     cache.query = rex.tui.field({})
     merge_rows(self)
     refilter(self)
-    cache.selected = starting_row(self)
+    local left, pane = left_row(self)
+    cache.selected = left or starting_row(self)
+    cache.stepped_pane = pane
     refresh_preview(self)
 end
 
@@ -661,6 +683,8 @@ rex.block_type({
         self.cache.preview = {}
         self.cache.revision = 0
         self.cache.stepped_tabs = {}
+        -- by view index, the row and pane ids it was left on
+        self.cache.left_on = {}
         self.cache.remotes = {}
         local colours = self.options.colours or {}
         self.cache.colours = {

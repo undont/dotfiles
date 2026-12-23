@@ -234,10 +234,13 @@ open_with switch_session
 opened=$picker
 key down
 assert_success "it opens on its key's view" comes_on sessions
+left=$(selected)
+assert_failure "down leaves the starting row" test "$left" = dot-dev
 key l
 assert_success "l goes to the next view" comes_on tabs
 key h
 assert_success "and h back" comes_on sessions
+assert_equals "to the row it was left on" "$left" "$(selected)"
 press switch_agent
 assert_success "another view's key switches to it" comes_on agents
 press switch_tab
@@ -291,6 +294,9 @@ assert_success "then the other" shows right-pane
 assert_success "with its number" shows "pane 2/2"
 assert_success "and offers the whole tab" shows "t show whole tab"
 assert_failure "alone too" shows left-pane
+key l
+key h
+assert_success "the next view and back keeps it" shows "pane 2/2"
 key t
 assert_success "then the whole tab" shows "─ 2 ─"
 key l
