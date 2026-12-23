@@ -342,7 +342,15 @@ key x
 assert_success "and about the tab for a pane on its own" shows "Kill tab"
 key n
 close_picker
+tabs() { view "$1" "$(session_id "$1" "$2")" | jq '.windows | length'; }
 over dot-dev
+open_with switch_block
+key /
+typed fresh
+key esc
+key n
+assert_success "n closes it" wait_for 3 is_closed
+assert_equals "with a new tab in the selected row's session" "2 1" "$(tabs here fresh) $(tabs here dot-dev)"
 
 section "another host"
 
@@ -386,6 +394,17 @@ assert_success "x asks" shows "Kill session 'delta2' on there?"
 key y
 sleep 1
 assert_equals "and kills it there" "gamma" "$(names there)"
+close_picker
+
+open_switcher blocks
+start_hub
+comes_up gamma
+key /
+typed gamma
+key esc
+key n
+new_tab_there() { [[ "$(tabs there gamma)" == 2 ]]; }
+assert_success "n opens a tab there" wait_for 3 new_tab_there
 close_picker
 
 # no hub, so only the rows remembered from the last time

@@ -1,5 +1,6 @@
 -- the blocks view: every pane, under its session. m and r act on the pane's tab
 
+local constants = require("switcher.constants")
 local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
 local kills = require("switcher.kills")
@@ -8,6 +9,13 @@ local prompt = require("switcher.ui.prompt")
 local remotes = require("switcher.hosts.remotes")
 local rows = require("switcher.rows.blocks")
 local server = require("switcher.server")
+
+-- a shell in a new tab of the row's session, in the row's directory
+local function new(self, row)
+    local options = row.directory and { cwd = row.directory } or nil
+    local args = { session_id = row.session, layout = { block = { flavor = constants.SHELL, options = options } } }
+    remotes.perform(self, row.host, "New block", { { method = "session.new_window", args = args, jump = true } })
+end
 
 local function move(self, row)
     if row.siblings == 0 then
@@ -67,6 +75,7 @@ return {
         return { frames.DIM(row.program), row.title }
     end,
     keys = {
+        { key = "n", label = "new", needs_row = true, run = new },
         { key = "m", label = "move tab", needs_row = true, run = move },
         { key = "r", label = "rename tab", needs_row = true, run = rename },
         { key = "x", label = "kill", needs_row = true, run = kills.pane },
