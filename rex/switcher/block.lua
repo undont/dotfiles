@@ -435,21 +435,31 @@ local function draw_count(self, frame)
     frame:print(x, 1, DIM(string.rep("─", math.max(0, frame.width - x + 1))))
 end
 
--- the view's art and legend, under a blank row; returns the frame below them, whose
--- first row is the list's gap
+-- the rows a view's art takes, and its legend under a blank one
+---@param view switcher.View
+---@return integer
+local function art_rows(view)
+    return view.art_height + (view.legend and 2 or 0)
+end
+
+-- the view's art and legend, under a blank row and centred in the tallest view's rows, so
+-- every list starts at the same one; returns the frame below, whose first row is the list's gap
 local function draw_art(self, frame)
     local view = self.cache.views[self.cache.view]
-    if frame.width < MIN_LIST_COLUMNS or frame.height - view.art_height < MIN_LIST_ROWS then
+    local tallest = 0
+    for _, other in ipairs(self.cache.views) do
+        tallest = math.max(tallest, art_rows(other))
+    end
+    if frame.width < MIN_LIST_COLUMNS or frame.height - tallest < MIN_LIST_ROWS then
         return frame
     end
-    local art, rest = frame:cut_top(view.art_height + 1)
+    local top, rest = frame:cut_top(tallest + 1)
+    -- art taller than its view's art_height reaches up from here
+    local bottom = 1 + math.floor((tallest - art_rows(view)) / 2) + view.art_height
     local lines = view.art(self.cache.colours, selected_row(self))
-    local band = frames.sub(art, 0, view.art_height + 1 - #lines, art.width, #lines)
-    frames.lines(band, ansi.lines(table.concat(lines, "\n")))
+    frames.lines(frames.sub(top, 0, bottom - #lines, top.width, #lines), ansi.lines(table.concat(lines, "\n")))
     if view.legend then
-        local legend
-        legend, rest = rest:cut_top(2)
-        frames.lines(frames.sub(legend, 0, 1, legend.width, 1), { view.legend })
+        frames.lines(frames.sub(top, 0, bottom + 1, top.width, 1), { view.legend })
     end
     return rest
 end
