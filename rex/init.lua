@@ -33,11 +33,11 @@ projects.extra_dirs = overrides.project_dirs or {}
 
 require("switcher").setup({
     views = overrides.switcher_views or {
-        { "sessions", key = { "`>s", "cmd+j" } },
-        { "tabs", key = { "`>f", "cmd+k" } },
-        { "agents", key = { "`>a", "cmd+l" } },
-        { "nvim", key = { "`>n", "cmd+;" } },
-        { "processes", key = { "`>shift+p", "cmd+'" } },
+        { "sessions", key = "`>s" },
+        { "tabs", key = "`>f" },
+        { "agents", key = "`>l" },
+        { "nvim", key = "`>n" },
+        { "processes", key = "`>shift+p" },
     },
     colours = require("theme").read,
 })

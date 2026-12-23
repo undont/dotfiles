@@ -62,5 +62,7 @@ rex.bind("copy/d", "pane.copy_mode.move", { to = "half_page_down" })
 
 -- app
 rex.bind("cmd+p", "session.switch")
+rex.bind("cmd+j", "session.switch")
+rex.bind("cmd+k", "pane.go_to")
 rex.bind("cmd+\\", "client.sidebar.toggle")
 rex.bind("cmd+shift+r", "client.config.reload")

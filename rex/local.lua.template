@@ -23,11 +23,11 @@ local M = {}
 --   and a view left out gets no action or keys. the switcher's keys are bound after
 --   this file, so change them here and not with rex.bind
 --   M.switcher_views = {
---       { "sessions", key = { "`>s", "cmd+j" } },
---       { "tabs", key = { "`>f", "cmd+k" } },
---       { "agents", key = { "`>a", "cmd+l" } },
---       { "nvim", key = { "`>n", "cmd+;" } },
---       { "processes", key = { "`>shift+p", "cmd+'" } },
+--       { "sessions", key = "`>s" },
+--       { "tabs", key = "`>f" },
+--       { "agents", key = "`>l" },
+--       { "nvim", key = "`>n" },
+--       { "processes", key = "`>shift+p" },
 --   }
 
 return M
