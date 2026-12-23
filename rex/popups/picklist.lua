@@ -157,13 +157,18 @@ function M.key(self, ev, keys, close, needs_no_row)
     end
 end
 
-local function draw_header(list, frame)
+-- the symbols the tmux pickers use
+local BROWSING, SEARCHING = ":", ">"
+
+local function draw_search(list, frame)
+    local symbol, input = frame:cut_left(2)
+    symbol:print(1, 1, frames.ACCENT(list.searching and SEARCHING or BROWSING))
     if list.searching then
-        local slash, input = frame:cut_left(2)
-        slash:print(1, 1, "/")
         input:field(list.query)
-        return
     end
+end
+
+local function draw_count(list, frame)
     local x = frame:print(1, 1, frames.DIM(string.format("%d/%d ", #list.shown, #list.items)))
     frame:print(x, 1, frames.DIM(string.rep("─", math.max(0, frame.width - x + 1))))
 end
@@ -191,8 +196,12 @@ function M.draw(self, frame, look)
     local list = self.cache.list
     frame = frames.sub(frame, 1, 0, frame.width - 2, frame.height)
     local body, footer = frame:cut_bottom(1)
-    local header, area = body:cut_top(1)
-    draw_header(list, header)
+    local _, header, count, area
+    _, body = body:cut_top(1)
+    header, body = body:cut_top(1)
+    count, area = body:cut_top(1)
+    draw_search(list, header)
+    draw_count(list, count)
     draw_footer(footer, look)
     area = frames.sub(area, 0, 1, area.width, area.height - 2)
     if look.art and area.height - #look.art - 1 >= MIN_LIST_ROWS then
