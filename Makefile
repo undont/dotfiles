@@ -72,7 +72,7 @@ lint-shell: ## Run ShellCheck on shell scripts
 	@shellcheck -x scripts/dotfiles scripts/run-tests.sh scripts/hooks/*.sh
 	@shellcheck -x scripts/theme-switch scripts/theme-list scripts/theme-delete scripts/generate-theme scripts/theme-contrast-check scripts/secret scripts/reload-rex.sh
 	@shellcheck -x launchers/bin/*.sh launchers/bin/dev launchers/lib/*.sh launchers/tests/*.sh
-	@shellcheck -x rex/bash/*.sh
+	@shellcheck -x rex/bash/*.sh rex/tests/*.sh
 	@printf '\033[0;32m✓ ShellCheck passed\033[0m\n'
 
 lint-zsh: ## Syntax-check zsh framework with zsh -n (shellcheck has no zsh dialect)

@@ -1,0 +1,284 @@
+#!/usr/bin/env bash
+# drives the rex pickers with real key presses, on two throwaway servers standing in
+# for this machine and another host. run it by hand before a bigger change: it needs
+# macOS with the rex app, so the test suite leaves it out
+# usage: rex/tests/two-servers.sh
+#
+# not covered, since it needs an app: which tab the app shows, and the clipboard
+
+# without -e, so one failed check doesn't hide the rest
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REX_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=tmux/scripts/tests/_test-helpers.sh
+source "$SCRIPT_DIR/../../tmux/scripts/tests/_test-helpers.sh"
+
+SERVER="Library/Application Support/com.superlogical.rex/RexServer"
+if [[ ! -d "$HOME/$SERVER" ]]; then
+    echo "this needs the rex app's server, which isn't installed here" >&2
+    exit 1
+fi
+
+# short, since a unix socket's path can only have 103 bytes. kept for its logs
+T=$(mktemp -d /tmp/rex.XXXX)
+FAKE_HOME="$T/h"
+REX="$FAKE_HOME/$SERVER/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+SHELL_BLOCK='{"flavor":"com.superlogical.terminal.shell"}'
+trap 'pkill -f "$T/h/" || true; echo "logs are in $T"' EXIT
+
+# ──────────────────────────────────────────────────────────────
+# servers: "here" has the hub and the watcher, and knows the other as "there"
+# ──────────────────────────────────────────────────────────────
+
+# usage: in_env SERVER COMMAND...
+in_env() {
+    env -i HOME="$FAKE_HOME" USER="$USER" SHELL=/bin/zsh PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+        XDG_CACHE_HOME="$T/$1/cache" REX_SERVER="unix://$T/$1.sock" "${@:2}"
+}
+rex_on() { in_env "$1" "$REX" --autostart=false "${@:2}"; }
+api() { rex_on "$1" api call "$2" "$3"; }
+
+# usage: wait_for SECONDS COMMAND...
+wait_for() {
+    local tries=$(($1 * 10))
+    shift
+    while ! "$@" >/dev/null 2>&1; do
+        ((tries-- > 0)) || return 1
+        sleep 0.1
+    done
+}
+
+start_server() {
+    in_env "$1" "$REX" server run --listen "unix://$T/$1.sock" "${@:2}" --state-dir "$T/$1/state" \
+        --config "$T/$1.lua" --restore=false >"$T/$1.log" 2>&1 &
+    wait_for 10 rex_on "$1" ls
+}
+
+# usage: new_session SERVER NAME
+new_session() {
+    api "$1" session.create "{\"label\":\"$2\",\"initial_windows\":[{\"window_label\":\"$2-tab\",\"layout\":{\"block\":$SHELL_BLOCK}}]}" >/dev/null
+}
+
+mkdir -p "$FAKE_HOME/.config" "$FAKE_HOME/$(dirname "$SERVER")" "$FAKE_HOME/Library/Application Support/rex" \
+    "$T"/{here,there}/{cache/rex,state}
+ln -s "$REX_DIR" "$FAKE_HOME/.config/rex"
+ln -s "$HOME/$SERVER" "$FAKE_HOME/$SERVER"
+echo 'export PATH=/opt/homebrew/bin:$PATH' >"$FAKE_HOME/.zprofile"
+printf 'export EDITOR=vi\nPS1="$ "\nsource %s\n' "$REX_DIR/../scripts/hooks/cmd-alert-hook.zsh" >"$FAKE_HOME/.zshrc"
+printf 'rex.host({ label = "there", endpoint = "unix://%s" })\ndofile("%s/init.lua")\n' \
+    "$T/there.sock" "$FAKE_HOME/.config/rex" >"$T/here.lua"
+# both servers are on this machine, and only one can run the watcher
+printf 'package.preload.history = function() return { setup = function() end } end\ndofile("%s/init.lua")\n' \
+    "$FAKE_HOME/.config/rex" >"$T/there.lua"
+
+start_server there || exit 1
+# rex looks hosts up on the machine's default server
+start_server here --extra-listen "unix://$FAKE_HOME/Library/Application Support/rex/server.sock" || exit 1
+new_session here alpha
+new_session here dot-dev
+new_session there gamma
+new_session there delta
+
+# ──────────────────────────────────────────────────────────────
+# pickers: opened over the first tab of a session on "here"
+# ──────────────────────────────────────────────────────────────
+
+names() { rex_on "$1" ls --json | jq -r '[.sessions[].label] | join(" ")'; }
+session_id() { rex_on "$1" ls --json | jq -r --arg name "$2" '.sessions[] | select(.label == $name).session_id'; }
+view() { api "$1" session.attach "{\"session_id\":\"$2\"}" | jq -c .view; }
+
+# sets session, window and pane
+over() {
+    session=$(session_id here "$1")
+    local shown
+    shown=$(view here "$session")
+    window=$(jq -r '.windows[0].window_id' <<<"$shown")
+    pane=$(jq -r '[.windows[0].layers[] | select(.kind == "tiled")][0] | .. | .block_id? // empty' <<<"$shown" | head -1)
+}
+
+find_picker() {
+    picker=$(view here "$session" | jq -r '[.windows[].layers[].blocks[] | select(.label == "picker").block_id][0] // empty')
+    [[ -n "$picker" ]]
+}
+is_closed() { ! find_picker; }
+
+# usage: open_with ACTION, which has no other hosts here: rex.servers() needs an app
+open_with() {
+    rex_on here "do" -s "$session" "$1" >/dev/null
+    wait_for 3 find_picker
+    sleep 0.5
+}
+
+# the switcher as the action opens it for an app that's connected to "there"
+# usage: open_switcher VIEW
+open_switcher() {
+    api here session.new_layer "$(jq -n --arg s "$session" --arg w "$window" --arg b "$pane" --arg v "$1" '{
+        session_id: $s, window_id: $w, bounds: [0.02, 0.02, 0.96, 0.96], focus: true,
+        layout: {block: {flavor: "com.dotfiles.switcher.switcher", label: "picker", options: {
+            client: "client:none", session: $s, window: $w, block: $b, view: $v, host: "this mac",
+            views: ["sessions", "tabs", "agents", "nvim", "processes"], hosts: ["there"]}}}}')" >/dev/null
+    find_picker
+}
+start_hub() {
+    in_env here "$REX" "do" --all "$FAKE_HOME/.config/rex/switcher/hosts/hub.lua" host=there "seat=this mac" \
+        session="$session" block="$picker" client=client:none >>"$T/hub.log" 2>&1 &
+}
+
+key() {
+    rex_on here block send-key -s "$session" -b "$picker" "$@"
+    sleep 0.25
+}
+typed() {
+    rex_on here block send -s "$session" -b "$picker" "$1"
+    sleep 0.2
+}
+close_picker() { rex_on here block close -s "$session" "$picker" >/dev/null 2>&1 || true; }
+screen() { rex_on here block capture -s "$session" -b "$picker"; }
+shows() { [[ "$(screen)" == *"$1"* ]]; }
+# without an app, a picker only draws after a key
+# usage: comes_up TEXT
+comes_up() {
+    local _
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        key down
+        shows "$1" && return
+        sleep 0.25
+    done
+    return 1
+}
+# the row with the blue marker on a coloured background
+selected() {
+    rex_on here block capture -s "$session" -b "$picker" --format vt |
+        perl -Mutf8 -CSD -ne 'if (/48;[25];[0-9;]*m▌\e\[0m(.*)/) { $_ = $1; s/\e\[[0-9;:]*m//g; print((split)[0]); exit }'
+}
+run_in_pane() {
+    rex_on here send -s "$session" -b "$pane" "$1"
+    rex_on here block send-key -s "$session" -b "$pane" enter
+}
+
+section "loading"
+
+for server in here there; do
+    assert_equals "both plugins run on $server" "com.dotfiles.popups com.dotfiles.switcher" \
+        "$(api "$server" block_creator.list '{}' | jq -r '[.creators[].name | select(startswith("com.dotfiles"))] | sort | join(" ")')"
+done
+
+section "the switcher"
+
+over dot-dev
+open_with switch_session
+key /
+key esc
+assert_equals "it starts on the session it was opened over" "dot-dev" "$(selected)"
+key j
+assert_equals "j wraps to the first row" "alpha" "$(selected)"
+key /
+typed "dev dot"
+key esc
+assert_success "the first esc keeps the search" shows "/ dev dot"
+key esc
+assert_success "the second clears it" shows "processes"
+assert_equals "and keeps the row" "dot-dev" "$(selected)"
+key esc
+assert_success "the third closes" wait_for 2 is_closed
+
+open_with switch_session
+key n
+typed fresh
+key enter
+assert_success "a new session closes it" wait_for 2 is_closed
+assert_equals "and is there" "alpha dot-dev fresh" "$(names here)"
+
+section "another host"
+
+open_switcher sessions
+start_hub
+assert_success "its sessions are listed" comes_up gamma
+key /
+typed "delta there"
+key esc
+key r
+typed 2
+key enter
+assert_success "one is renamed there" wait_for 3 shows delta2
+key x
+assert_success "x asks" shows "Kill session 'delta2' on there?"
+key y
+sleep 1
+assert_equals "and kills it there" "gamma" "$(names there)"
+close_picker
+
+# no hub, so only the rows remembered from the last time
+open_switcher sessions
+sleep 0.3
+key shift+g
+key x
+assert_success "a remembered row waits for its host" shows "Still connecting to there."
+close_picker
+
+section "processes"
+
+run_in_pane "sleep 97"
+sleep 1.5
+open_with switch_process
+key g
+assert_success "a running command is listed" shows "sleep 97"
+key r
+key y
+sleep 1.5
+assert_success "it's running again after r" pgrep -qf "^sleep 97"
+key x
+key y
+sleep 0.8
+assert_failure "and stopped after x" pgrep -qf "^sleep 97"
+close_picker
+
+section "popups"
+
+seq 20 >"$FAKE_HOME/lines.txt"
+run_in_pane "clear; echo ./lines.txt:7 ./gone.txt"
+sleep 0.5
+open_with open_path
+key /
+typed gone
+key enter
+assert_success "a missing path says so" shows "There's no"
+key q
+key esc
+key esc
+key /
+typed ":7"
+key enter
+sleep 1
+assert_equals "a path opens in a tab of its own" "lines.txt" "$(view here "$session" | jq -r '.windows[-1].label')"
+close_picker
+over dot-dev
+open_with open_launcher
+assert_success "the launchers are listed" comes_up btop
+close_picker
+open_with kill_session
+key j
+assert_success "the kill key asks" shows "Kill session 'dot-dev'?"
+close_picker
+
+section "the watcher"
+
+resize() {
+    api "$1" block.method "$(jq -n --arg s "$2" --arg b "$3" '{session_id: $s, block_id: $b,
+        creator: "com.superlogical.terminal", method: "resize", args: {columns: 101, rows: 31}}')" >/dev/null
+    sleep 0.8
+}
+wait_for 10 pgrep -f "$T/h/.*watcher.lua host=there"
+resize here "$session" "$pane"
+there=$(session_id there gamma)
+resize there "$there" "$(view there "$there" | jq -r '.windows[0].layers[0].blocks[0].block_id')"
+assert_equals "visits are recorded on both servers" "$session $there" \
+    "$(cut -f2 "$T/here/cache/rex/nav/history" 2>/dev/null | tail -2 | paste -sd' ' -)"
+
+section "logs"
+
+assert_equals "no lua errors" "" "$(grep -hE 'level=ERROR|\.lua:[0-9]+:' "$T"/*.log | cut -c1-300 || true)"
+
+print_summary
+[[ $FAIL -eq 0 ]]
