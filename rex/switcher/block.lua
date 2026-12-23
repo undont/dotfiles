@@ -91,11 +91,17 @@ local function refilter(self)
     cache.selected = cache.selected or math.max(1, math.min(previous, #cache.shown))
 end
 
+---@param row switcher.Row
+---@return boolean
+local function is_split(row)
+    return #server.tiled_blocks(row.view) > 1
+end
+
 -- the pane previewed alone, or nil for the whole tab
 ---@param row switcher.Row
 ---@return string?
 local function shown_pane(self, row)
-    if not self.cache.pane_only then
+    if not self.cache.pane_only or not is_split(row) then
         return nil
     end
     if row.block then
@@ -290,7 +296,7 @@ local BROWSE = {
     end,
     t = function(self)
         local row = selected_row(self)
-        if not row then
+        if not row or not is_split(row) then
             return
         end
         local pane = next_pane(self, row)
@@ -508,7 +514,7 @@ local function draw_footer(self, frame)
         end
     end
     local row = selected_row(self)
-    if row and #server.tiled_blocks(row.view) > 1 then
+    if row and is_split(row) then
         table.insert(hints, { key = "t", label = pane_label(self, row) })
     end
     table.insert(hints, { key = "q/esc", label = "close" })

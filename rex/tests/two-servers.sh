@@ -270,6 +270,10 @@ key up
 assert_success "the whole tab shows both" shows right-pane
 assert_success "with their numbers" shows "─ 2 ─"
 assert_success "and offers one alone" shows "t show pane"
+key j
+key t
+key k
+assert_success "t does nothing on a tab with one pane" shows "─ 2 ─"
 key t
 assert_success "t shows the focused pane" shows left-pane
 assert_success "and says which it is" shows "pane 1/2"
