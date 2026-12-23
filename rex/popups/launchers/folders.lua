@@ -26,7 +26,7 @@ function M.with_folder(self, text, run, again)
         run((found.stdout:gsub("\n$", "")))
         return
     end
-    prompt.confirm(self, "Create folder", "There's no " .. path .. ". Create it?", function()
+    prompt.confirm(self, "There's no " .. path .. ". Create it?", function()
         local made = rex.exec({ "/bin/mkdir", "-p", path })
         if made and made.ok then
             run(path)

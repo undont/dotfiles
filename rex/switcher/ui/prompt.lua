@@ -19,12 +19,11 @@ local HINTS = {
 }
 
 ---@param self table
----@param title string
 ---@param message string
 ---@param on_yes fun()
 ---@param on_cancel? fun()
-function M.confirm(self, title, message, on_yes, on_cancel)
-    self.cache.prompt = { kind = "confirm", title = title, message = message, done = on_yes, cancelled = on_cancel }
+function M.confirm(self, message, on_yes, on_cancel)
+    self.cache.prompt = { kind = "confirm", message = message, done = on_yes, cancelled = on_cancel }
 end
 
 ---@param self table
@@ -148,7 +147,9 @@ function M.draw(frame, prompt, highlight)
     local box = frames.sub(frame, x, y, width, height)
     box:fill()
     local inner = frames.border(box, frames.ACCENT)
-    box:print(3, 1, frames.ACCENT(" " .. rex.text.truncate(prompt.title, width - 6) .. " "))
+    if prompt.title then
+        box:print(3, 1, frames.ACCENT(" " .. rex.text.truncate(prompt.title, width - 6) .. " "))
+    end
     inner = frames.sub(inner, 1, 0, inner.width - 2, inner.height)
     local content, footer = inner:cut_bottom(1)
     draw_content(content, prompt, highlight)

@@ -61,7 +61,7 @@ function M.session(self, row)
         prompt.notice(self, title, "Can't kill " .. shared.where(row) .. ": it's the only session there.")
         return
     end
-    prompt.confirm(self, title, "Kill session " .. shared.where(row) .. "?", function()
+    prompt.confirm(self, "Kill session " .. shared.where(row) .. "?", function()
         destroy(self, row, title)
     end)
 end
@@ -71,7 +71,7 @@ end
 function M.tab(self, row)
     local title = "Kill tab"
     if row.siblings > 0 then
-        prompt.confirm(self, title, "Kill tab '" .. row.label .. "'?", function()
+        prompt.confirm(self, "Kill tab '" .. row.label .. "'?", function()
             local args = { session_id = row.session, window_id = row.window }
             local ends_this = not row.host and row.window == self.options.window
             perform(self, row, title, { method = "session.close_window", args = args }, ends_this)
@@ -83,7 +83,7 @@ function M.tab(self, row)
         return
     end
     if has_other then
-        prompt.confirm(self, title, "Kill tab '" .. row.label .. "' and its session?", function()
+        prompt.confirm(self, "Kill tab '" .. row.label .. "' and its session?", function()
             destroy(self, row, title)
         end)
     else

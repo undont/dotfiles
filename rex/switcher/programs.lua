@@ -67,7 +67,7 @@ function M.kill(self, row)
     local close = { { method = "block.close", args = { session_id = row.session, block_id = row.block } } }
     if row.host then
         local message = string.format("Kill %s in %s and close its pane?", row.label, shared.where(row))
-        prompt.confirm(self, title, message, function()
+        prompt.confirm(self, message, function()
             remotes.perform(self, row.host, title, close)
         end)
         return
@@ -77,7 +77,7 @@ function M.kill(self, row)
         return
     end
     local message = string.format("Kill %s (pid %d) and close its pane?", row.label, fg.pid)
-    prompt.confirm(self, title, message, function()
+    prompt.confirm(self, message, function()
         if stop(self, row, fg.pid) then
             remotes.perform(self, nil, title, close)
         end

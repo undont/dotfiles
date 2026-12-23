@@ -70,7 +70,7 @@ local function delete(self, launcher)
         prompt.notice(self, title, "'" .. launcher.name .. "' is part of the dotfiles repo.")
         return
     end
-    prompt.confirm(self, title, "Delete launcher '" .. launcher.name .. "'?", function()
+    prompt.confirm(self, "Delete launcher '" .. launcher.name .. "'?", function()
         local result = rex.exec(commands.repo_script("launchers/bin/delete.sh", launcher.name, "--yes"))
         if not result or not result.ok then
             prompt.notice(self, title, result and result.stderr or "It couldn't be deleted.")

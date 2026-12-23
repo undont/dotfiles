@@ -41,7 +41,7 @@ end
 ---@param action string
 local function ask(self, row, verb, action)
     local message = string.format("%s '%s' in %s?", verb, row.label, shared.where(row))
-    prompt.confirm(self, verb .. " process", message, function()
+    prompt.confirm(self, message, function()
         act(self, row, action)
     end)
 end
@@ -64,7 +64,7 @@ end
 -- another host the call is only queued, so the hub's next list closes it
 local function restart(self, row)
     local message = string.format("Restart '%s' in %s?", row.label, shared.where(row))
-    prompt.confirm(self, "Restart process", message, function()
+    prompt.confirm(self, message, function()
         prompt.notice(self, "Restart process", "Waiting for '" .. row.label .. "' to exit.")
         self.cache.prompt.waiting_on = row.host
         self:after(0, function()
