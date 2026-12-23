@@ -26,9 +26,10 @@ _CMD_FINISHED_FILE="${_CMD_FINISHED_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/tmux
 # command; precmd then skips the alert and the finished row
 _CMD_SUPPRESS_DIR="${_CMD_SUPPRESS_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/tmux-alerts/suppress}"
 # rex panes get running/ and finished under _CMD_REX_DIR, keyed on block id, and
-# stopped/ for a command rex's process picker stops (rex/do/procs.lua), which
-# precmd then records as interrupted. proclist.sh drops running entries for
-# panes tmux doesn't know, so they're kept apart
+# stopped/ for a command rex's process picker stops
+# (rex/switcher/processes/records.lua), which precmd then records as interrupted.
+# proclist.sh drops running entries for panes tmux doesn't know, so they're kept
+# apart
 _CMD_REX_DIR="${_CMD_REX_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/rex/procs}"
 # $EPOCHSECONDS: wall-clock start time for the proclist reader
 zmodload zsh/datetime 2>/dev/null || true

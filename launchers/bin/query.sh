@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# what rex's launcher (rex/plugins/launchers.lua) asks for and runs, as JSON
+# what rex's launcher (rex/popups/launchers/) asks for and runs, as JSON
 # usage:
 #   query.sh list               [{name, source, session, instance, description,
 #                               path, problem}], the last two on user ones

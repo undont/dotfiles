@@ -83,35 +83,48 @@ beyond rex's built-in ones: pi (reported from `~/.ai`) and nvim, which
 `nvim/lua/features/rex-resume.lua` keeps a session file for under
 `~/.local/state/nvim/rex-sessions/`.
 
+`rex/` is split by what depends on what:
+
+- `rex/switcher/`: the sessions, tabs, agents, nvim and processes switcher, set up
+  by `require("switcher").setup`. It loads nothing outside its own folder, so it can
+  be extracted; `rex/tests/test-rex-logic.sh` checks that. The others may load from it.
+- `rex/history/`: the back/forward keys, and the watcher that records visits.
+  `rex/switcher/recent.lua` sorts by its log when there is one.
+- `rex/popups/`: the kill prompts, URL, path and theme lists, and the launcher, in a
+  block plugin of their own (`popups/plugin.lua` has its name).
+- `rex/lua/`: personal config, including the dotfiles theme's colours, which
+  `init.lua` hands to the switcher.
+
 In a Rex action, `rex.call` goes to the host of the session the key was pressed
 in, not the machine running the config. Use `hosts.call` and
-`hosts.show_session` (`rex/lua/hosts.lua`) for anything that can run over a
-session on another host, and test it from both sides.
+`hosts.show_session` (`rex/switcher/hosts/init.lua`) for anything that can run over
+a session on another host, and test it from both sides.
 
-Rex block plugins live in `rex/plugins/`: `rex/lua/switcher.lua` declares the
-switcher with `rex.plugin` and binds its keys, and `rex/plugins/switcher.lua` is
-the block, with one file per view in `rex/plugins/views/`. `rex/plugins/confirm.lua`
-is the kill keys' prompt and `rex/plugins/scrollback.lua` and
-`rex/plugins/themes.lua` the URL, path and theme lists (`picklist.lua` is what they
-share), blocks in the same plugin. A command a block runs ends when it closes, so
-the theme switch goes through an action in `rex/lua/lists.lua`. Over a session on another host, `rex/plugins/copies.lua`
-runs on the machine with the app and copies what the list asks for. A plugin runs in its
-own Lua environment: `rex.block_type` and `rex.tui` exist only there, API calls
-fail inside `pcall`, and `rex.session`/`rex.block` only reach the plugin block's
-own session (use `rex.call` with `session.attach` and `block.method`).
+A plugin runs in its own Lua environment: `rex.block_type` and `rex.tui` exist only
+there, API calls fail inside `pcall`, and `rex.session`/`rex.block` only reach the
+plugin block's own session (use `rex.call` with `session.attach` and `block.method`).
+It can't see `setup`'s arguments, so they're passed as block options. A command a
+block runs ends when it closes, so the theme switch goes through an action in
+`rex/popups/init.lua`.
 
 A plugin block handles one callback at a time, can't reach other hosts and can't
 leave a process running, so the switcher's key action, on the machine running
-the app, starts `rex/plugins/hub.lua` once per other host: it reads that host and
-calls the block's `sync` method with the result. Over a session on another host
-the block runs on that host's server, so it needs this config too. `listing.lua`,
-`screens.lua`, `panes.lua` and `terminal.lua` run in both places, so they return
-plain data and never use `rex.tui`.
+the app, starts `rex/switcher/hosts/hub.lua` once per other host: it reads that host
+and calls the block's `sync` method with the result. `rex/popups/copies.lua` does the
+same for copying. Over a session on another host the block runs on that host's server,
+so every host needs this config, and a change to block options, `sync` or an action's
+name has to reach them together. The hub runs `rows/`, `screens.lua`, `server.lua` and
+the modules they load too, so those return plain data and never use `rex.tui`.
 
-The process view's records are files on each host, which the hub can't read, so
-`rex/lua/processes.lua` defines actions every host runs for it through
-`client.action`. `rex/do/procs.lua` deletes records whose pane is gone: test it on
-a throwaway server only with its own `XDG_CACHE_HOME`, or it empties the real ones.
+The process view's records are files on each host, written by
+`scripts/hooks/cmd-alert-hook.zsh`, which the hub can't read, so
+`rex/switcher/processes/actions.lua` defines actions every host runs for it through
+`client.action`. `processes/records.lua` deletes records whose pane is gone: test it
+on a throwaway server only with its own `XDG_CACHE_HOME`, or it empties the real ones.
+
+`rex/tests/two-servers.sh` drives the pickers with key presses on two throwaway
+servers. Run it by hand after changing them; the test suite can't, since it needs the
+Rex app's server.
 
 ### 2. Layered (repo-owned base + local override)
 
@@ -207,7 +220,7 @@ and `backend.sh` loads only the active backend.
 - `tmux.sh` and `rex.sh` build a resolved launcher; `backend.sh` picks one (`LAUNCHER_BACKEND`, else tmux inside tmux,
   else Rex inside Rex).
 - `launchers/bin/launch.sh NAME [DIR]` is the runner; the picker and the `dev`
-  wrapper go through it. Rex's launcher (`rex/plugins/launchers.lua`) draws its own
+  wrapper go through it. Rex's launcher (`rex/popups/launchers/`) draws its own
   screens and gets its data and launches through `launchers/bin/query.sh`; it edits
   a launcher as TOML in `$EDITOR`, with no wizard.
 - `scripts/migrations/0.2.158-launchers-to-toml.sh` converts old bash user
