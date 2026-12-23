@@ -17,7 +17,7 @@ function M.setup(overrides)
     require("switcher").setup({
         views = overrides.switcher_views or {
             { "sessions", key = "`>s" },
-            { "tabs", key = "`>f" },
+            { "blocks", key = "`>f" },
             { "agents", key = "`>c" },
             { "nvim", key = "`>n" },
             { "processes", key = "`>shift+p" },

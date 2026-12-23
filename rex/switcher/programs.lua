@@ -26,15 +26,14 @@ local function shell_running(program, directory)
     return { block = { flavor = constants.SHELL, options = options } }
 end
 
--- a new tab with the program typed into its shell: in the origin session and
--- directory, or in the selected row's when that's on another host
+-- a new tab with the program typed into its shell: in the selected row's session and
+-- directory, or the origin's when no row is listed
 ---@param self table
 ---@param program string
 ---@param row? switcher.Row
 function M.create(self, program, row)
-    local host = row and row.host
     local session, directory
-    if host then
+    if row then
         session, directory = row.session, row.directory
     else
         local origin = self.options
@@ -42,7 +41,8 @@ function M.create(self, program, row)
         session, directory = origin.session, fg and fg.cwd or os.getenv("HOME")
     end
     local args = { session_id = session, layout = shell_running(program, directory) }
-    remotes.perform(self, host, "New " .. program, { { method = "session.new_window", args = args, jump = true } })
+    local call = { method = "session.new_window", args = args, jump = true }
+    remotes.perform(self, row and row.host, "New " .. program, { call })
 end
 
 ---@param self table

@@ -13,14 +13,14 @@ local BOUNDS = { 0.05, 0.05, 0.9, 0.9 }
 -- in the order they're in without a config
 local VIEWS = {
     { name = "sessions", action = "switch_session", title = "Switch Session" },
-    { name = "tabs", action = "switch_tab", title = "Switch Tab" },
+    { name = "blocks", action = "switch_block", title = "Switch Block" },
     { name = "agents", action = "switch_agent", title = "Switch Agent" },
     { name = "nvim", action = "switch_nvim", title = "Switch Nvim" },
     { name = "processes", action = "switch_process", title = "Switch Process" },
 }
 
 ---@class switcher.ViewConfig
----@field [1] "sessions"|"tabs"|"agents"|"nvim"|"processes"
+---@field [1] "sessions"|"blocks"|"agents"|"nvim"|"processes"
 ---@field key? string|string[]
 
 ---@class switcher.Colours hex, or rex's own theme for one left out
@@ -77,16 +77,6 @@ local function enabled_views(views)
 end
 
 ---@param ctx rex.Context
----@return boolean
-local function in_switcher(ctx)
-    if not ctx.block_id then
-        return false
-    end
-    local described = rex.session.describe_block({ block_id = ctx.block_id })
-    return described ~= nil and described.block.creator_name == constants.PLUGIN
-end
-
----@param ctx rex.Context
 ---@param view string
 local function show_or_close(ctx, view)
     local shown, err = rex.call("block.method", {
@@ -102,12 +92,13 @@ local function show_or_close(ctx, view)
 end
 
 ---@param ctx rex.Context
+---@param window rex.Window
 ---@param view string the one it starts on
 ---@param names string[]
 ---@param colours? fun(): switcher.Colours
-local function open(ctx, view, names, colours)
+local function open(ctx, window, view, names, colours)
     local others = hosts.others(ctx)
-    local layer = layers.open_block(ctx, constants.PLUGIN .. ".switcher", BOUNDS, {
+    local layer = layers.open_in(ctx, window, constants.PLUGIN .. ".switcher", BOUNDS, {
         view = view,
         views = names,
         host = ctx.server or constants.THIS_MACHINE,
@@ -126,10 +117,14 @@ function M.setup(config)
     for i, view in ipairs(enabled_views(config.views or all_views())) do
         names[i] = view.name
         layers.action(view.key, view.action, view.title, function(ctx)
-            if in_switcher(ctx) then
+            local pressed, window = layers.pressed_block(ctx)
+            if not pressed or not window then
+                return
+            end
+            if pressed.creator_name == constants.PLUGIN then
                 show_or_close(ctx, view.name)
-            else
-                open(ctx, view.name, names, config.colours)
+            elseif pressed.label ~= constants.PICKER_LABEL then
+                open(ctx, window, view.name, names, config.colours)
             end
         end)
         if view.name == "processes" then

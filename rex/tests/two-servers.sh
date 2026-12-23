@@ -118,7 +118,7 @@ open_with() {
 # the header's blue name
 current_view() {
     rex_on here block capture -s "$session" -b "$picker" --format vt |
-        perl -ne 'if (/\e\[38;5;4m(sessions|tabs|agents|nvim|processes)/) { print $1; exit }'
+        perl -ne 'if (/\e\[38;5;4m(sessions|blocks|agents|nvim|processes)/) { print $1; exit }'
 }
 is_on() { [[ "$(current_view)" == "$1" ]]; }
 # usage: comes_on VIEW
@@ -136,7 +136,7 @@ open_switcher() {
         session_id: $s, window_id: $w, bounds: [0.02, 0.02, 0.96, 0.96], focus: true,
         layout: {block: {flavor: "com.dotfiles.switcher.switcher", label: "picker", options: {
             client: "client:none", session: $s, window: $w, block: $b, view: $v, host: "this mac",
-            views: ["sessions", "tabs", "agents", "nvim", "processes"], hosts: ["there"]}}}}')" >/dev/null
+            views: ["sessions", "blocks", "agents", "nvim", "processes"], hosts: ["there"]}}}}')" >/dev/null
     find_picker
 }
 start_hub() {
@@ -231,24 +231,36 @@ assert_success "a new session closes it" wait_for 2 is_closed
 assert_equals "and is there" "alpha dot-dev fresh" "$(names here)"
 
 open_with switch_session
+key n
+key enter
+assert_success "so does one with no name" wait_for 2 is_closed
+named=$(names here | tr ' ' '\n' | grep -vxE 'alpha|dot-dev|fresh')
+assert_success "which rex names" grep -qxE '[a-z]+-[a-z]+' <<<"$named"
+api here session.destroy "{\"session_id\":\"$(session_id here "$named")\"}" >/dev/null
+assert_equals "and is cleaned up" "alpha dot-dev fresh" "$(names here)"
+
+open_with switch_session
 opened=$picker
 key down
 assert_success "it opens on its key's view" comes_on sessions
+left=$(selected)
+assert_failure "down leaves the starting row" test "$left" = dot-dev
 key l
-assert_success "l goes to the next view" comes_on tabs
+assert_success "l goes to the next view" comes_on blocks
 key h
 assert_success "and h back" comes_on sessions
+assert_equals "to the row it was left on" "$left" "$(selected)"
 press switch_agent
 assert_success "another view's key switches to it" comes_on agents
-press switch_tab
-assert_success "and so does the next one" comes_on tabs
+press switch_block
+assert_success "and so does the next one" comes_on blocks
 find_picker
 assert_equals "in the same switcher" "$opened" "$picker"
 press switch_process
 assert_success "and the processes, which are listed by an action too" comes_on processes
-press switch_tab
-comes_on tabs
-press switch_tab
+press switch_block
+comes_on blocks
+press switch_block
 assert_success "the shown view's key closes it" wait_for 2 is_closed
 open_with kill_session
 opened=$picker
@@ -291,6 +303,9 @@ assert_success "then the other" shows right-pane
 assert_success "with its number" shows "pane 2/2"
 assert_success "and offers the whole tab" shows "t show whole tab"
 assert_failure "alone too" shows left-pane
+key l
+key h
+assert_success "the next view and back keeps it" shows "pane 2/2"
 key t
 assert_success "then the whole tab" shows "─ 2 ─"
 key l
@@ -301,7 +316,41 @@ key t
 key enter
 assert_success "enter closes it" wait_for 2 is_closed
 assert_equals "and focuses the pane shown" "$split" "$(view here "$session" | jq -r '.windows[0].focused_block_id')"
+
+section "blocks"
+
+panes() { view here "$session" | jq '[.windows[].layers[] | select(.kind == "tiled").blocks[]] | length'; }
+over alpha
+open_with switch_block
+key f1
+assert_success "every session is a header" shows dot-dev
+assert_success "over the pane it was opened from" shows right-pane
+key shift+]
+assert_failure "} goes to another session" shows right-pane
+key shift+[
+assert_success "and { back to the first one's panes" shows left-pane
+key /
+typed alpha
+key esc
+key shift+g
+key x
+assert_success "x asks about one pane of a split" shows "Kill pane"
+key y
+sleep 0.5
+assert_equals "and closes only that" 1 "$(panes)"
+key x
+assert_success "and about the tab for a pane on its own" shows "Kill tab"
+key n
+close_picker
+tabs() { view "$1" "$(session_id "$1" "$2")" | jq '.windows | length'; }
 over dot-dev
+open_with switch_block
+key /
+typed fresh
+key esc
+key n
+assert_success "n closes it" wait_for 3 is_closed
+assert_equals "with a new tab in the selected row's session" "2 1" "$(tabs here fresh) $(tabs here dot-dev)"
 
 section "another host"
 
@@ -347,6 +396,17 @@ sleep 1
 assert_equals "and kills it there" "gamma" "$(names there)"
 close_picker
 
+open_switcher blocks
+start_hub
+comes_up gamma
+key /
+typed gamma
+key esc
+key n
+new_tab_there() { [[ "$(tabs there gamma)" == 2 ]]; }
+assert_success "n opens a tab there" wait_for 3 new_tab_there
+close_picker
+
 # no hub, so only the rows remembered from the last time
 open_switcher sessions
 sleep 0.3
@@ -354,6 +414,25 @@ key shift+g
 key x
 assert_success "a remembered row waits for its host" shows "Still connecting to there."
 close_picker
+
+over fresh
+run_in_pane "nvim -u NONE"
+new_session here bare
+over bare
+run_in_pane "nvim -u NONE"
+sleep 1
+api here session.new_window "{\"session_id\":\"$session\",\"layout\":{\"block\":$SHELL_BLOCK}}" >/dev/null
+pane=$(view here "$session" | jq -r '.windows[1].layers[0].blocks[0].block_id')
+window=$(view here "$session" | jq -r '.windows[1].window_id')
+open_switcher nvim
+key f1
+assert_success "a host has its header when only its rows are listed" shows "this mac"
+assert_success "over the session's" shows fresh
+assert_failure "which the row leaves out" shows "fresh:1"
+key n
+assert_success "n closes it" wait_for 3 is_closed
+assert_equals "with a new tab in this session, which it starts on" "3 2" "$(tabs here bare) $(tabs here fresh)"
+over dot-dev
 
 section "processes"
 
@@ -398,6 +477,18 @@ close_picker
 open_with kill_session
 key j
 assert_success "the kill key asks" shows "Kill session 'dot-dev'?"
+close_picker
+
+section "a list that doesn't fit"
+
+for name in one two three four; do new_session here "$name"; done
+open_switcher blocks
+key g
+assert_success "it says how many rows are below" shows "↓ "
+assert_failure "and none above" shows "↑ "
+key shift+g
+assert_success "and above" shows "↑ "
+assert_failure "with none below" shows "↓ "
 close_picker
 
 section "the watcher"

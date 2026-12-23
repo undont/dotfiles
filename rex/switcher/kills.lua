@@ -1,10 +1,12 @@
--- killing a session, or a tab: a session's only tab takes the session with it.
+-- killing a session, a tab or a pane: a tab's only pane takes the tab with it, and a
+-- session's only tab the session.
 -- shared by the switcher's views and the kill keys' prompt
 
 local focus = require("switcher.focus")
 local prompt = require("switcher.ui.prompt")
 local recent = require("switcher.recent")
 local remotes = require("switcher.hosts.remotes")
+local server = require("switcher.server")
 local shared = require("switcher.rows.shared")
 
 local M = {}
@@ -89,6 +91,19 @@ function M.tab(self, row)
     else
         prompt.notice(self, title, "Can't kill '" .. row.label .. "': it's the only tab of the only session there.")
     end
+end
+
+---@param self table
+---@param row switcher.Row a pane's
+function M.pane(self, row)
+    if #server.tiled_blocks(row.view) < 2 then
+        M.tab(self, row)
+        return
+    end
+    prompt.confirm(self, "Kill pane '" .. row.label .. "'?", function()
+        local args = { session_id = row.session, block_id = row.block }
+        perform(self, row, "Kill pane", { method = "block.close", args = args }, false)
+    end)
 end
 
 return M

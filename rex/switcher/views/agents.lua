@@ -30,7 +30,11 @@ local function new(self, row)
     for _, name in ipairs(rows.PROGRAMS) do
         table.insert(items, { id = name, text = name })
     end
-    prompt.choose(self, row and row.host and "New agent on " .. row.host or "New agent", items, function(program)
+    local title = "New agent"
+    if row then
+        title = title .. " in " .. row.place:match("^(.*):") .. (row.host and " on " .. row.host or "")
+    end
+    prompt.choose(self, title, items, function(program)
         programs.create(self, program, row)
     end)
 end
@@ -44,10 +48,11 @@ return {
     legend = LEGEND,
     name = "agents",
     starts_on = "block",
+    by_session = true,
     list = rows.list,
-    columns = { { width = 1 }, { max_width = 24 }, { max_width = 10 }, {}, { max_width = 6 } },
+    columns = { { width = 1 }, { max_width = 10 }, {}, { max_width = 6 } },
     cells = function(row)
-        return { STATES[row.state] or " ", row.place, frames.DIM(row.label), row.title, frames.DIM(row.age) }
+        return { STATES[row.state] or " ", frames.DIM(row.label), row.title, frames.DIM(row.age) }
     end,
     keys = {
         { key = "n", label = "new", run = new },

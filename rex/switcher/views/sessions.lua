@@ -22,7 +22,11 @@ local function step_tab(step)
     end
 end
 
--- goes to the session with that name if there is one
+-- goes to the session with that name if there is one. rex names it when name is nil
+---@param self table
+---@param host? string
+---@param title string a notice's
+---@param name? string
 local function create(self, host, title, name)
     local sessions = remotes.sessions(self, host, title)
     if not sessions then
@@ -46,9 +50,7 @@ local function new(self, row)
     local host = row and row.host
     local title = host and "New session on " .. host or "New session"
     prompt.input(self, title, "", function(name)
-        if name ~= "" then
-            create(self, host, title, name)
-        end
+        create(self, host, title, name ~= "" and name or nil)
     end)
 end
 

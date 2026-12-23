@@ -252,7 +252,8 @@ end
 ---@param ctx rex.Context
 ---@return boolean
 local function in_picker(ctx)
-    return not ctx.block_id or layers.is_picker(ctx.block_id)
+    local pressed = layers.pressed_block(ctx)
+    return not pressed or pressed.label == constants.PICKER_LABEL
 end
 
 layers.action(nil, "new_project_session", "New Session in Project…", function(ctx)

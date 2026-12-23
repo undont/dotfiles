@@ -24,7 +24,7 @@ local M = {}
 --   this file, so change them here and not with rex.bind
 --   M.switcher_views = {
 --       { "sessions", key = "`>s" },
---       { "tabs", key = "`>f" },
+--       { "blocks", key = "`>f" },
 --       { "agents", key = "`>c" },
 --       { "nvim", key = "`>n" },
 --       { "processes", key = "`>shift+p" },

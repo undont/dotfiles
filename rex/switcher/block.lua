@@ -1,4 +1,4 @@
--- a block listing sessions, tabs, agents, nvims or processes beside a live preview of the
+-- a block listing sessions, blocks, agents, nvims or processes beside a live preview of the
 -- selected one. init.lua opens it in a floating layer.
 -- rex refuses api calls made inside pcall here
 
@@ -29,9 +29,10 @@ local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
 ---@field run fun(self: table, row: switcher.Row?)
 
 ---@class switcher.View
----@field name "sessions"|"tabs"|"agents"|"nvim"|"processes"
+---@field name "sessions"|"blocks"|"agents"|"nvim"|"processes"
 ---@field list fun(ctx: rows.Context): switcher.Row[]
 ---@field starts_on "session"|"window"|"block" what a row shares with the pane the switcher opened over
+---@field by_session? boolean its rows are grouped by session, each under its name
 ---@field art fun(colours: switcher.Colours, row: switcher.Row?): string[]
 ---@field art_height integer the art's rows; one line more reaches into the blank row above
 ---@field legend? table[] spans
@@ -43,7 +44,9 @@ local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
 local HIGHLIGHT = 236
 
 local DIM = frames.DIM
-local ACTIVE_VIEW = rex.tui.style({ fg = 4, bold = true })
+local SESSION = rex.tui.style({ bold = true })
+local HOST = rex.tui.style({ fg = 4, bold = true })
+local ACTIVE_VIEW = HOST
 
 ---@param self table
 ---@return switcher.Row?
@@ -164,7 +167,6 @@ local function home_rows(self, view)
         switcher = self.id,
         origin_session = options.session,
         origin_block = options.block,
-        all_sessions = cache.all_sessions,
         stepped_tabs = cache.stepped_tabs,
     })
 end
@@ -193,13 +195,26 @@ local function select_index(self, index)
     refresh_preview(self)
 end
 
--- to the first row of the previous or next host
+-- whether a row is the first of its host, or of its session in a view grouped by it
+---@param self table
+---@param index integer
+---@return boolean
+local function starts_group(self, index)
+    local cache = self.cache
+    local row, previous = cache.shown[index], cache.shown[index - 1]
+    if not previous or previous.host ~= row.host then
+        return true
+    end
+    return cache.views[cache.view].by_session == true and previous.session ~= row.session
+end
+
+-- to the first row of the previous or next group
 ---@param step integer
-local function step_host(self, step)
+local function step_group(self, step)
     local cache = self.cache
     local starts, current = {}, 0
-    for i, row in ipairs(cache.shown) do
-        if i == 1 or row.host ~= cache.shown[i - 1].host then
+    for i = 1, #cache.shown do
+        if starts_group(self, i) then
             table.insert(starts, i)
         end
         if i == cache.selected then
@@ -211,22 +226,42 @@ local function step_host(self, step)
     end
 end
 
--- the row for where the switcher was opened, else its host's first
+-- the row for where the switcher was opened, else its session's first, else its host's
 ---@param self table
 ---@return integer
 local function starting_row(self)
     local cache = self.cache
     local field = cache.views[cache.view].starts_on
-    local first
+    local first, in_session
     for i, row in ipairs(cache.shown) do
         if not row.host then
             if row[field] == self.options[field] then
                 return i
             end
             first = first or i
+            if row.session == self.options.session then
+                in_session = in_session or i
+            end
         end
     end
-    return first or 1
+    return in_session or first or 1
+end
+
+-- the row the shown view was left on, if it's still listed, and the pane t had stepped to
+---@param self table
+---@return integer? index
+---@return string? pane
+local function left_row(self)
+    local cache = self.cache
+    local left = cache.left_on[cache.view]
+    if not left then
+        return
+    end
+    for i, row in ipairs(cache.shown) do
+        if row.id == left.row then
+            return i, left.pane
+        end
+    end
 end
 
 ---@param index integer
@@ -235,17 +270,22 @@ local function show_view(self, index)
     index = (index - 1) % #cache.views + 1
     -- rex draws while this waits, so the old view stays until the new one's rows are here
     local rows = home_rows(self, cache.views[index])
+    local row = cache.view and selected_row(self)
+    if row then
+        cache.left_on[cache.view] = { row = row.id, pane = cache.stepped_pane }
+    end
     cache.view = index
     cache.revision = cache.revision + 1
     cache.home_rows, cache.shown = rows, {}
     remotes.recall(self, cache.views[index].name)
     cache.selected = 1
-    cache.stepped_pane = nil
     cache.searching = false
     cache.query = rex.tui.field({})
     merge_rows(self)
     refilter(self)
-    cache.selected = starting_row(self)
+    local left, pane = left_row(self)
+    cache.selected = left or starting_row(self)
+    cache.stepped_pane = pane
     refresh_preview(self)
 end
 
@@ -323,10 +363,10 @@ local BROWSE = {
         show_view(self, self.cache.view - 1)
     end,
     ["{"] = function(self)
-        step_host(self, -1)
+        step_group(self, -1)
     end,
     ["}"] = function(self)
-        step_host(self, 1)
+        step_group(self, 1)
     end,
     space = jump,
     q = focus.back,
@@ -398,21 +438,31 @@ local function draw_count(self, frame)
     frame:print(x, 1, DIM(string.rep("─", math.max(0, frame.width - x + 1))))
 end
 
--- the view's art and legend, between blank rows; returns the frame below them
+-- the rows a view's art takes, and its legend under a blank one
+---@param view switcher.View
+---@return integer
+local function art_rows(view)
+    return view.art_height + (view.legend and 2 or 0)
+end
+
+-- the view's art and legend, under a blank row and centred in the tallest view's rows, so
+-- every list starts at the same one; returns the frame below, whose first row is the list's gap
 local function draw_art(self, frame)
     local view = self.cache.views[self.cache.view]
-    if frame.width < MIN_LIST_COLUMNS or frame.height - view.art_height < MIN_LIST_ROWS then
-        local _, rest = frame:cut_top(1)
-        return rest
+    local tallest = 0
+    for _, other in ipairs(self.cache.views) do
+        tallest = math.max(tallest, art_rows(other))
     end
-    local art, rest = frame:cut_top(view.art_height + 2)
+    if frame.width < MIN_LIST_COLUMNS or frame.height - tallest < MIN_LIST_ROWS then
+        return frame
+    end
+    local top, rest = frame:cut_top(tallest + 1)
+    -- art taller than its view's art_height reaches up from here
+    local bottom = 1 + math.floor((tallest - art_rows(view)) / 2) + view.art_height
     local lines = view.art(self.cache.colours, selected_row(self))
-    local band = frames.sub(art, 0, view.art_height + 1 - #lines, art.width, #lines)
-    frames.lines(band, ansi.lines(table.concat(lines, "\n")))
+    frames.lines(frames.sub(top, 0, bottom - #lines, top.width, #lines), ansi.lines(table.concat(lines, "\n")))
     if view.legend then
-        local legend
-        legend, rest = rest:cut_top(2)
-        frames.lines(legend, { view.legend })
+        frames.lines(frames.sub(top, 0, bottom + 1, top.width, 1), { view.legend })
     end
     return rest
 end
@@ -441,7 +491,15 @@ local function host_header(host)
     return (host == constants.THIS_MACHINE and LAPTOP or SERVER) .. "  " .. host
 end
 
--- the list, under a header per host when any row is from another one
+-- draws "↑ 2 more" or "↓ 3 more" for the part of the list scrolled out of view
+---@param arrow string
+---@param rows integer 0 when only headers are out of view
+local function draw_more(frame, arrow, rows)
+    frame:print(1, 1, DIM(rows > 0 and string.format("%s %d more", arrow, rows) or arrow .. " more"))
+end
+
+-- the list, under a header per host when others are connected, and per session in a
+-- view grouped by it
 local function draw_list(self, frame)
     local cache = self.cache
     local view = cache.views[cache.view]
@@ -450,9 +508,8 @@ local function draw_list(self, frame)
     for i = 1, #view.columns + 1 do
         blank[i] = ""
     end
-    local grouped = has_other_hosts(cache.rows)
-    local items, headers = {}, {}
-    local selected = 1
+    local grouped = #(self.options.hosts or {}) > 0
+    local items, headers, positions = {}, {}, {}
     for i, row in ipairs(cache.shown) do
         local previous = cache.shown[i - 1]
         if grouped and (not previous or previous.host ~= row.host) then
@@ -460,17 +517,27 @@ local function draw_list(self, frame)
                 table.insert(items, blank)
             end
             table.insert(items, blank)
-            headers[#items] = host_header(row.host or self.options.host or constants.THIS_MACHINE)
+            headers[#items] = HOST(host_header(row.host or self.options.host or constants.THIS_MACHINE))
+        end
+        if view.by_session and starts_group(self, i) then
+            if previous and previous.host == row.host then
+                table.insert(items, blank)
+            end
+            table.insert(items, blank)
+            headers[#items] = SESSION(row.place:match("^(.*):"))
         end
         local marker = i == cache.selected and frames.ACCENT or gutter
         table.insert(items, { marker("▌"), unpack(view.cells(row)) })
-        if i == cache.selected then
-            selected = #items
-        end
+        positions[i] = #items
+    end
+    local above, below
+    above, frame = frame:cut_top(1)
+    if #items > frame.height then
+        frame, below = frame:cut_bottom(1)
     end
     local list = frame:list({
         items = items,
-        selected = selected,
+        selected = positions[cache.selected] or 1,
         selected_style = highlight_style(self),
         columns = { { width = 1 }, unpack(view.columns) },
     })
@@ -478,8 +545,23 @@ local function draw_list(self, frame)
     for i, header in pairs(headers) do
         local y = i - list.top + 1
         if y >= 1 and y <= frame.height then
-            frame:print(1, y, DIM(header))
+            frame:print(1, y, header)
         end
+    end
+    local bottom = list.top + frame.height - 1
+    local rows_above, rows_below = 0, 0
+    for _, position in ipairs(positions) do
+        if position < list.top then
+            rows_above = rows_above + 1
+        elseif position > bottom then
+            rows_below = rows_below + 1
+        end
+    end
+    if list.top > 1 then
+        draw_more(above, "↑", rows_above)
+    end
+    if below and bottom < #items then
+        draw_more(below, "↓", rows_below)
     end
 end
 
@@ -518,10 +600,11 @@ local function draw_footer(self, frame)
         { key = "/", label = "search" },
         { key = "h/l", label = "view" },
     }
-    if has_other_hosts(self.cache.rows) then
-        table.insert(hints, { key = "{/}", label = "host" })
+    local view = self.cache.views[self.cache.view]
+    if view.by_session or has_other_hosts(self.cache.rows) then
+        table.insert(hints, { key = "{/}", label = view.by_session and "session" or "host" })
     end
-    for _, binding in ipairs(self.cache.views[self.cache.view].keys) do
+    for _, binding in ipairs(view.keys) do
         if binding.label then
             table.insert(hints, { key = binding.hint or binding.key, label = binding.label })
         end
@@ -626,7 +709,6 @@ local function sync(self, report)
     return {
         view = cache.views[cache.view].name,
         revision = cache.revision,
-        all_sessions = cache.all_sessions,
         stepped_tabs = cache.stepped_tabs,
         calls = #calls > 0 and calls or nil,
         -- after the calls, which may move the tab it goes to
@@ -661,6 +743,8 @@ rex.block_type({
         self.cache.preview = {}
         self.cache.revision = 0
         self.cache.stepped_tabs = {}
+        -- by view index, the row and pane ids it was left on
+        self.cache.left_on = {}
         self.cache.remotes = {}
         local colours = self.options.colours or {}
         self.cache.colours = {
