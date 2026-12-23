@@ -51,6 +51,7 @@ rex.block_type({
         kind = "string",
     },
     create = function(self)
+        self:set_title(self.options.kind == "session" and "Kill session" or "Kill tab")
         -- rex only changes a session it's attached to
         local view = server.attach(rex, self.options.session)
         if self.options.kind == "session" then

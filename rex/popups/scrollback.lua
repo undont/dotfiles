@@ -50,6 +50,7 @@ local OPEN, COPY = with_text(open), with_text(copy)
 
 ---@class scrollback.Kind
 ---@field find fun(lines: string[]): string[] newest first
+---@field title string
 ---@field none string
 ---@field keys table<string, fun(self: table, item: picklist.Item)>
 ---@field hints { key: string, label: string }[]
@@ -58,12 +59,14 @@ local OPEN, COPY = with_text(open), with_text(copy)
 local KINDS = {
     urls = {
         find = require("popups.urls").find,
+        title = "URLs",
         none = "No URLs in this pane's scrollback.",
         keys = { enter = OPEN, space = OPEN, o = OPEN, y = COPY },
         hints = { { key = "o/space/enter", label = "open" }, { key = "y", label = "copy" } },
     },
     paths = {
         find = require("popups.paths").find,
+        title = "Paths",
         none = "No paths in this pane's scrollback.",
         keys = { enter = COPY, space = COPY, y = COPY },
         hints = { { key = "y/space/enter", label = "copy" } },
@@ -135,6 +138,7 @@ rex.block_type({
     },
     create = function(self)
         local kind = KINDS[self.options.kind]
+        self:set_title(kind.title)
         self.cache.colours = self.options.colours
         picklist.create(self)
         local items = {}

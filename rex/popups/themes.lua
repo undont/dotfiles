@@ -77,6 +77,7 @@ rex.block_type({
     title = "Themes",
     options = { client = "string", session = "string", window = "string", block = "string", colours = "any" },
     create = function(self)
+        self:set_title("Themes")
         self.cache.colours = self.options.colours
         picklist.create(self)
         self.cache.loading = true

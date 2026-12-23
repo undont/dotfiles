@@ -92,6 +92,7 @@ rex.block_type({
     title = "Launchers",
     options = { client = "string", session = "string", window = "string", block = "string", colours = "any" },
     create = function(self)
+        self:set_title("Launchers")
         self.cache.colours = self.options.colours
         self.cache.screens = {}
         -- rex only changes a session it's attached to

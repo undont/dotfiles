@@ -501,6 +501,7 @@ rex.block_type({
         hosts = "any?",
     },
     create = function(self)
+        self:set_title("Switcher")
         self.cache.whole_tab = true
         self.cache.revision = 0
         self.cache.stepped_tabs = {}
