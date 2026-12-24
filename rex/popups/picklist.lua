@@ -155,7 +155,7 @@ local function clear_search(list)
 end
 
 ---@param self table
----@param ev rex.KeyEvent
+---@param ev rex.BlockKeyEvent
 ---@param keys table<string, fun(self: table, item?: picklist.Item)> only enter's works in a search
 ---@param close fun(self: table) for q, and esc without a search
 ---@param needs_no_row? table<string, boolean> the keys that run without a selected row

@@ -108,7 +108,7 @@ function KEYS.choose(self, prompt, ev)
 end
 
 ---@param self table
----@param ev rex.KeyEvent
+---@param ev rex.BlockKeyEvent
 function M.key(self, ev)
     local prompt = self.cache.prompt
     KEYS[prompt.kind](self, prompt, ev)
