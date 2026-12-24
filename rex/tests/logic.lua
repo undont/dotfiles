@@ -193,6 +193,63 @@ same(
     texts(blocks)
 )
 
+local NAV_FILES = {
+    history = "\tours\tours-tab\nunknown\tx\tx-tab\noff\ta\ta-tab\noff\tb\tb-tab\npi\tclosed\tc-tab\npi\tpi\tpi-tab\n\there\there-tab\n",
+    position = "0",
+}
+local asked, shown, waits = {}, {}, 0
+local lock = { release = function() end }
+local function attach(label)
+    return function(method, args)
+        if method ~= "session.attach" then
+            return {}
+        end
+        table.insert(asked, args.session_id)
+        if label == "off" then
+            return nil, "connection refused"
+        elseif args.session_id == "closed" then
+            return nil, "not found (status=404 code=session_not_found)"
+        end
+        -- the pi's tab closed, but its session didn't
+        local window_id = label == "pi" and "another-tab" or args.session_id .. "-tab"
+        return { view = { active_window_id = window_id, windows = { { window_id = window_id } } } }
+    end
+end
+_G.rex = {
+    fs = {
+        read = function(path)
+            return NAV_FILES[path:match("[^/]*$")]
+        end,
+        write = function(path, text)
+            NAV_FILES[path:match("[^/]*$")] = text
+            return true
+        end,
+        mkdir = function() end,
+    },
+    lock = function()
+        waits = waits + 1
+        return waits > 2 and lock or nil
+    end,
+    sleep = function() end,
+    servers = function()
+        return { "off", "pi" }
+    end,
+    server = function(label)
+        return { call = attach(label) }
+    end,
+    call = attach(),
+    client = {
+        perform = function(request)
+            table.insert(shown, request.args.session_id)
+            return {}
+        end,
+    },
+}
+require("history.nav").step(1)({ session_id = "here", client_id = "app" })
+same("nav: a host that doesn't answer is asked once", "here pi closed b ours", table.concat(asked, " "))
+same("nav: and the first tab still open is shown", "ours 6", table.concat(shown, " ") .. " " .. NAV_FILES.position)
+check("nav: after an earlier press has finished", waits == 3)
+
 _G.rex = {
     tui = {
         style = function(attrs)
