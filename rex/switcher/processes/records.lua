@@ -149,7 +149,7 @@ local function write_finished(entries)
     for _, entry in ipairs(entries) do
         table.insert(kept, entry.line .. "\n")
     end
-    files.replace(FINISHED, table.concat(kept))
+    files.write(FINISHED, table.concat(kept))
 end
 
 -- the finished history; the file is trimmed to the newest FINISHED_MAX_KEEP

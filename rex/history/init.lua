@@ -23,7 +23,7 @@ function M.setup(config)
     config = config or {}
     local keys = config.keys or {}
     if config.watcher == false then
-        turn_off()
+        rex.after(0, turn_off)
         if next(keys) then
             rex.log("warn", "history: back and forward need the watcher, so their keys aren't bound")
         end
@@ -31,7 +31,8 @@ function M.setup(config)
     end
     -- only the machine running the app keeps the history
     if constants.HAS_APP then
-        watchers.start_home()
+        -- not while the file loads, which 'rex config check' does too
+        rex.after(0, watchers.start_home)
     end
     layers.action(keys.back, "nav_back", "Go Back (tab history)", nav.step(1))
     layers.action(keys.forward, "nav_forward", "Go Forward (tab history)", nav.step(-1))
