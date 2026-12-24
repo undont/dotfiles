@@ -38,10 +38,11 @@ local function local_lister()
     return {
         home = HOME,
         children = function(dir)
-            local ls = rex.exec({ "/bin/ls", "-1", "-p", dir })
             local names = {}
-            for name in (ls and ls.stdout or ""):gmatch("([^\n]+)/") do
-                table.insert(names, name)
+            for _, entry in ipairs(rex.fs.list(dir) or {}) do
+                if entry.kind == "directory" and not entry.link and entry.name:sub(1, 1) ~= "." then
+                    table.insert(names, entry.name)
+                end
             end
             return names
         end,

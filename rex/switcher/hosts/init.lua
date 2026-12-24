@@ -33,7 +33,7 @@ function M.call(ctx, host, method, args)
     if not ctx.server then
         return rex.call(method, args)
     end
-    local json = next(args) and rex.json.encode(args) or "{}"
+    local json = rex.json.encode(args)
     local result, err = rex.exec({ constants.REX_BIN, "--timeout", "3s", "api", "call", method, json })
     if not result then
         return nil, err

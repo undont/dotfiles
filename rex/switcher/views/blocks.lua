@@ -1,7 +1,6 @@
 -- the blocks view: every pane, under its session. m and r act on the pane's tab
 
 local constants = require("switcher.constants")
-local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
 local kills = require("switcher.kills")
 local logo = require("switcher.ui.logo")
@@ -10,6 +9,9 @@ local remotes = require("switcher.hosts.remotes")
 local rows = require("switcher.rows.blocks")
 local server = require("switcher.server")
 
+-- the move list's last item, among session ids
+local NEW = "new"
+
 -- a shell in a new tab of the row's session, in the row's directory
 local function new(self, row)
     local options = row.directory and { cwd = row.directory } or nil
@@ -17,11 +19,36 @@ local function new(self, row)
     remotes.perform(self, row.host, "New block", { { method = "session.new_window", args = args, jump = true } })
 end
 
+---@param self table
+---@param row switcher.Row
+---@param to? string a new session when nil
+---@param name? string a new session's
+local function move_to(self, row, to, name)
+    local tab = { session = row.session, window = row.window, block = row.block, to = to, name = name }
+    remotes.perform(self, row.host, "Move tab", { { move = tab, jump = true } })
+end
+
+-- to the session with that name if there is one
+---@param self table
+---@param row switcher.Row
+---@param sessions { id: string, text: string }[]
+local function move_to_named(self, row, sessions)
+    prompt.input(self, "Move '" .. row.label .. "'s tab to new session", "", function(name)
+        for _, session in ipairs(sessions) do
+            if session.text == name then
+                if session.id == row.session then
+                    prompt.notice(self, "Move tab", "'" .. row.label .. "' is already in '" .. name .. "'.")
+                else
+                    move_to(self, row, session.id)
+                end
+                return
+            end
+        end
+        move_to(self, row, nil, name)
+    end)
+end
+
 local function move(self, row)
-    if row.siblings == 0 then
-        prompt.notice(self, "Move tab", "Can't move '" .. row.label .. "': its tab is the session's only one.")
-        return
-    end
     local sessions = remotes.sessions(self, row.host, "Move tab")
     if not sessions then
         return
@@ -32,22 +59,13 @@ local function move(self, row)
             table.insert(targets, session)
         end
     end
-    if #targets == 0 then
-        prompt.notice(self, "Move tab", "Can't move '" .. row.label .. "': there's no other session.")
-        return
-    end
+    table.insert(targets, { id = NEW, text = "+ new session" })
     prompt.choose(self, "Move '" .. row.label .. "'s tab to", targets, function(to)
-        local moved = remotes.perform(self, row.host, "Move tab", {
-            { method = "session.attach", args = { session_id = to } },
-            {
-                method = "session.transfer_window",
-                args = { session_id = row.session, window_id = row.window, to_session_id = to },
-            },
-        })
-        if not moved then
-            return
+        if to == NEW then
+            move_to_named(self, row, sessions)
+        else
+            move_to(self, row, to)
         end
-        focus.jump_to(self, { host = row.host, session = to, window = row.window, block = row.block })
     end)
 end
 
@@ -65,7 +83,6 @@ end
 
 return {
     art = logo.rex,
-    art_height = logo.HEIGHT,
     name = "blocks",
     starts_on = "block",
     by_session = true,

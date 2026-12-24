@@ -75,8 +75,7 @@ local function nav_visit(tab)
     if not history.visit(lines, position, tab) then
         return
     end
-    -- another host's watcher writes the same file, so it's replaced whole
-    files.replace(nav_history, table.concat(lines, "\n") .. "\n")
+    files.write(nav_history, table.concat(lines, "\n") .. "\n")
     files.write(nav_position, "0")
 end
 
@@ -107,22 +106,22 @@ local function nav_edit(fn)
     if table.concat(kept, "\n") == table.concat(lines, "\n") then
         return
     end
-    -- another host's watcher writes the same file, so it's replaced whole
-    files.replace(nav_history, table.concat(kept, "\n") .. "\n")
+    files.write(nav_history, table.concat(kept, "\n") .. "\n")
     files.write(nav_position, tostring(newer))
 end
 
 -- each open window's session, or nil when a lookup fails, so a
 -- failed lookup drops nothing
 local function open_windows()
-    local ok, sessions = pcall(server.sessions, rex)
-    if not ok or not sessions then
+    -- server.sessions has no sessions for a failed call too
+    local list = rex.call("session.list", {})
+    if not list then
         return nil
     end
     local open = {}
-    for _, session in ipairs(sessions) do
-        local viewed, view = pcall(server.attach, rex, session.session_id)
-        if not viewed or not view then
+    for _, session in ipairs(list.sessions or {}) do
+        local view = server.attach(rex, session.session_id)
+        if not view then
             return nil
         end
         for _, window in ipairs(view.windows) do
@@ -150,7 +149,7 @@ local function compact(open)
             table.insert(kept, line .. "\n")
         end
     end
-    files.replace(log_path, table.concat(kept))
+    files.write(log_path, table.concat(kept))
     appended = 0
 end
 
@@ -159,8 +158,7 @@ end
 local function focus_of(session)
     -- some builds' --all delivers every session's events without attaching to
     -- them, and reading a view needs the attachment; attaching returns the view
-    local ok, attached = pcall(rex.session.attach, { session_id = session })
-    local view = ok and attached and attached.view
+    local view = server.attach(rex, session)
     if not view then
         return nil, nil
     end

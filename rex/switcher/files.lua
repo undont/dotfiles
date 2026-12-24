@@ -16,19 +16,12 @@ function M.read_lines(path)
     return lines
 end
 
+-- rex swaps the file whole, so other processes can read it meanwhile
 ---@param path string
 ---@param text string
 function M.write(path, text)
     rex.fs.mkdir((path:match("^(.*)/")))
     assert(rex.fs.write(path, text))
-end
-
--- swaps the file whole, for one that another process reads or writes too
----@param path string
----@param text string
-function M.replace(path, text)
-    M.write(path .. ".tmp", text)
-    assert(os.rename(path .. ".tmp", path))
 end
 
 return M

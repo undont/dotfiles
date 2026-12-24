@@ -31,14 +31,14 @@ rex.action({
             rex.log("warn", "join_marked_pane: the marked pane is in another session")
             return
         end
-        local ok, err = pcall(rex.call, "session.move_block", {
+        local moved, err = rex.call("session.move_block", {
             session_id = ctx.session_id,
             block_id = marked.block_id,
             anchor_block_id = ctx.block_id,
             direction = "horizontal",
             side = "after",
         })
-        if not ok then
+        if not moved then
             rex.log("warn", "join_marked_pane: " .. tostring(err))
         end
         marked = nil

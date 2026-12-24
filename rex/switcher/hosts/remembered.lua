@@ -19,7 +19,7 @@ end
 function M.write(host, view, rows)
     local file, text = path(host, view), rex.json.encode(rows)
     if rex.fs.read(file) ~= text then
-        files.replace(file, text)
+        files.write(file, text)
     end
 end
 

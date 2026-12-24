@@ -42,6 +42,61 @@ function M.attach(server, session_id)
     return view
 end
 
+---@class servers.Move a tab to another session, or to a new one when to is nil
+---@field session string
+---@field window string
+---@field block string the pane to focus there
+---@field to? string
+---@field name? string a new session's; rex picks one when it's empty
+
+-- rex keeps a session whose last tab has gone
+---@param server servers.Server
+---@param session_id string
+function M.destroy_if_empty(server, session_id)
+    local view = M.attach(server, session_id)
+    if view and #view.windows == 0 then
+        server.call("session.destroy", { session_id = session_id })
+    end
+end
+
+---@param server servers.Server
+---@param move servers.Move
+---@return table? created in the shape session.new_window returns, with its session
+---@return string? err
+local function move_tab(server, move)
+    local to = move.to
+    if not to then
+        local created, err = server.call("session.create", { label = move.name })
+        if not created then
+            return nil, err
+        end
+        to = created.session_id
+    end
+    M.attach(server, to)
+    local moved, err = server.call("session.transfer_window", {
+        session_id = move.session,
+        window_id = move.window,
+        to_session_id = to,
+    })
+    if not moved then
+        if not move.to then
+            M.destroy_if_empty(server, to)
+        end
+        return nil, err
+    end
+    return { session_id = to, window_id = move.window, block_ids = { move.block } }
+end
+
+---@param server servers.Server
+---@param call remotes.Call
+---@return table?, string?
+function M.run(server, call)
+    if call.move then
+        return move_tab(server, call.move)
+    end
+    return server.call(call.method, call.args)
+end
+
 -- rex.block.call only reaches the session the calling block is in
 ---@param server servers.Server
 ---@param session_id string attached first

@@ -13,9 +13,10 @@ local M = {}
 local SILENT_SECONDS = 8
 
 ---@class remotes.Call
----@field method string
----@field args table
----@field jump? boolean show what it creates, and close
+---@field method? string
+---@field args? table
+---@field move? servers.Move in place of a method
+---@field jump? boolean show what it creates or moves, and close
 
 ---@class remotes.Remote
 ---@field rows switcher.Row[]
@@ -89,6 +90,41 @@ local function show_created(self, call, result)
     end
 end
 
+-- nothing here runs once the switcher has closed, so an action closes it and shows the tab
+---@param self table
+---@param title string the notice's
+---@param move servers.Move
+---@param session_id string the one it's in now
+---@return boolean
+local function show_moved(self, title, move, session_id)
+    -- moving a tab makes this client its terminals' owner, and select_new waits for the app to be
+    rex.call("session.disown_block", { session_id = session_id })
+    -- the switcher moves with the tab it's over
+    local over_moved = move.window == self.options.window
+    if not over_moved then
+        focus.origin(self)
+    end
+    self.cache.closed = true
+    local _, err = rex.call("client.action", {
+        action = "switcher_show_moved_tab",
+        args = {
+            client = self.options.client,
+            session = session_id,
+            window = move.window,
+            block = move.block,
+            from = move.session,
+            switcher = self.id,
+            switcher_session = over_moved and session_id or self.options.session,
+        },
+    })
+    if err then
+        self.cache.closed = nil
+        prompt.notice(self, title, tostring(err))
+        return false
+    end
+    return true
+end
+
 -- runs calls on the row's server, with a notice when one fails. another host's
 -- run after this returns, so true only means they were queued
 ---@param self table
@@ -104,12 +140,16 @@ function M.perform(self, host, title, calls)
         return true
     end
     for _, call in ipairs(calls) do
-        local result, err = rex.call(call.method, call.args)
+        local result, err = server.run(rex, call)
         if err then
             prompt.notice(self, title, tostring(err))
             return false
         end
-        if call.jump then
+        if call.move then
+            if not show_moved(self, title, call.move, result.session_id) then
+                return false
+            end
+        elseif call.jump then
             show_created(self, call, result)
         end
     end

@@ -42,9 +42,11 @@ end
 return {
     -- the selected row's agent
     art = function(colours, row)
-        return logo.program(row and row.label or rows.PROGRAMS[1], colours)
+        if not row then
+            return logo.rex(colours)
+        end
+        return logo.program(row.label, colours)
     end,
-    art_height = 3,
     legend = LEGEND,
     name = "agents",
     starts_on = "block",

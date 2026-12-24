@@ -27,11 +27,11 @@ function M.with_folder(self, text, run, again)
         return
     end
     prompt.confirm(self, "There's no " .. path .. ". Create it?", function()
-        local made = rex.exec({ "/bin/mkdir", "-p", path })
-        if made and made.ok then
+        local made, err = rex.fs.mkdir(path)
+        if made then
             run(path)
         else
-            prompt.notice(self, "Create folder", made and made.stderr or "mkdir failed", again)
+            prompt.notice(self, "Create folder", tostring(err), again)
         end
     end, again)
 end

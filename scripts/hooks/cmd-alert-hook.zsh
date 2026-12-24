@@ -44,7 +44,7 @@ _cmd_alert_block="" # rex block id, when the command runs in rex outside tmux
 # commands that never trigger alerts. a single-word entry matches the first
 # word of the command (git covers every git subcommand); a multi-word entry
 # matches as a command prefix ("docker compose")
-if ((!${+_CMD_ALERT_EXCLUDE})); then
+if ((! ${+_CMD_ALERT_EXCLUDE})); then
     _CMD_ALERT_EXCLUDE=(
         git gdn gh
         claude opencode oc codex pi
@@ -53,7 +53,7 @@ if ((!${+_CMD_ALERT_EXCLUDE})); then
         less more man
         vim nvim v vi nano bat diffnav
         psql sqlite3 tmux
-        jiru
+        jiru aux
         "dotfiles theme"
         source .
         fg bg

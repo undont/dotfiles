@@ -7,6 +7,7 @@ local constants = require("switcher.constants")
 local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
 local keys = require("switcher.ui.keys")
+local logo = require("switcher.ui.logo")
 local preview = require("switcher.ui.preview")
 local prompt = require("switcher.ui.prompt")
 local remotes = require("switcher.hosts.remotes")
@@ -34,7 +35,6 @@ local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
 ---@field starts_on "session"|"window"|"block" what a row shares with the pane the switcher opened over
 ---@field by_session? boolean its rows are grouped by session, each under its name
 ---@field art fun(colours: switcher.Colours, row: switcher.Row?): string[]
----@field art_height integer the art's rows; one line more reaches into the blank row above
 ---@field legend? table[] spans
 ---@field columns table[]
 ---@field cells fun(row: switcher.Row): table one per column
@@ -438,31 +438,22 @@ local function draw_count(self, frame)
     frame:print(x, 1, DIM(string.rep("─", math.max(0, frame.width - x + 1))))
 end
 
--- the rows a view's art takes, and its legend under a blank one
----@param view switcher.View
----@return integer
-local function art_rows(view)
-    return view.art_height + (view.legend and 2 or 0)
-end
-
--- the view's art and legend, under a blank row and centred in the tallest view's rows, so
--- every list starts at the same one; returns the frame below, whose first row is the list's gap
+-- the view's art, and its legend under a blank row, centred in the art's usual rows so
+-- lists start at the same one; returns the frame below, whose first row is the list's gap
 local function draw_art(self, frame)
     local view = self.cache.views[self.cache.view]
-    local tallest = 0
-    for _, other in ipairs(self.cache.views) do
-        tallest = math.max(tallest, art_rows(other))
-    end
-    if frame.width < MIN_LIST_COLUMNS or frame.height - tallest < MIN_LIST_ROWS then
+    local lines = view.art(self.cache.colours, selected_row(self))
+    local needed = #lines + (view.legend and 2 or 0)
+    -- one row too many goes in the blank row above
+    local rows = needed > logo.HEIGHT + 1 and needed or logo.HEIGHT
+    if frame.width < MIN_LIST_COLUMNS or frame.height - rows < MIN_LIST_ROWS then
         return frame
     end
-    local top, rest = frame:cut_top(tallest + 1)
-    -- art taller than its view's art_height reaches up from here
-    local bottom = 1 + math.floor((tallest - art_rows(view)) / 2) + view.art_height
-    local lines = view.art(self.cache.colours, selected_row(self))
-    frames.lines(frames.sub(top, 0, bottom - #lines, top.width, #lines), ansi.lines(table.concat(lines, "\n")))
+    local top, rest = frame:cut_top(rows + 1)
+    local above = 1 + math.floor((rows - needed) / 2)
+    frames.lines(frames.sub(top, 0, above, top.width, #lines), ansi.lines(table.concat(lines, "\n")))
     if view.legend then
-        frames.lines(frames.sub(top, 0, bottom + 1, top.width, 1), { view.legend })
+        frames.lines(frames.sub(top, 0, above + #lines + 1, top.width, 1), { view.legend })
     end
     return rest
 end
@@ -596,6 +587,7 @@ end
 local function draw_footer(self, frame)
     local hints = {
         { key = "j/k", label = "move" },
+        { key = "g/G", label = "top/bottom" },
         { key = "space/enter", label = "jump" },
         { key = "/", label = "search" },
         { key = "h/l", label = "view" },

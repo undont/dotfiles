@@ -7,14 +7,17 @@ local M = {}
 -- the server's PATH has no homebrew (no jq, and /usr/bin/env bash finds bash
 -- 3.2), so the user's login shell loads it, as popup shells do. the server's
 -- environment may not set SHELL, and on linux the shell can live outside /bin
--- (linuxbrew's zsh)
+-- (linuxbrew's zsh). $0 is the folder rex is in, empty when it's on PATH already
 local LOGIN_SHELL = 's=${SHELL:-$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7)}; '
-    .. 'exec "${s:-/bin/zsh}" -lc \'exec "$@"\' sh "$@"'
+    .. 'exec "${s:-/bin/zsh}" -lc \'export PATH="$PATH${0:+:$0}"; exec "$@"\' "$0" "$@"'
+
+-- on macOS no shell profile adds rex to PATH, and the launcher scripts call it
+local REX_DIR = constants.HAS_APP and constants.REX_BIN:match("^(.*)/") or ""
 
 ---@param argv string[]
 ---@return string[]
 local function login_command(argv)
-    local command = { "/bin/sh", "-c", LOGIN_SHELL, "sh" }
+    local command = { "/bin/sh", "-c", LOGIN_SHELL, REX_DIR }
     for _, arg in ipairs(argv) do
         table.insert(command, arg)
     end

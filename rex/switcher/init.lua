@@ -3,8 +3,10 @@
 -- is, so each host needs the plugin
 
 local constants = require("switcher.constants")
+local focus = require("switcher.focus")
 local hosts = require("switcher.hosts")
 local layers = require("switcher.layers")
+local server = require("switcher.server")
 
 local M = {}
 
@@ -109,6 +111,32 @@ local function open(ctx, window, view, names, colours)
         hosts.start_hubs(ctx, others, layer.block_ids[1])
     end
 end
+
+-- hosts/remotes.lua calls this. rex.after can't be used here: a timer can't call client.perform
+rex.action({
+    name = "switcher_show_moved_tab",
+    title = "Show a Moved Tab (for the switcher)",
+    args = {
+        client = "string",
+        session = "string",
+        window = "string",
+        block = "string",
+        from = "string",
+        switcher = "string",
+        switcher_session = "string",
+    },
+    run = function(_, args)
+        local closed, err = rex.call("block.close", { session_id = args.switcher_session, block_id = args.switcher })
+        if not closed then
+            error("block.close: " .. tostring(err), 0)
+        end
+        -- before the wait in select_new, when another picker can open over the tab
+        rex.call("session.focus_block", { session_id = args.session, block_id = args.block })
+        focus.select_new(args.client, args.session, args.window, args.block)
+        -- after the app has left it
+        server.destroy_if_empty(rex, args.from)
+    end,
+})
 
 ---@param config? switcher.Config
 function M.setup(config)

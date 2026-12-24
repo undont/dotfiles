@@ -79,7 +79,7 @@ docker lazydocker lazygit ssh
 less more man
 vim nvim v vi nano bat diffnav
 psql sqlite3 tmux
-jiru
+jiru aux
 fg bg
 ```
 

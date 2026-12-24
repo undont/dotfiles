@@ -352,6 +352,72 @@ key n
 assert_success "n closes it" wait_for 3 is_closed
 assert_equals "with a new tab in the selected row's session" "2 1" "$(tabs here fresh) $(tabs here dot-dev)"
 
+section "moving a tab"
+
+# usage: labels_of SERVER SESSION_NAME
+labels_of() { view "$1" "$(session_id "$1" "$2")" | jq -r '[.windows[].label] | join(" ")'; }
+# usage: is_gone SESSION_NAME
+is_gone() { ! grep -qw "$1" <<<"$(names here)"; }
+new_session here solo
+new_session here other
+moved=$(view here "$(session_id here solo)" | jq -r '.windows[0].focused_block_id')
+over dot-dev
+open_with switch_block
+key /
+typed solo
+key esc
+key m
+assert_success "m offers a new session" shows "+ new session"
+key k
+key enter
+typed other
+key enter
+assert_success "an existing name moves it there, and closes" wait_for 3 is_closed
+assert_equals "with both tabs in it" "other-tab solo-tab" "$(labels_of here other)"
+assert_equals "the moved pane focused" "$moved" \
+    "$(view here "$(session_id here other)" | jq -r '.windows[1].focused_block_id')"
+assert_success "and the emptied session gone" wait_for 3 is_gone solo
+
+# the switcher's own tab, a session's only one
+new_session here lonely
+over lonely
+moved=$pane
+open_with switch_block
+key m
+key k
+key enter
+typed renamed
+key enter
+session=$(session_id here renamed)
+assert_success "the tab the switcher is over moves to a new session" test -n "$session"
+assert_success "and it closes" wait_for 3 is_closed
+assert_equals "with its pane" "$moved" "$(view here "$session" | jq -r '.windows[0].focused_block_id')"
+assert_success "and the emptied session gone too" wait_for 3 is_gone lonely
+# the app only takes over a terminal without an owner, and a move makes the switcher its owner
+last_owner=$(grep "terminal ownership changed.*block_id=$moved " "$T/here.log" | tail -1)
+assert_success "and its terminal given up" grep -q "reason=disown" <<<"$last_owner"
+
+over other
+before=$(names here)
+open_with switch_block
+key m
+assert_success "the list's footer has every key" shows "j/k move · g/G top/bottom · space/enter pick · q/esc cancel"
+key shift+g
+key g
+key shift+g
+key enter
+assert_success "G goes to the list's last item" shows "tab to new session"
+key enter
+assert_success "no name closes it" wait_for 3 is_closed
+named=$(names here | tr ' ' '\n' | grep -vxF "$(tr ' ' '\n' <<<"$before")")
+assert_success "and rex names the session" grep -qxE '[a-z]+-[a-z]+' <<<"$named"
+assert_equals "leaving the other tab where it was" 1 "$(tabs here other)"
+for name in other renamed "$named"; do
+    id=$(session_id here "$name")
+    [[ -n "$id" ]] && api here session.destroy "{\"session_id\":\"$id\"}" >/dev/null
+done
+over dot-dev
+
 section "another host"
 
 open_switcher sessions
@@ -407,6 +473,23 @@ new_tab_there() { [[ "$(tabs there gamma)" == 2 ]]; }
 assert_success "n opens a tab there" wait_for 3 new_tab_there
 close_picker
 
+new_session there lone
+open_switcher blocks
+start_hub
+comes_up lone
+key /
+typed "lone there"
+key esc
+key m
+key k
+key enter
+typed moved
+key enter
+moved_there() { [[ "$(names there)" == "gamma moved" ]]; }
+assert_success "m moves an only tab to a new session there, and ends the old one" wait_for 3 moved_there
+close_picker
+api there session.destroy "{\"session_id\":\"$(session_id there moved)\"}" >/dev/null
+
 # no hub, so only the rows remembered from the last time
 open_switcher sessions
 sleep 0.3
@@ -454,6 +537,24 @@ close_picker
 section "popups"
 
 seq 20 >"$FAKE_HOME/lines.txt"
+run_in_pane "clear; for i in \$(seq 40); do echo https://example.com/\$i; done"
+sleep 0.5
+open_with open_url
+key g
+top=$(selected)
+key d
+half=$(selected)
+assert_failure "d goes down half a page" test "$half" = "$top"
+key u
+assert_equals "and u back" "$top" "$(selected)"
+key ctrl+d
+assert_equals "ctrl+d is d" "$half" "$(selected)"
+key ctrl+u
+assert_equals "and ctrl+u is u" "$top" "$(selected)"
+key f
+key b
+assert_equals "f and b do nothing" "$top" "$(selected)"
+close_picker
 run_in_pane "clear; echo ./lines.txt:7 ./gone.txt"
 sleep 0.5
 open_with open_path
@@ -478,6 +579,18 @@ open_with kill_session
 key j
 assert_success "the kill key asks" shows "Kill session 'dot-dev'?"
 close_picker
+new_session here halves
+over halves
+split_pane here "$session" "$pane" right-half
+api here session.focus_block "{\"session_id\":\"$session\",\"block_id\":\"$split\"}" >/dev/null
+open_with kill_pane
+key j
+assert_success "the pane's kill key asks about the pane" shows "Kill pane"
+key y
+wait_for 2 is_closed
+assert_equals "and closes the focused one only" "$pane" \
+    "$(view here "$session" | jq -r '[.windows[].layers[] | select(.kind == "tiled").blocks[].block_id] | join(" ")')"
+over dot-dev
 
 section "a list that doesn't fit"
 
@@ -492,6 +605,22 @@ assert_failure "with none below" shows "↓ "
 close_picker
 
 section "the watcher"
+
+watcher_pid() { pgrep -f "$T/h/.*do --all .*/history/watcher.lua rex="; }
+is_replaced() { [[ "$(watcher_pid)" =~ ^[0-9]+$ && "$(watcher_pid)" != "$old_watcher" ]]; }
+wait_for 10 watcher_pid
+old_watcher=$(watcher_pid)
+rex_on here config reload >/dev/null
+sleep 1
+assert_equals "a config reload keeps the one running" "$old_watcher" "$(watcher_pid)"
+session=$(session_id here alpha)
+act reload_watcher
+assert_success "its action starts one in its place" wait_for 5 is_replaced
+pkill -f "$T/h/.*/history/watcher.lua"
+no_watcher() { ! watcher_pid; }
+wait_for 5 no_watcher
+rex_on here config reload >/dev/null
+assert_success "and a reload starts one when there's none" wait_for 5 watcher_pid
 
 wait_for 10 pgrep -f "$T/h/.*watcher.lua host=there"
 resize here "$session" "$pane" 101 31

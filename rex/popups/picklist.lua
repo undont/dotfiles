@@ -32,7 +32,6 @@ local MIN_LIST_ROWS = 12
 M.MOVES = {
     { key = "j/k", label = "move" },
     { key = "g/G", label = "top/bottom" },
-    { key = "f/b", label = "page" },
     { key = "d/u", label = "half page" },
 }
 
@@ -101,11 +100,11 @@ local function step(by)
     end
 end
 
----@param pages number
+---@param direction 1|-1
 ---@return fun(list: table)
-local function page(pages)
+local function half_page(direction)
     return function(list)
-        step(math.floor(pages * list.rows))(list)
+        step(direction * math.ceil(list.rows / 2))(list)
     end
 end
 
@@ -132,10 +131,10 @@ local BROWSE = {
     k = next_row(-1),
     g = step(-math.huge),
     G = step(math.huge),
-    f = page(1),
-    b = page(-1),
-    d = page(0.5),
-    u = page(-0.5),
+    d = half_page(1),
+    u = half_page(-1),
+    ["ctrl+d"] = half_page(1),
+    ["ctrl+u"] = half_page(-1),
     ["/"] = function(list)
         list.searching = true
     end,
@@ -156,7 +155,7 @@ local function clear_search(list)
 end
 
 ---@param self table
----@param ev rex.KeyEvent
+---@param ev rex.BlockKeyEvent
 ---@param keys table<string, fun(self: table, item?: picklist.Item)> only enter's works in a search
 ---@param close fun(self: table) for q, and esc without a search
 ---@param needs_no_row? table<string, boolean> the keys that run without a selected row

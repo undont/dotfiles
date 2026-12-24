@@ -46,7 +46,7 @@ end
 local function destroy(self, row, title)
     local ends_this = not row.host and row.session == self.options.session
     if ends_this then
-        focus.select(self, recent.other_session(row.session))
+        focus.select(self.options.client, recent.other_session(row.session))
     end
     perform(self, row, title, { method = "session.destroy", args = { session_id = row.session } }, ends_this)
 end
