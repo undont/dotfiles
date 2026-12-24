@@ -356,6 +356,8 @@ section "moving a tab"
 
 # usage: labels_of SERVER SESSION_NAME
 labels_of() { view "$1" "$(session_id "$1" "$2")" | jq -r '[.windows[].label] | join(" ")'; }
+# usage: is_gone SESSION_NAME
+is_gone() { ! grep -qw "$1" <<<"$(names here)"; }
 new_session here solo
 new_session here other
 moved=$(view here "$(session_id here solo)" | jq -r '.windows[0].focused_block_id')
@@ -374,7 +376,7 @@ assert_success "an existing name moves it there, and closes" wait_for 3 is_close
 assert_equals "with both tabs in it" "other-tab solo-tab" "$(labels_of here other)"
 assert_equals "the moved pane focused" "$moved" \
     "$(view here "$(session_id here other)" | jq -r '.windows[1].focused_block_id')"
-assert_failure "and the emptied session gone" grep -qw solo <<<"$(names here)"
+assert_success "and the emptied session gone" wait_for 3 is_gone solo
 
 # the switcher's own tab, a session's only one
 new_session here lonely
@@ -390,7 +392,10 @@ session=$(session_id here renamed)
 assert_success "the tab the switcher is over moves to a new session" test -n "$session"
 assert_success "and it closes" wait_for 3 is_closed
 assert_equals "with its pane" "$moved" "$(view here "$session" | jq -r '.windows[0].focused_block_id')"
-assert_failure "and the emptied session gone too" grep -qw lonely <<<"$(names here)"
+assert_success "and the emptied session gone too" wait_for 3 is_gone lonely
+# the app only takes over a terminal without an owner, and a move makes the switcher its owner
+last_owner=$(grep "terminal ownership changed.*block_id=$moved " "$T/here.log" | tail -1)
+assert_success "and its terminal given up" grep -q "reason=disown" <<<"$last_owner"
 
 over other
 before=$(names here)

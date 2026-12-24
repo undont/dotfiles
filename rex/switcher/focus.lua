@@ -28,13 +28,13 @@ function M.back(self)
     M.close(self)
 end
 
----@param self table
+---@param client string
 ---@param session_id string
 ---@param window_id? string the session's current tab when nil
 ---@return boolean
-function M.select(self, session_id, window_id)
+function M.select(client, session_id, window_id)
     local shown, err = rex.call("client.perform", {
-        client_id = self.options.client,
+        client_id = client,
         action = "session.select",
         args = { session_id = session_id, window_id = window_id },
     })
@@ -50,7 +50,7 @@ end
 ---@param block_id? string the tab's last focused pane when nil
 function M.jump(self, session_id, window_id, block_id)
     M.origin(self)
-    M.select(self, session_id, window_id)
+    M.select(self.options.client, session_id, window_id)
     -- session.select focuses the tab's last focused pane, so this comes after it
     if block_id then
         rex.call("session.focus_block", { session_id = session_id, block_id = block_id })
@@ -58,31 +58,31 @@ function M.jump(self, session_id, window_id, block_id)
     M.close(self)
 end
 
----@param self table
+---@param client string
 ---@param session_id string
 ---@param block_id string
 ---@return boolean
-local function app_has(self, session_id, block_id)
+local function app_has(client, session_id, block_id)
     local size = server.terminal(rex, session_id, block_id, "size")
-    return size ~= nil and size.owner == self.options.client
+    return size ~= nil and size.owner == client
 end
 
 -- the app can accept session.select for a tab made just before it and stay where it
 -- is. it takes over the terminals of a tab it shows, so it's asked again until it has
----@param self table
+---@param client string
 ---@param session_id string
 ---@param window_id string
 ---@param block_id string a terminal in it
-function M.select_new(self, session_id, window_id, block_id)
+function M.select_new(client, session_id, window_id, block_id)
     for _ = 1, SELECT_TRIES do
-        if not M.select(self, session_id, window_id) then
+        if not M.select(client, session_id, window_id) then
             break
         end
         local deadline = rex.time.monotonic() + TAKEOVER_SECONDS
-        while not app_has(self, session_id, block_id) and rex.time.monotonic() < deadline do
+        while not app_has(client, session_id, block_id) and rex.time.monotonic() < deadline do
             rex.sleep(0.02)
         end
-        if app_has(self, session_id, block_id) then
+        if app_has(client, session_id, block_id) then
             break
         end
     end
@@ -94,7 +94,7 @@ end
 ---@param block_id string a terminal in it
 function M.jump_to_new(self, session_id, window_id, block_id)
     M.origin(self)
-    M.select_new(self, session_id, window_id, block_id)
+    M.select_new(self.options.client, session_id, window_id, block_id)
     M.close(self)
 end
 

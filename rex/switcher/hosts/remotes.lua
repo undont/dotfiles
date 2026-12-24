@@ -90,16 +90,39 @@ local function show_created(self, call, result)
     end
 end
 
+-- nothing here runs once the switcher has closed, so an action closes it and shows the tab
 ---@param self table
+---@param title string the notice's
 ---@param move servers.Move
 ---@param session_id string the one it's in now
-local function show_moved(self, move, session_id)
-    focus.origin(self)
-    focus.select_new(self, session_id, move.window, move.block)
-    rex.call("session.focus_block", { session_id = session_id, block_id = move.block })
-    -- after the app has left it
-    server.destroy_if_empty(rex, move.session)
-    focus.close(self)
+---@return boolean
+local function show_moved(self, title, move, session_id)
+    -- moving a tab makes this client its terminals' owner, and select_new waits for the app to be
+    rex.call("session.disown_block", { session_id = session_id })
+    -- the switcher moves with the tab it's over
+    local over_moved = move.window == self.options.window
+    if not over_moved then
+        focus.origin(self)
+    end
+    self.cache.closed = true
+    local _, err = rex.call("client.action", {
+        action = "switcher_show_moved_tab",
+        args = {
+            client = self.options.client,
+            session = session_id,
+            window = move.window,
+            block = move.block,
+            from = move.session,
+            switcher = self.id,
+            switcher_session = over_moved and session_id or self.options.session,
+        },
+    })
+    if err then
+        self.cache.closed = nil
+        prompt.notice(self, title, tostring(err))
+        return false
+    end
+    return true
 end
 
 -- runs calls on the row's server, with a notice when one fails. another host's
@@ -123,7 +146,9 @@ function M.perform(self, host, title, calls)
             return false
         end
         if call.move then
-            show_moved(self, call.move, result.session_id)
+            if not show_moved(self, title, call.move, result.session_id) then
+                return false
+            end
         elseif call.jump then
             show_created(self, call, result)
         end
