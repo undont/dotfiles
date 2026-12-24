@@ -606,6 +606,22 @@ close_picker
 
 section "the watcher"
 
+watcher_pid() { pgrep -f "$T/h/.*do --all .*/history/watcher.lua rex="; }
+is_replaced() { [[ "$(watcher_pid)" =~ ^[0-9]+$ && "$(watcher_pid)" != "$old_watcher" ]]; }
+wait_for 10 watcher_pid
+old_watcher=$(watcher_pid)
+rex_on here config reload >/dev/null
+sleep 1
+assert_equals "a config reload keeps the one running" "$old_watcher" "$(watcher_pid)"
+session=$(session_id here alpha)
+act reload_watcher
+assert_success "its action starts one in its place" wait_for 5 is_replaced
+pkill -f "$T/h/.*/history/watcher.lua"
+no_watcher() { ! watcher_pid; }
+wait_for 5 no_watcher
+rex_on here config reload >/dev/null
+assert_success "and a reload starts one when there's none" wait_for 5 watcher_pid
+
 wait_for 10 pgrep -f "$T/h/.*watcher.lua host=there"
 resize here "$session" "$pane" 101 31
 there=$(session_id there gamma)

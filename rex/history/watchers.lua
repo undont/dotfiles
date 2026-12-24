@@ -27,10 +27,14 @@ local function start(command)
     rex.exec.start(command, { detach = true, stdout = false, stderr = false })
 end
 
+local function run_home()
+    start({ constants.REX_BIN, "do", "--all", SCRIPT, "rex=" .. constants.REX_BIN })
+end
+
 -- unless one is running, so a config reload doesn't start a second
 function M.start_home()
     if not is_running("rex=") then
-        start({ constants.REX_BIN, "do", "--all", SCRIPT, "rex=" .. constants.REX_BIN })
+        run_home()
     end
 end
 
@@ -43,6 +47,12 @@ end
 
 function M.stop_all()
     rex.exec({ "/usr/bin/pkill", "-f", pattern("(rex|host)=") })
+end
+
+-- the ones it stops can still be exiting, so this doesn't check for them
+function M.restart()
+    M.stop_all()
+    run_home()
 end
 
 return M

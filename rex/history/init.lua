@@ -33,6 +33,7 @@ function M.setup(config)
     if constants.HAS_APP then
         -- not while the file loads, which 'rex config check' does too
         rex.after(0, watchers.start_home)
+        rex.action({ name = "reload_watcher", title = "Reload Tab History Watcher", run = watchers.restart })
     end
     layers.action(keys.back, "nav_back", "Go Back (tab history)", nav.step(1))
     layers.action(keys.forward, "nav_forward", "Go Forward (tab history)", nav.step(-1))
