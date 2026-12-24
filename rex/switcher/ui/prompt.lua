@@ -2,16 +2,18 @@
 -- a list. the callback runs once the box is gone
 
 local frames = require("switcher.ui.frames")
+local keys = require("switcher.ui.keys")
 
 local M = {}
 
-local WIDTH = 56
+local WIDTH = 64
 local LIST_ROWS = 10
 local HINTS = {
     confirm = { { key = "y/space/enter", label = "yes" }, { key = "n/q/esc", label = "no" } },
     input = { { key = "enter", label = "ok" }, { key = "esc", label = "cancel" } },
     choose = {
         { key = "j/k", label = "move" },
+        { key = "g/G", label = "top/bottom" },
         { key = "space/enter", label = "pick" },
         { key = "q/esc", label = "cancel" },
     },
@@ -93,6 +95,10 @@ end
 function KEYS.choose(self, prompt, ev)
     if MOVES[ev.key] then
         prompt.selected = frames.wrapped(prompt.selected + MOVES[ev.key], #prompt.items)
+    elseif keys.name(ev) == "g" then
+        prompt.selected = 1
+    elseif keys.name(ev) == "G" then
+        prompt.selected = #prompt.items
     elseif ev.key == "enter" or ev.key == "space" then
         self.cache.prompt = nil
         prompt.done(prompt.items[prompt.selected].id)
@@ -153,7 +159,7 @@ function M.draw(frame, prompt, highlight)
     inner = frames.sub(inner, 1, 0, inner.width - 2, inner.height)
     local content, footer = inner:cut_bottom(1)
     draw_content(content, prompt, highlight)
-    footer:hints(HINTS[prompt.kind])
+    footer:hints(frames.fitting({ unpack(HINTS[prompt.kind]) }, footer.width))
 end
 
 -- a question or notice that has the whole frame, in a popup rex has framed itself

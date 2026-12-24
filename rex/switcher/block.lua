@@ -587,6 +587,7 @@ end
 local function draw_footer(self, frame)
     local hints = {
         { key = "j/k", label = "move" },
+        { key = "g/G", label = "top/bottom" },
         { key = "space/enter", label = "jump" },
         { key = "/", label = "search" },
         { key = "h/l", label = "view" },

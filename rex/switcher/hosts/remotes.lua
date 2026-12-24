@@ -13,9 +13,10 @@ local M = {}
 local SILENT_SECONDS = 8
 
 ---@class remotes.Call
----@field method string
----@field args table
----@field jump? boolean show what it creates, and close
+---@field method? string
+---@field args? table
+---@field move? servers.Move in place of a method
+---@field jump? boolean show what it creates or moves, and close
 
 ---@class remotes.Remote
 ---@field rows switcher.Row[]
@@ -89,6 +90,18 @@ local function show_created(self, call, result)
     end
 end
 
+---@param self table
+---@param move servers.Move
+---@param session_id string the one it's in now
+local function show_moved(self, move, session_id)
+    focus.origin(self)
+    focus.select_new(self, session_id, move.window, move.block)
+    rex.call("session.focus_block", { session_id = session_id, block_id = move.block })
+    -- after the app has left it
+    server.destroy_if_empty(rex, move.session)
+    focus.close(self)
+end
+
 -- runs calls on the row's server, with a notice when one fails. another host's
 -- run after this returns, so true only means they were queued
 ---@param self table
@@ -104,12 +117,14 @@ function M.perform(self, host, title, calls)
         return true
     end
     for _, call in ipairs(calls) do
-        local result, err = rex.call(call.method, call.args)
+        local result, err = server.run(rex, call)
         if err then
             prompt.notice(self, title, tostring(err))
             return false
         end
-        if call.jump then
+        if call.move then
+            show_moved(self, call.move, result.session_id)
+        elseif call.jump then
             show_created(self, call, result)
         end
     end

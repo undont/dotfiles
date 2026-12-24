@@ -100,9 +100,12 @@ end
 ---@return string? err, boolean? jumped
 local function perform(calls)
     for _, call in ipairs(calls) do
-        local result, err = remote.call(call.method, call.args)
+        local result, err = servers.run(remote, call)
         if err then
             return err
+        end
+        if call.move then
+            servers.destroy_if_empty(remote, call.move.session)
         end
         if call.jump then
             local failed = jump({

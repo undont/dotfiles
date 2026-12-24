@@ -73,8 +73,7 @@ end
 ---@param session_id string
 ---@param window_id string
 ---@param block_id string a terminal in it
-function M.jump_to_new(self, session_id, window_id, block_id)
-    M.origin(self)
+function M.select_new(self, session_id, window_id, block_id)
     for _ = 1, SELECT_TRIES do
         if not M.select(self, session_id, window_id) then
             break
@@ -87,6 +86,15 @@ function M.jump_to_new(self, session_id, window_id, block_id)
             break
         end
     end
+end
+
+---@param self table
+---@param session_id string
+---@param window_id string
+---@param block_id string a terminal in it
+function M.jump_to_new(self, session_id, window_id, block_id)
+    M.origin(self)
+    M.select_new(self, session_id, window_id, block_id)
     M.close(self)
 end
 
