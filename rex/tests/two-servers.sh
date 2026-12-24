@@ -478,6 +478,18 @@ open_with kill_session
 key j
 assert_success "the kill key asks" shows "Kill session 'dot-dev'?"
 close_picker
+new_session here halves
+over halves
+split_pane here "$session" "$pane" right-half
+api here session.focus_block "{\"session_id\":\"$session\",\"block_id\":\"$split\"}" >/dev/null
+open_with kill_pane
+key j
+assert_success "the pane's kill key asks about the pane" shows "Kill pane"
+key y
+wait_for 2 is_closed
+assert_equals "and closes the focused one only" "$pane" \
+    "$(view here "$session" | jq -r '[.windows[].layers[] | select(.kind == "tiled").blocks[].block_id] | join(" ")')"
+over dot-dev
 
 section "a list that doesn't fit"
 

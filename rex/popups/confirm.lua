@@ -1,5 +1,5 @@
--- the prompt behind the kill keys: asks, then kills the session or tab it was
--- opened over. lua/actions.lua opens it in a floating layer
+-- the prompt behind the kill keys: asks, then kills the session, tab or pane it
+-- was opened over. lua/actions.lua opens it in a floating layer
 
 local PLUGIN = require("popups.plugin")
 local focus = require("switcher.focus")
@@ -40,6 +40,19 @@ local function tab_row(self, view)
     }
 end
 
+---@param self table
+---@param view rex.View
+---@return switcher.Row
+local function pane_row(self, view)
+    local row = tab_row(self, view)
+    row.label = server.foreground_name((server.foreground(rex, row.session, self.options.block)))
+    row.view = server.find_window(view, row.window)
+    row.block = self.options.block
+    return row
+end
+
+local TITLES = { session = "Kill session", tab = "Kill tab", pane = "Kill pane" }
+
 rex.block_type({
     name = PLUGIN .. ".confirm",
     title = "Confirm",
@@ -51,11 +64,13 @@ rex.block_type({
         kind = "string",
     },
     create = function(self)
-        self:set_title(self.options.kind == "session" and "Kill session" or "Kill tab")
+        self:set_title(TITLES[self.options.kind])
         -- rex only changes a session it's attached to
         local view = server.attach(rex, self.options.session)
         if self.options.kind == "session" then
             kills.session(self, session_row(self))
+        elseif self.options.kind == "pane" then
+            kills.pane(self, pane_row(self, view))
         else
             kills.tab(self, tab_row(self, view))
         end
