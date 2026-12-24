@@ -15,9 +15,12 @@ local GLYPHS = {
     failed = { "✗", "#c07878" },
     stopped = { "⊘", "#8a8f98" },
 }
-local STATES = {}
-for state, glyph in pairs(GLYPHS) do
+local STATES, LEGEND = {}, {}
+for _, state in ipairs({ "running", "done", "failed", "stopped" }) do
+    local glyph = GLYPHS[state]
     STATES[state] = rex.tui.style({ fg = glyph[2] })(glyph[1])
+    table.insert(LEGEND, STATES[state])
+    table.insert(LEGEND, frames.DIM(" " .. state .. "  "))
 end
 
 -- runs one of processes/actions.lua's actions on the row's host
@@ -88,7 +91,7 @@ return {
     starts_on = "block",
     list = rows.list,
     art = logo.rex,
-    art_height = logo.HEIGHT,
+    legend = LEGEND,
     columns = { { width = 1 }, { max_width = 24 }, {}, { max_width = 10 } },
     cells = function(row)
         local age = row.type == "run" and row.age or row.age .. " ago"

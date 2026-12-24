@@ -65,7 +65,6 @@ end
 
 return {
     art = logo.rex,
-    art_height = logo.HEIGHT,
     name = "blocks",
     starts_on = "block",
     by_session = true,

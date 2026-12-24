@@ -14,7 +14,6 @@ return {
     art = function(colours)
         return logo.program(PROGRAM, colours)
     end,
-    art_height = 3,
     columns = { {} },
     cells = function(row)
         return { row.cwd }

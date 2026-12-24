@@ -65,7 +65,6 @@ end
 
 return {
     art = logo.rex,
-    art_height = logo.HEIGHT,
     name = "sessions",
     starts_on = "session",
     list = rows.list,
