@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.179] - 2026-12-24
+
+### Added
+
+- `m` in the rex switcher moves a session's only tab, and moves any tab to a new session. `rex/switcher/views/blocks.lua`, `rex/switcher/server.lua`
+- `alt+s` kills the focused rex pane, after asking. `rex/lua/actions.lua`, `rex/popups/confirm.lua`
+- "Reload Tab History Watcher" in rex's command palette. `rex/history/init.lua`, `rex/history/watchers.lua`
+- The rex process view has a legend. `rex/switcher/views/processes.lua`
+
+### Changed
+
+- `ctrl+d`/`ctrl+u` scroll half a page in the rex lists, `g`/`G` go to the ends of the move list, and `f`/`b` are gone. `rex/popups/picklist.lua`, `rex/switcher/ui/prompt.lua`
+- `aux` doesn't fire zsh alerts. `scripts/hooks/cmd-alert-hook.zsh`
+- The rex lua type stubs cover server 1.1.0. `rex/types/rex.lua`
+
+### Fixed
+
+- The rex launcher and theme list find rex on macOS. `rex/popups/commands.lua`
+- Rex back/forward tries a host that doesn't answer once per press. `rex/history/nav.lua`
+- Rex's tab history and recent order survive a failed session lookup. `rex/history/watcher.lua`
+- Rex processes writing the same cache file no longer fail each other's writes. `rex/switcher/files.lua`
+- Joining a marked rex pane logs a warning when it fails. `rex/lua/marks.lua`
+
 ## [0.2.178] - 2026-12-23
 
 ### Added
