@@ -40,7 +40,7 @@ local function sync_statusline()
 end
 
 local function watch_focus()
-  hide_statusline()
+  sync_statusline()
   vim.api.nvim_create_autocmd({ 'BufEnter', 'WinEnter' }, {
     group = vim.api.nvim_create_augroup(focus_group, { clear = true }),
     callback = sync_statusline,
