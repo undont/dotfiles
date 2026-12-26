@@ -638,7 +638,7 @@ typed gone
 key enter
 assert_success "a missing path says so" shows "There's no"
 key q
-key esc
+# enter ended the search, so one esc clears it
 key esc
 key /
 typed ":7"
