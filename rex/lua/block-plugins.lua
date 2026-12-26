@@ -24,6 +24,7 @@ function M.setup(overrides)
             { "processes", key = "`>shift+p" },
         },
         colours = require("theme").read,
+        project_dirs = overrides.project_dirs,
     })
 end
 

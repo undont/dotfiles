@@ -124,6 +124,11 @@ The process view's records are files on each host, written by
 `client.action`. `processes/records.lua` deletes records whose pane is gone: test it
 on a throwaway server only with its own `XDG_CACHE_HOME`, or it empties the real ones.
 
+`N` in the sessions view lists project dirs through actions in the same way
+(`rex/switcher/projects/actions.lua`). `project_dirs` comes from the `local.lua` of the
+machine running the app, for every host; `PROJECT_DIRS` and the recent picks are each
+host's own.
+
 `rex/lua/fingers.lua` sets up rex-fingers, a third-party plugin that
 `scripts/install/install-rex-fingers.sh` puts in the gitignored `rex/plugins/`, on macOS
 only; the config skips it where it isn't installed. To update it, change the version and

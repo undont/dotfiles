@@ -66,8 +66,19 @@ ln -s "$REX_DIR" "$FAKE_HOME/.config/rex"
 ln -s "$HOME/$SERVER" "$FAKE_HOME/$SERVER"
 echo 'export PATH=/opt/homebrew/bin:$PATH' >"$FAKE_HOME/.zprofile"
 printf 'export EDITOR=vi\nPS1="$ "\nsource %s\n' "$REX_DIR/../scripts/hooks/cmd-alert-hook.zsh" >"$FAKE_HOME/.zshrc"
-printf 'rex.host({ label = "there", endpoint = "unix://%s" })\ndofile("%s/init.lua")\n' \
-    "$T/there.sock" "$FAKE_HOME/.config/rex" >"$T/here.lua"
+# project_dirs of its own, in place of local.lua's
+cat >"$T/here.lua" <<EOF
+rex.host({ label = "there", endpoint = "unix://$T/there.sock" })
+local load = dofile
+function dofile(path)
+    local result = load(path)
+    if path:find("/local.lua$") then
+        result.project_dirs = { "~/notes/", "~/gone" }
+    end
+    return result
+end
+dofile("$FAKE_HOME/.config/rex/init.lua")
+EOF
 # both servers are on this machine, and only one can run the watcher
 printf 'package.preload.history = function() return { setup = function() end } end\ndofile("%s/init.lua")\n' \
     "$FAKE_HOME/.config/rex" >"$T/there.lua"
@@ -268,6 +279,50 @@ press switch_session
 find_picker
 assert_equals "a view's key does nothing over another picker" "$opened" "$picker"
 close_picker
+
+section "a session in a project dir"
+
+mkdir -p "$FAKE_HOME"/code/{acme,widgets,zz{1..20}} "$FAKE_HOME/notes"
+# usage: starts_in SERVER SESSION_NAME DIR
+starts_in() {
+    local id block
+    id=$(session_id "$1" "$2")
+    block=$(view "$1" "$id" | jq -r '.windows[0].focused_block_id')
+    [[ "$(api "$1" block.method "$(jq -n --arg s "$id" --arg b "$block" '{session_id: $s, block_id: $b,
+        creator: "com.superlogical.terminal", method: "process", args: {}}')" | jq -r .foreground.cwd)" == *"$3" ]]
+}
+open_with switch_session
+key shift+n
+sleep 0.7
+key f1
+assert_success "N lists the project dirs" shows "/code/acme"
+assert_failure "without an extra one that isn't there" shows "/gone"
+key shift+g
+assert_success "and with one that is" shows "/notes"
+key g
+key d
+assert_success "d goes down half a page" shows "6/23"
+key u
+assert_success "and u back" shows "1/23"
+key ctrl+d
+assert_success "ctrl+d is d" shows "6/23"
+key ctrl+u
+assert_success "and ctrl+u is u" shows "1/23"
+key /
+typed widg
+assert_failure "/ searches them" shows "/code/acme"
+key enter
+assert_success "enter closes it" wait_for 3 is_closed
+assert_success "with a session named after the dir" grep -qw widgets <<<"$(names here)"
+assert_success "that starts in it" wait_for 3 starts_in here widgets /code/widgets
+before=$(names here)
+open_with switch_session
+key shift+n
+sleep 0.7
+key enter
+assert_success "the last picked dir is first" wait_for 3 is_closed
+assert_equals "and its session is reused" "$before" "$(names here)"
+api here session.destroy "{\"session_id\":\"$(session_id here widgets)\"}" >/dev/null
 
 section "stepping through panes"
 
@@ -489,6 +544,26 @@ moved_there() { [[ "$(names there)" == "gamma moved" ]]; }
 assert_success "m moves an only tab to a new session there, and ends the old one" wait_for 3 moved_there
 close_picker
 api there session.destroy "{\"session_id\":\"$(session_id there moved)\"}" >/dev/null
+
+open_switcher sessions
+start_hub
+comes_up gamma
+key /
+typed "gamma there"
+key esc
+key shift+n
+sleep 1
+key f1
+assert_success "N lists that host's project dirs" shows "/code/acme"
+key /
+typed acme
+key enter
+acme_there() { grep -qw acme <<<"$(names there)"; }
+assert_success "and makes the session there" wait_for 3 acme_there
+assert_success "in the dir" wait_for 3 starts_in there acme /code/acme
+assert_failure "and not here" grep -qw acme <<<"$(names here)"
+close_picker
+api there session.destroy "{\"session_id\":\"$(session_id there acme)\"}" >/dev/null
 
 # no hub, so only the rows remembered from the last time
 open_switcher sessions

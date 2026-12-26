@@ -34,6 +34,7 @@ local VIEWS = {
 ---@class switcher.Config
 ---@field views? switcher.ViewConfig[] the ones to have, in order; all of them, without keys, when nil
 ---@field colours? fun(): switcher.Colours called each time the switcher opens
+---@field project_dirs? table extra dirs N offers, `~` allowed: list entries on every host, a table under a rex label on that one
 
 ---@class switcher.EnabledView
 ---@field name string
@@ -93,19 +94,40 @@ local function show_or_close(ctx, view)
     end
 end
 
+-- each host's extra dirs, by the name the switcher has for it
+---@param ctx rex.Context
+---@param home string
+---@param others string[]
+---@param listed table
+---@return table<string, string[]>
+local function project_dirs(ctx, home, others, listed)
+    local by_host = {}
+    for _, host in ipairs({ home, unpack(others) }) do
+        local label = host == constants.THIS_MACHINE and hosts.client_label(ctx.client_id) or host
+        by_host[host] = {}
+        for _, dirs in ipairs({ listed, listed[label] or {} }) do
+            for _, dir in ipairs(dirs) do
+                table.insert(by_host[host], dir)
+            end
+        end
+    end
+    return by_host
+end
+
 ---@param ctx rex.Context
 ---@param window rex.Window
 ---@param view string the one it starts on
 ---@param names string[]
----@param colours? fun(): switcher.Colours
-local function open(ctx, window, view, names, colours)
-    local others = hosts.others(ctx)
+---@param config switcher.Config
+local function open(ctx, window, view, names, config)
+    local home, others = ctx.server or constants.THIS_MACHINE, hosts.others(ctx)
     local layer = layers.open_in(ctx, window, constants.PLUGIN .. ".switcher", BOUNDS, {
         view = view,
         views = names,
-        host = ctx.server or constants.THIS_MACHINE,
+        host = home,
         hosts = others,
-        colours = colours and colours(),
+        colours = config.colours and config.colours(),
+        project_dirs = config.project_dirs and project_dirs(ctx, home, others, config.project_dirs),
     })
     if layer then
         hosts.start_hubs(ctx, others, layer.block_ids[1])
@@ -152,11 +174,13 @@ function M.setup(config)
             if pressed.creator_name == constants.PLUGIN then
                 show_or_close(ctx, view.name)
             elseif pressed.label ~= constants.PICKER_LABEL then
-                open(ctx, window, view.name, names, config.colours)
+                open(ctx, window, view.name, names, config)
             end
         end)
         if view.name == "processes" then
             require("switcher.processes.actions")
+        elseif view.name == "sessions" then
+            require("switcher.projects.actions")
         end
     end
     rex.plugin({ name = constants.PLUGIN, module = "switcher.block" })
