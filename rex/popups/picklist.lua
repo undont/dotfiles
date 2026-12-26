@@ -156,7 +156,7 @@ end
 
 ---@param self table
 ---@param ev rex.BlockKeyEvent
----@param keys table<string, fun(self: table, item?: picklist.Item)> only enter's works in a search
+---@param keys table<string, fun(self: table, item?: picklist.Item)> only enter's works in a search, and ends it
 ---@param close fun(self: table) for q, and esc without a search
 ---@param needs_no_row? table<string, boolean> the keys that run without a selected row
 function M.key(self, ev, keys, close, needs_no_row)
@@ -169,6 +169,7 @@ function M.key(self, ev, keys, close, needs_no_row)
     elseif keys[key] then
         local item = M.selected(self)
         if item or needs_no_row and needs_no_row[key] then
+            list.searching = false
             keys[key](self, item)
         end
     elseif key == "esc" and list.query.text ~= "" then
