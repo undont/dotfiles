@@ -728,6 +728,7 @@ rex.block_type({
         colours = "any?",
         host = "string?",
         hosts = "any?",
+        project_dirs = "any?",
     },
     create = function(self)
         self:set_title("Switcher")
@@ -775,6 +776,7 @@ rex.block_type({
                 preview = "any?",
                 error = "string?",
                 jumped = "boolean?",
+                answer = "any?",
             },
             run = sync,
         },

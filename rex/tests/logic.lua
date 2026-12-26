@@ -193,6 +193,34 @@ same(
     texts(blocks)
 )
 
+local dirs = require("switcher.projects.dirs")
+local TREE = {
+    ["/h/code"] = { "acme", "acme-worktrees" },
+    ["/h/code/acme-worktrees"] = { "fix" },
+    ["/h/playground"] = { "toy" },
+}
+local lister = {
+    home = "/h",
+    children = function(dir)
+        return TREE[dir] or {}
+    end,
+}
+local extra = dirs.expand({ "~/notes/", "/srv/a b", "~/code/acme" }, "/h")
+local found, owner = dirs.list(lister, nil, extra)
+same(
+    "dirs: the extra ones, then each root's, with worktrees, once each",
+    "/h/notes,/srv/a b,/h/code/acme,/h/code/acme-worktrees,/h/code/acme-worktrees/fix,/h/playground/toy",
+    table.concat(found, ",")
+)
+same("dirs: a worktree has its project", "acme", tostring(owner["/h/code/acme-worktrees/fix"]))
+found = dirs.list(lister, "/h/playground", {})
+same("dirs: PROJECT_DIRS replaces the usual roots", "/h/playground/toy", table.concat(found, ","))
+_G.rex.fs.read = function()
+    return "pi:/b\n/c\n"
+end
+same("dirs: the last picked first, then by name", "/c /a /b", table.concat(dirs.by_recency({ "/b", "/a", "/c" }), " "))
+same("dirs: by its own host's picks", "/b /a /c", table.concat(dirs.by_recency({ "/a", "/c", "/b" }, "pi:"), " "))
+
 local NAV_FILES = {
     history = "\tours\tours-tab\nunknown\tx\tx-tab\noff\ta\ta-tab\noff\tb\tb-tab\npi\tclosed\tc-tab\npi\tpi\tpi-tab\n\there\there-tab\n",
     position = "0",

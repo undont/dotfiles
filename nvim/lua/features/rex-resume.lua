@@ -57,15 +57,34 @@ local function prune()
   end
 end
 
+-- mksession can't save the dashboard's buffer, so its tab loads as an empty one
+local function reopen_dashboard()
+  for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
+    local wins = vim.tbl_filter(function(win)
+      return vim.api.nvim_win_get_config(win).relative == ''
+    end, vim.api.nvim_tabpage_list_wins(tab))
+    local buf = vim.api.nvim_win_get_buf(wins[1])
+    local empty = vim.api.nvim_buf_line_count(buf) == 1 and vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == ''
+    if #wins == 1 and empty and vim.api.nvim_buf_get_name(buf) == '' and vim.bo[buf].buftype == '' then
+      ---@diagnostic disable-next-line: missing-fields
+      Snacks.dashboard.open { win = wins[1] }
+    end
+  end
+end
+
 local function start()
   vim.fn.mkdir(dir, 'p', '0700')
   prune()
 
   -- a resumed instance loaded the previous instance's file through -S
   local loaded = vim.v.this_session
+  local resumed = loaded ~= '' and vim.fs.dirname(loaded) == dir
+  if resumed then
+    reopen_dashboard()
+  end
   file = ('%s/%d.vim'):format(dir, owner)
   save()
-  if loaded ~= '' and loaded ~= file and vim.fs.dirname(loaded) == dir then
+  if resumed and loaded ~= file then
     os.remove(loaded)
   end
   report()

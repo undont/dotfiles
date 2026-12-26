@@ -27,7 +27,8 @@ end
 ---@param host? string
 ---@param title string a notice's
 ---@param name? string
-local function create(self, host, title, name)
+---@param dir? string that host's home when nil
+local function create(self, host, title, name, dir)
     local sessions = remotes.sessions(self, host, title)
     if not sessions then
         return
@@ -38,8 +39,11 @@ local function create(self, host, title, name)
             return
         end
     end
-    -- without a directory the shell starts in that host's home
-    local options = not host and { cwd = os.getenv("HOME") } or nil
+    -- another host's shell starts in its home without one
+    if not dir and not host then
+        dir = os.getenv("HOME")
+    end
+    local options = dir and { cwd = dir } or nil
     local window = { layout = { block = { flavor = constants.SHELL, options = options } } }
     local args = { label = name, initial_windows = { window } }
     remotes.perform(self, host, title, { { method = "session.create", args = args, jump = true } })
@@ -51,6 +55,35 @@ local function new(self, row)
     local title = host and "New session on " .. host or "New session"
     prompt.input(self, title, "", function(name)
         create(self, host, title, name ~= "" and name or nil)
+    end)
+end
+
+-- one shell in a project dir picked from the selected row's host
+local function new_in_dir(self, row)
+    local host = row and row.host
+    local title = host and "New session in a dir on " .. host or "New session in a dir"
+    if not remotes.sessions(self, host, title) then
+        return
+    end
+    local by_host = self.options.project_dirs or {}
+    local extra = by_host[host or self.options.host or constants.THIS_MACHINE] or {}
+    local call = { method = "client.action", args = { action = "switcher_list_project_dirs", args = { extra = extra } } }
+    remotes.ask(self, host, title, "Listing project dirs.", call, function(reply)
+        local home, items = reply.result.home, {}
+        for i, dir in ipairs(reply.result.dirs or {}) do
+            local text = dir:sub(1, #home + 1) == home .. "/" and "~" .. dir:sub(#home + 1) or dir
+            items[i] = { id = dir, text = text, name = dir:match("[^/]*$") }
+        end
+        if #items == 0 then
+            prompt.notice(self, title, "There are no project dirs. PROJECT_DIRS sets where to look.")
+            return
+        end
+        prompt.search(self, title, items, function(dir)
+            local record = { action = "switcher_record_project_dir", args = { dir = dir } }
+            if remotes.perform(self, host, title, { { method = "client.action", args = record } }) then
+                create(self, host, title, dir:match("[^/]*$"), dir)
+            end
+        end)
     end)
 end
 
@@ -77,6 +110,7 @@ return {
         { key = "[", hint = "[/]", label = "tab", needs_row = true, run = step_tab(-1) },
         { key = "]", needs_row = true, run = step_tab(1) },
         { key = "n", label = "new", run = new },
+        { key = "N", label = "new in dir", run = new_in_dir },
         { key = "r", label = "rename", needs_row = true, run = rename },
         { key = "x", label = "kill", needs_row = true, run = kills.session },
     },

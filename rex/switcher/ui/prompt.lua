@@ -3,17 +3,25 @@
 
 local frames = require("switcher.ui.frames")
 local keys = require("switcher.ui.keys")
+local search = require("switcher.ui.search")
 
 local M = {}
 
 local WIDTH = 64
 local LIST_ROWS = 10
+local HALF_PAGES = { d = 1, ["ctrl+d"] = 1, u = -1, ["ctrl+u"] = -1 }
 local HINTS = {
     confirm = { { key = "y/space/enter", label = "yes" }, { key = "n/q/esc", label = "no" } },
     input = { { key = "enter", label = "ok" }, { key = "esc", label = "cancel" } },
     choose = {
         { key = "j/k", label = "move" },
         { key = "g/G", label = "top/bottom" },
+        { key = "space/enter", label = "pick" },
+        { key = "q/esc", label = "cancel" },
+    },
+    search = {
+        { key = "j/k", label = "move" },
+        { key = "/", label = "search" },
         { key = "space/enter", label = "pick" },
         { key = "q/esc", label = "cancel" },
     },
@@ -54,6 +62,38 @@ end
 ---@param on_pick fun(id: string)
 function M.choose(self, title, items, on_pick)
     self.cache.prompt = { kind = "choose", title = title, items = items, selected = 1, done = on_pick }
+end
+
+-- a list to choose from that / searches, best matches first
+---@param self table
+---@param title string
+---@param items { id: string, text: string, name?: string }[]
+---@param on_pick fun(id: string)
+function M.search(self, title, items, on_pick)
+    self.cache.prompt = {
+        kind = "search",
+        title = title,
+        items = items,
+        shown = items,
+        selected = 1,
+        field = rex.tui.field({}),
+        done = on_pick,
+    }
+end
+
+-- d and u go half a page, stopping at the ends
+---@param prompt table
+---@param key string
+---@param count integer
+---@return boolean
+local function half_page(prompt, key, count)
+    local direction = HALF_PAGES[key]
+    if not direction then
+        return false
+    end
+    local to = prompt.selected + direction * math.ceil(LIST_ROWS / 2)
+    prompt.selected = math.max(1, math.min(count, to))
+    return true
 end
 
 local MOVES = { j = 1, down = 1, ["ctrl+j"] = 1, k = -1, up = -1, ["ctrl+k"] = -1 }
@@ -102,6 +142,54 @@ function KEYS.choose(self, prompt, ev)
     elseif ev.key == "enter" or ev.key == "space" then
         self.cache.prompt = nil
         prompt.done(prompt.items[prompt.selected].id)
+    elseif half_page(prompt, ev.key, #prompt.items) then
+        return
+    elseif ev.key == "q" or ev.key == "esc" then
+        cancel(self, prompt)
+    end
+end
+
+local function refilter(prompt)
+    local terms = search.parse(prompt.field.text)
+    prompt.shown = {}
+    prompt.selected = 1
+    for _, item in ipairs(prompt.items) do
+        if search.matches(terms, item.text) then
+            table.insert(prompt.shown, item)
+        end
+    end
+    if #terms > 0 then
+        prompt.shown = search.ranked(terms, prompt.shown)
+    end
+end
+
+function KEYS.search(self, prompt, ev)
+    local typing = prompt.searching
+    local item = prompt.shown[prompt.selected]
+    if ev.key == "enter" or ev.key == "space" and not typing then
+        if item then
+            self.cache.prompt = nil
+            prompt.done(item.id)
+        end
+    elseif MOVES[ev.key] and not (typing and #ev.key == 1) then
+        prompt.selected = frames.wrapped(prompt.selected + MOVES[ev.key], #prompt.shown)
+    elseif typing and ev.key == "esc" then
+        prompt.searching = false
+    elseif typing then
+        if prompt.field:key(ev) then
+            refilter(prompt)
+        end
+    elseif half_page(prompt, ev.key, #prompt.shown) then
+        return
+    elseif ev.key == "/" then
+        prompt.searching = true
+    elseif keys.name(ev) == "g" then
+        prompt.selected = 1
+    elseif keys.name(ev) == "G" then
+        prompt.selected = math.max(1, #prompt.shown)
+    elseif ev.key == "esc" and prompt.field.text ~= "" then
+        prompt.field = rex.tui.field({})
+        refilter(prompt)
     elseif ev.key == "q" or ev.key == "esc" then
         cancel(self, prompt)
     end
@@ -119,9 +207,22 @@ local function draw_content(frame, prompt, highlight)
         frame:field(prompt.field)
         return
     end
-    if prompt.kind == "choose" then
+    if prompt.kind == "search" then
+        local header, list = frame:cut_top(1)
+        if prompt.searching then
+            local slash, input = header:cut_left(2)
+            slash:print(1, 1, "/")
+            input:field(prompt.field)
+        elseif prompt.field.text ~= "" then
+            header:print(1, 1, "/ " .. prompt.field.text)
+        else
+            header:print(1, 1, frames.DIM(string.format("%d/%d", prompt.selected, #prompt.items)))
+        end
+        frame = list
+    end
+    if prompt.kind == "choose" or prompt.kind == "search" then
         local rows = {}
-        for i, item in ipairs(prompt.items) do
+        for i, item in ipairs(prompt.shown or prompt.items) do
             rows[i] = item.text
         end
         frame:list({ items = rows, selected = prompt.selected, selected_style = highlight })
@@ -140,6 +241,9 @@ local function content_height(prompt, width)
     end
     if prompt.kind == "choose" then
         return math.min(#prompt.items, LIST_ROWS)
+    end
+    if prompt.kind == "search" then
+        return math.min(#prompt.items, LIST_ROWS) + 1
     end
     return #rex.text.wrap(prompt.message, width)
 end

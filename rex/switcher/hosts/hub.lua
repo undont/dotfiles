@@ -97,8 +97,9 @@ end
 
 -- runs the calls in turn, and shows what one with jump set created
 ---@param calls remotes.Call[]
----@return string? err, boolean? jumped
+---@return string? err, boolean? jumped, table? answer the result of one with ask set
 local function perform(calls)
+    local answer
     for _, call in ipairs(calls) do
         local result, err = servers.run(remote, call)
         if err then
@@ -106,6 +107,9 @@ local function perform(calls)
         end
         if call.move then
             servers.destroy_if_empty(remote, call.move.session)
+        end
+        if call.ask then
+            answer = result
         end
         if call.jump then
             local failed = jump({
@@ -116,6 +120,7 @@ local function perform(calls)
             return failed, failed == nil
         end
     end
+    return nil, nil, answer
 end
 
 ---@param want table
@@ -149,7 +154,7 @@ while want do
         report.error = jump(want.jump)
         report.jumped = report.error == nil
     elseif want.calls and #want.calls > 0 then
-        report.error, report.jumped = perform(want.calls)
+        report.error, report.jumped, report.answer = perform(want.calls)
         listed = nil
     elseif want.revision ~= listed or now - listed_at >= LIST_SECONDS then
         report = list(want)

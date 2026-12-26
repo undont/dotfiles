@@ -336,6 +336,10 @@ if [[ ! -d "$HOME/.tmux/plugins/tpm" ]]; then
 else
     echo "TPM already installed."
 fi
+
+if should_install "core"; then
+    "$DOTFILES_DIR/scripts/install/install-rex-fingers.sh" || warn "rex-fingers install failed — see output above."
+fi
 record_step "plugin-managers"
 
 # lazy.nvim is auto-installed by nvim config (core preset and above)

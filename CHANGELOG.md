@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.180] - 2026-12-26
+
+### Added
+
+- `` ` `` then `Space` in rex puts letter hints on a pane's URLs, paths and hashes, to copy or open them with rex-fingers (macOS). `rex/lua/fingers.lua`, `scripts/install/install-rex-fingers.sh`, `scripts/install/health-check.sh`, `install.sh`
+- `N` in the rex switcher's sessions view opens a session in a project dir, on any connected host. `rex/switcher/projects/`, `rex/switcher/views/sessions.lua`, `rex/switcher/hosts/remotes.lua`
+- `d`/`u` scroll half a page in the rex switcher's move list. `rex/switcher/ui/prompt.lua`
+- Rex resumes `aux` after a server restart. `rex/lua/resume.lua`
+
+### Fixed
+
+- Nvim's dashboard comes back when rex resumes it. `nvim/lua/features/rex-resume.lua`, `nvim/lua/plugins/dashboard.lua`, `nvim/lua/core/autocmds.lua`
+- `:Run` log drops cursor and clear escapes. `nvim/lua/features/build.lua`
+- `enter` in a rex popup's search goes back to normal mode. `rex/popups/picklist.lua`
+
 ## [0.2.179] - 2026-12-24
 
 ### Added

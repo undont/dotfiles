@@ -321,7 +321,7 @@ function M.setup()
   end
 
   vim.api.nvim_create_autocmd('BufEnter', {
-    desc = 'Delete unnamed empty buffers',
+    desc = 'Delete unnamed empty buffers no window shows',
     group = cleanup_group,
     callback = function()
       if next(unnamed) == nil then
@@ -329,11 +329,10 @@ function M.setup()
       end
       -- scheduled: a plugin splitting windows can trigger BufEnter mid-layout
       vim.schedule(function()
-        local current = vim.api.nvim_get_current_buf()
         for buf in pairs(unnamed) do
           if not is_disposable(buf) then
             unnamed[buf] = nil
-          elseif buf ~= current then
+          elseif #vim.fn.win_findbuf(buf) == 0 then
             unnamed[buf] = nil
             vim.api.nvim_buf_delete(buf, { force = true })
           end

@@ -258,7 +258,7 @@ end
 ---@param str string
 ---@return string
 local function strip_ansi(str)
-  return (str:gsub('\027%[[%d;]*m', ''))
+  return (str:gsub('\027%[[0-?]*[ -/]*[@-~]', ''))
 end
 
 --- only shortens notification text; execution uses the full cmd

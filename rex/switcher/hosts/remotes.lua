@@ -17,6 +17,7 @@ local SILENT_SECONDS = 8
 ---@field args? table
 ---@field move? servers.Move in place of a method
 ---@field jump? boolean show what it creates or moves, and close
+---@field ask? boolean send its result back
 
 ---@class remotes.Remote
 ---@field rows switcher.Row[]
@@ -24,6 +25,7 @@ local SILENT_SECONDS = 8
 ---@field sessions? { id: string, text: string }[] nil until its hub first lists them
 ---@field calls remotes.Call[]
 ---@field jump? { session: string, window?: string, block?: string }
+---@field asked? { notice: table, done: fun(result: table) } what M.ask waits for
 
 -- a host's entry, counted as just heard from
 ---@param self table
@@ -73,7 +75,7 @@ function M.drop_silent(self)
     for _, remote in pairs(self.cache.remotes) do
         if rex.time.monotonic() - remote.heard_at > SILENT_SECONDS then
             remote.rows, remote.calls = {}, {}
-            remote.sessions, remote.jump = nil, nil
+            remote.sessions, remote.jump, remote.asked = nil, nil, nil
         end
     end
 end
@@ -156,6 +158,37 @@ function M.perform(self, host, title, calls)
     return true
 end
 
+-- runs a call on the row's server and hands over its result, under a notice that drops
+-- the result when it's closed first
+---@param self table
+---@param host? string
+---@param title string the notice's
+---@param waiting string its message
+---@param call remotes.Call
+---@param done fun(result: table)
+function M.ask(self, host, title, waiting, call, done)
+    prompt.notice(self, title, waiting)
+    local notice = self.cache.prompt
+    if host then
+        local remote = self.cache.remotes[host]
+        call.ask = true
+        remote.asked = { notice = notice, done = done }
+        table.insert(remote.calls, call)
+        return
+    end
+    self:after(0, function()
+        local result, err = server.run(rex, call)
+        if self.cache.prompt == notice then
+            if result then
+                done(result)
+            else
+                prompt.notice(self, title, tostring(err))
+            end
+        end
+        self:redraw()
+    end)
+end
+
 -- shows each host's remembered rows until its hub reports the view's own
 ---@param self table
 ---@param view string
@@ -166,18 +199,25 @@ function M.recall(self, view)
 end
 
 -- takes a hub's report. returns what the switcher should do about it: list,
--- preview or close
+-- preview, close, or only redraw for an answer
 ---@param self table
 ---@param remote remotes.Remote
 ---@param report table
 ---@param view string the one shown
----@return "list"|"preview"|"close"|nil
+---@return "list"|"preview"|"close"|"answer"|nil
 function M.receive(self, remote, report, view)
     if report.error then
-        remote.jump = nil
+        remote.jump, remote.asked = nil, nil
         prompt.notice(self, "On " .. report.host, report.error)
     elseif report.jumped then
         return "close"
+    elseif report.answer then
+        local asked = remote.asked
+        remote.asked = nil
+        if asked and self.cache.prompt == asked.notice then
+            asked.done(report.answer)
+        end
+        return "answer"
     elseif report.rows and report.revision == self.cache.revision then
         remote.rows, remote.sessions = report.rows, report.sessions or {}
         -- a tab reached with [/] is only for this switcher
