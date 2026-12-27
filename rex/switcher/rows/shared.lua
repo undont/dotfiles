@@ -25,6 +25,7 @@ local M = {}
 ---@field view rex.Window the tab to preview
 ---@field shown_block? string the pane the preview marks
 ---@field directory? string a program's
+---@field since? number when its state started, for a list by priority
 ---@field text string what a search matches, besides the host
 
 -- the row's quoted place and its host, for a message about it
@@ -44,7 +45,7 @@ function M.sessions(ctx)
     end)
 end
 
--- 45s, 12m, 1h03m
+-- 45s, 12m, 19h, 2d
 ---@param seconds integer
 ---@return string
 function M.elapsed(seconds)
@@ -52,8 +53,26 @@ function M.elapsed(seconds)
         return string.format("%ds", seconds)
     elseif seconds < 3600 then
         return string.format("%dm", math.floor(seconds / 60))
+    elseif seconds < 86400 then
+        return string.format("%dh", math.floor(seconds / 3600))
     end
-    return string.format("%dh%02dm", math.floor(seconds / 3600), math.floor(seconds % 3600 / 60))
+    return string.format("%dd", math.floor(seconds / 86400))
+end
+
+-- since something happened, "now" under a minute
+---@param seconds integer
+---@return string
+function M.ago(seconds)
+    return seconds < 60 and "now" or M.elapsed(seconds)
+end
+
+-- whether a row is in a state, for a view's counts
+---@param state string
+---@return fun(row: switcher.Row): boolean
+function M.in_state(state)
+    return function(row)
+        return row.state == state
+    end
 end
 
 return M

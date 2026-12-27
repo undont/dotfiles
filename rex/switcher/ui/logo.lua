@@ -4,7 +4,8 @@ local colour = require("switcher.ui.colour")
 
 local M = {}
 
-M.HEIGHT = 5
+-- rows an art gets; rex's own is one taller and goes in the blank row above too
+M.HEIGHT = 4
 
 local HEAD = {
     "⠀⠀⢠⣄⣼⣷⣶⣶⣶⣤⣄",

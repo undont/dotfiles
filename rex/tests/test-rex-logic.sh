@@ -19,7 +19,7 @@ assert_equals "it names no other part of the dotfiles" "" \
 # the hub runs these outside a plugin, where rex.tui doesn't exist
 assert_equals "nothing the hub loads draws" "" \
     "$(cd "$REX_DIR/switcher" && grep -nE '^[^-]*rex\.tui' hosts/hub.lua rows/*.lua constants.lua files.lua \
-        recent.lua screens.lua server.lua || true)"
+        recent.lua screens.lua seen.lua server.lua || true)"
 
 section "logic"
 

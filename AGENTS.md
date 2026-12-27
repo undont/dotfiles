@@ -124,6 +124,11 @@ The process view's records are files on each host, written by
 `client.action`. `processes/records.lua` deletes records whose pane is gone: test it
 on a throwaway server only with its own `XDG_CACHE_HOME`, or it empties the real ones.
 
+The agents view's unread dots come from the Rex Mac app's own preferences
+(`rex/switcher/seen.lua`), an undocumented format: when it can't be read, no dots show.
+Only the machine with the app has them, so a switcher on another host sets `wants_seen`
+and the hub reading "this mac" sends them through `sync`.
+
 `N` in the sessions view lists project dirs through actions in the same way
 (`rex/switcher/projects/actions.lua`). `project_dirs` comes from the `local.lua` of the
 machine running the app, for every host; `PROJECT_DIRS` and the recent picks are each

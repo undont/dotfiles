@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.181] - 2026-12-27
+
+### Added
+
+- `s` in the rex agents and processes views switches between session and priority groups. `rex/switcher/grouping.lua`, `rex/switcher/block.lua`
+- The rex agents view has agent icons, and dots on unread agents. `rex/switcher/views/agents.lua`, `rex/switcher/seen.lua`
+- The rex agents and processes views count their rows by state, and mark the current pane. `rex/switcher/block.lua`, `rex/switcher/views/`
+
+### Changed
+
+- Rex processes are grouped by session. `rex/switcher/rows/processes.lua`, `rex/switcher/views/processes.lua`
+- Failed rex processes show their exit code. `rex/switcher/views/processes.lua`
+- Rex agents are worded as in rex's activity list. `rex/switcher/views/agents.lua`
+- Working rex agents and running processes have moving dots, and the legends are gone. `rex/switcher/views/`, `rex/switcher/ui/frames.lua`
+- `r` on a finished rex process runs it again. `rex/switcher/processes/records.lua`
+
 ## [0.2.180] - 2026-12-26
 
 ### Added

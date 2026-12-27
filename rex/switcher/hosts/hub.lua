@@ -9,6 +9,7 @@ package.path = rex.fs.script_dir():gsub("/switcher/hosts$", "") .. "/?.lua;" .. 
 
 local constants = require("switcher.constants")
 local screens = require("switcher.screens")
+local seen = require("switcher.seen")
 local servers = require("switcher.server")
 
 local LIST_SECONDS = 2
@@ -140,7 +141,9 @@ local function list(want)
         origin_session = session,
         stepped_tabs = want.stepped_tabs,
     })
-    return { revision = want.revision, rows = rows, sessions = sessions }
+    -- one hub is enough to send what the app has shown
+    local shown = want.wants_seen and host == constants.THIS_MACHINE and seen.read() or nil
+    return { revision = want.revision, rows = rows, sessions = sessions, seen = shown }
 end
 
 switcher.call("session.attach", { session_id = session })

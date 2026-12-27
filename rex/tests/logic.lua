@@ -300,3 +300,64 @@ local spans = ansi.lines("│\27[32m" .. IMAGE_CELL .. "\204\133\204\141" .. IMA
 same("preview: an image's cells are blocks, without their marks", "│ ░ ░ │", texts(spans))
 check("preview: dim, and not in the image's own colour", spans[2].dim and spans[2].fg == nil)
 same("preview: text after an image is kept", "░ é", texts(ansi.lines(IMAGE_CELL .. "\204\133é")[1]))
+
+local seen = require("switcher.seen")
+
+---@param block string
+---@param date string
+---@param record? string
+---@return string
+local function dict(block, date, record)
+    local fields = "<key>block</key>\n<string>" .. block .. "</string>\n<key>date</key>\n<date>" .. date .. "</date>\n"
+    return "<dict>\n" .. fields .. "<key>record</key>\n<string>" .. (record or "") .. "</string>\n</dict>\n"
+end
+
+local statuses = seen.parse(
+    "<key>alerted</key>\n<array>\n"
+        .. dict("new", "2026-01-01T10:00:09Z")
+        .. "</array>\n<key>receipts</key>\n<array>\n"
+        .. dict("old", "2026-01-01T10:00:05Z")
+        .. dict("old", "2026-01-01T09:00:00Z")
+        .. dict("new", "2026-01-01T10:00:00Z")
+        .. dict("child", "2026-01-01T10:00:09Z", "build")
+        .. "</array>\n<key>Workspace.unreadMarks</key>\n<array>\n"
+        .. dict("marked", "2026-01-01T10:00:00Z")
+        .. "</array>"
+)
+for _, case in ipairs({
+    { "a status you've seen", { block = "old", state = "done" }, false },
+    { "one newer than the last you saw", { block = "new", state = "done" }, true },
+    { "one on a pane you haven't seen", { block = "other", state = "blocked" }, true },
+    { "a seen child record says nothing of the root", { block = "child", state = "done" }, true },
+    { "working is never unread", { block = "new", state = "working" }, false },
+    { "nor idle", { block = "new", state = "idle" }, false },
+    { "unless you marked it", { block = "marked", state = "idle" }, true },
+}) do
+    case[2].updated_at = "2026-01-01T10:00:05.646921Z"
+    check("unread: " .. case[1], seen.is_unread(statuses, case[2]) == case[3])
+end
+check("unread: nothing is, without the app's statuses", seen.parse("<dict></dict>") == nil)
+check("unread: no marks is fine", next(seen.parse("<key>receipts</key>\n<array/>").marked) == nil)
+
+local grouping = require("switcher.grouping")
+local PRIORITIES = { { states = { "failed" } }, { states = { "running" } }, { states = { "done", "idle" } } }
+same(
+    "grouping: by priority, newest first, and otherwise as they were",
+    "new-fail old-fail run done idle unknown",
+    texts(grouping.sorted({
+        { text = "idle", state = "idle", since = 10 },
+        { text = "done", state = "done", since = 20 },
+        { text = "unknown", state = "" },
+        { text = "old-fail", state = "failed", since = 5 },
+        { text = "run", state = "running" },
+        { text = "new-fail", state = "failed", since = 90 },
+    }, PRIORITIES))
+)
+for _, case in ipairs({
+    { "the app's machine has no name", nil, "this mac", "dot-dev" },
+    { "from another host too", "this mac", "pi", "dot-dev" },
+    { "another host has one", "pi", "this mac", "dot-dev · pi" },
+    { "from there too", nil, "pi", "dot-dev · pi" },
+}) do
+    same("places: " .. case[1], case[4], grouping.place({ place = "dot-dev:2.1", host = case[2] }, case[3]))
+end

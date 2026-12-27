@@ -1,5 +1,4 @@
--- the process view: commands running in every pane, then the last hour's
--- finished ones
+-- the process view: each session's running commands, then the last hour's finished ones
 
 local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
@@ -9,18 +8,21 @@ local remotes = require("switcher.hosts.remotes")
 local rows = require("switcher.rows.processes")
 local shared = require("switcher.rows.shared")
 
-local GLYPHS = {
-    running = { "●", "#d8a657" },
-    done = { "✓", "#7aab88" },
-    failed = { "✗", "#c07878" },
-    stopped = { "⊘", "#8a8f98" },
-}
-local STATES, LEGEND = {}, {}
-for _, state in ipairs({ "running", "done", "failed", "stopped" }) do
-    local glyph = GLYPHS[state]
-    STATES[state] = rex.tui.style({ fg = glyph[2] })(glyph[1])
-    table.insert(LEGEND, STATES[state])
-    table.insert(LEGEND, frames.DIM(" " .. state .. "  "))
+local LABELS = { failed = "Failed", done = "Done", stopped = "Stopped" }
+
+---@param row switcher.Row
+---@param by_priority boolean
+---@return string, rex.Style
+local function status(row, by_priority)
+    if row.state == "running" then
+        return row.age, frames.DIM
+    end
+    local label = by_priority and "" or LABELS[row.state] .. " "
+    if row.state == "failed" then
+        -- a host with an older config sends no exit code
+        return label .. (row.exit and row.exit .. " · " or "") .. row.age, frames.ERROR
+    end
+    return label .. row.age, frames.DIM
 end
 
 -- runs one of processes/actions.lua's actions on the row's host
@@ -76,8 +78,7 @@ local function restart(self, row)
     end)
 end
 
--- restarts a running command, or types a finished one at its pane's prompt and
--- goes there
+-- restarts a running command, or runs a finished one again and goes to its pane
 local function rerun(self, row)
     if row.type == "run" then
         restart(self, row)
@@ -89,13 +90,25 @@ end
 return {
     name = "processes",
     starts_on = "block",
+    by_session = true,
+    priorities = {
+        { title = "Failed", states = { "failed" } },
+        { title = "Running", states = { "running" } },
+        { title = "Done", states = { "done" } },
+        { title = "Stopped", states = { "stopped" } },
+    },
     list = rows.list,
     art = logo.rex,
-    legend = LEGEND,
-    columns = { { width = 1 }, { max_width = 24 }, {}, { max_width = 10 } },
-    cells = function(row)
-        local age = row.type == "run" and row.age or row.age .. " ago"
-        return { STATES[row.state], row.place, row.label, frames.DIM(age) }
+    title = function(row)
+        return row.label
+    end,
+    status = status,
+    counts = {
+        { text = "failed", style = frames.ERROR, matches = shared.in_state("failed") },
+        { text = "running", matches = shared.in_state("running") },
+    },
+    animates = function(row)
+        return row.state == "running"
     end,
     keys = {
         { key = "r", label = "rerun", needs_row = true, run = rerun },

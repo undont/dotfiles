@@ -16,7 +16,7 @@ for name, action in pairs({
     switcher_dismiss_process = { title = "Stop or Clear a Process (for the switcher)", run = procs.dismiss },
     switcher_kill_process = { title = "Kill a Process (for the switcher)", run = procs.kill },
     switcher_restart_process = { title = "Restart a Process (for the switcher)", run = procs.restart },
-    switcher_rerun_process = { title = "Type a Finished Process Again (for the switcher)", run = procs.rerun },
+    switcher_rerun_process = { title = "Run a Finished Process Again (for the switcher)", run = procs.rerun },
 }) do
     rex.action({
         name = name,

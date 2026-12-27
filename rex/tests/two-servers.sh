@@ -599,6 +599,20 @@ sleep 1.5
 open_with switch_process
 key g
 assert_success "a running command is listed" shows "sleep 97"
+assert_success "and counted under the tabs" shows "1/1 · 1 running"
+assert_failure "by session" shows " Running"
+key s
+assert_success "s lists them by priority" shows " Running"
+key h
+key h
+assert_success "in this view only" shows "s by priority"
+close_picker
+open_with switch_process
+key g
+assert_success "and the next switcher does too" shows " Running"
+key s
+assert_failure "s again goes back" shows " Running"
+key g
 key r
 key y
 sleep 1.5
@@ -608,6 +622,46 @@ key y
 sleep 0.8
 assert_failure "and stopped after x" pgrep -qf "^sleep 97"
 close_picker
+rex_on here send -s "$session" -b "$pane" "half typed"
+open_with switch_process
+key g
+key r
+assert_success "r runs a finished one again, past what was typed" wait_for 3 pgrep -qf "^sleep 97"
+close_picker
+open_with switch_process
+key g
+key x
+key y
+sleep 0.8
+close_picker
+run_in_pane vi
+sleep 0.5
+open_with switch_process
+key g
+key r
+assert_success "but not in a pane that's busy" wait_for 2 shows "Something else is running"
+close_picker
+run_in_pane ":q!"
+run_in_pane "sleep 97"
+there=$(session_id there gamma)
+there_pane=$(view there "$there" | jq -r '.windows[0].focused_block_id')
+# clears what's typed there
+rex_on there block send-key -s "$there" -b "$there_pane" ctrl+c
+sleep 0.3
+rex_on there send -s "$there" -b "$there_pane" "sleep 96"
+rex_on there block send-key -s "$there" -b "$there_pane" enter
+sleep 1.5
+open_switcher processes
+start_hub
+assert_success "another host's are under its name" comes_up "  there"
+assert_success "and counted with this one's" shows " 2 running"
+key s
+assert_success "by priority they're mixed, and name the host" shows "sleep 96 gamma · there"
+assert_failure "with no header for it" shows "  there"
+key s
+close_picker
+rex_on there block send-key -s "$there" -b "$there_pane" ctrl+c
+rex_on here block send-key -s "$session" -b "$pane" ctrl+c
 
 section "popups"
 

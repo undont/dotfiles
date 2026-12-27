@@ -232,6 +232,12 @@ function M.program_name(fg)
     return name:match("([^/]*)$")
 end
 
+---@param fg table a process's foreground
+---@return boolean
+function M.is_shell(fg)
+    return SHELLS[M.program_name(fg)] == true
+end
+
 -- the program's name, or the directory's basename for a shell at its prompt
 ---@param fg? table
 ---@return string
@@ -239,11 +245,10 @@ function M.foreground_name(fg)
     if not fg then
         return ""
     end
-    local program = M.program_name(fg)
-    if SHELLS[program] then
+    if M.is_shell(fg) then
         return (fg.cwd or ""):match("([^/]*)$")
     end
-    return program
+    return M.program_name(fg)
 end
 
 ---@param label string
