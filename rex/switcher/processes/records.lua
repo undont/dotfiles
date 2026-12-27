@@ -214,6 +214,7 @@ function M.rows()
             label = entry.label,
             epoch = entry.epoch,
             seconds = entry.seconds,
+            exit = entry.exit,
         })
     end
     return rows
@@ -279,8 +280,12 @@ local function group_alive(group)
     return result and result.ok or false
 end
 
--- zsh turns bracketed paste on when it starts reading a line
+-- zsh turns bracketed paste on when it starts reading a line, and so do some programs
 local function at_prompt(session_id, block_id)
+    local fg = server.foreground(rex, session_id, block_id)
+    if not fg or not server.is_shell(fg) then
+        return false
+    end
     local reply = server.terminal(rex, session_id, block_id, "modes")
     for _, mode in ipairs(reply and reply.modes or {}) do
         if mode.name == "bracketed_paste" then
@@ -288,6 +293,13 @@ local function at_prompt(session_id, block_id)
         end
     end
     return false
+end
+
+---@param deadline number
+local function wait_for_prompt(session_id, block_id, deadline)
+    while not at_prompt(session_id, block_id) and rex.time.monotonic() <= deadline do
+        rex.sleep(0.05)
+    end
 end
 
 -- SIGKILL if it outlives SIGTERM. dash only takes a group after -s
@@ -349,14 +361,16 @@ function M.restart(args)
         end
         rex.sleep(0.05)
     end
-    while not at_prompt(args.session, args.block) and rex.time.monotonic() <= deadline do
-        rex.sleep(0.05)
-    end
+    wait_for_prompt(args.session, args.block, deadline)
     write_to(args.session, args.block, command .. "\r")
     M.clear_block(args.block)
 end
 
--- r on a finished command: type it into its pane
+-- ctrl+c drops what's typed at the prompt, in either of zsh's vi modes, but a new prompt
+-- takes a moment to start
+local PROMPT_SECONDS = 0.2
+
+-- r on a finished command: run it again in its pane. errors are shown in the switcher
 function M.rerun(args)
     if args.type ~= "done" or args.session == "" then
         return
@@ -367,7 +381,14 @@ function M.rerun(args)
             if entry.command == "" then
                 return
             end
-            write_to(args.session, args.block, entry.command)
+            server.attach(rex, args.session)
+            if not at_prompt(args.session, args.block) then
+                error("Something else is running in its pane.", 0)
+            end
+            write_to(args.session, args.block, "\3")
+            rex.sleep(PROMPT_SECONDS)
+            wait_for_prompt(args.session, args.block, rex.time.monotonic() + RESTART_SECONDS)
+            write_to(args.session, args.block, entry.command .. "\r")
             return
         end
     end

@@ -6,6 +6,7 @@ local ansi = require("switcher.ui.ansi")
 local constants = require("switcher.constants")
 local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
+local grouping = require("switcher.grouping")
 local keys = require("switcher.ui.keys")
 local logo = require("switcher.ui.logo")
 local preview = require("switcher.ui.preview")
@@ -13,15 +14,16 @@ local prompt = require("switcher.ui.prompt")
 local remotes = require("switcher.hosts.remotes")
 local screens = require("switcher.screens")
 local search = require("switcher.ui.search")
+local seen = require("switcher.seen")
 local server = require("switcher.server")
 
 local PREVIEW_SECONDS = 0.5
 local LIST_SECONDS = 2
+local ANIMATION_SECONDS = 0.3
 -- narrower than this, the preview goes below the list
 local SIDE_BY_SIDE_COLUMNS = 80
--- the art and the legend are left out when the list would get smaller than this
+-- the art is left out when the list would get smaller than this
 local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
-
 ---@class switcher.Key
 ---@field key string
 ---@field hint? string shown in the footer in place of key
@@ -29,22 +31,33 @@ local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
 ---@field needs_row? boolean
 ---@field run fun(self: table, row: switcher.Row?)
 
+---@class switcher.Count
+---@field text string what follows the number
+---@field style? rex.Style dim when nil
+---@field matches fun(row: switcher.Row, self: table): boolean
+
 ---@class switcher.View
 ---@field name "sessions"|"blocks"|"agents"|"nvim"|"processes"
 ---@field list fun(ctx: rows.Context): switcher.Row[]
 ---@field starts_on "session"|"window"|"block" what a row shares with the pane the switcher opened over
 ---@field by_session? boolean its rows are grouped by session, each under its name
+---@field priorities? switcher.Priority[] the groups s switches to, first to last; needs status
+---@field shows_unread? boolean its cells use cache.seen
 ---@field art fun(colours: switcher.Colours, row: switcher.Row?): string[]
----@field legend? table[] spans
----@field columns table[]
----@field cells fun(row: switcher.Row): table one per column
+---@field columns? table[] nil in a view with status, whose rows are icon, title, status and the current pane's mark
+---@field cells? fun(row: switcher.Row): table one per column
+---@field icon? fun(row: switcher.Row, self: table): rex.Span[] two columns wide
+---@field title? fun(row: switcher.Row): string
+---@field status? fun(row: switcher.Row, by_priority: boolean): string, rex.Style by_priority: under a header with its state
+---@field counts? switcher.Count[] rows counted in the line under the tabs, most important first
+---@field animates? fun(row: switcher.Row): boolean whether its status starts with moving dots
 ---@field keys switcher.Key[]
 
 -- a dark grey of the terminal's extended palette
 local HIGHLIGHT = 236
 
 local DIM = frames.DIM
-local SESSION = rex.tui.style({ bold = true })
+local GROUP = rex.tui.style({ bold = true })
 local HOST = rex.tui.style({ fg = 4, bold = true })
 local ACTIVE_VIEW = HOST
 
@@ -54,8 +67,27 @@ local function selected_row(self)
     return self.cache.shown[self.cache.selected]
 end
 
+---@param self table
+---@return switcher.Priority[]? priorities nil when the shown view isn't by priority
+local function shown_priorities(self)
+    local view = self.cache.views[self.cache.view]
+    return self.cache.by_priority[view.name] and view.priorities or nil
+end
+
+-- the header of the group a row is in
+---@param self table
+---@param row switcher.Row
+---@return string? title nil in a view without groups
+local function group_title(self, row)
+    local priorities = shown_priorities(self)
+    if priorities then
+        return priorities[grouping.rank(priorities, row)].title
+    end
+    return self.cache.views[self.cache.view].by_session and grouping.session_name(row) or nil
+end
+
 -- every host's rows: the machine running the app first, as in rex's own switcher,
--- then this server's, then the rest
+-- then this server's, then the rest. a list by priority mixes them
 local function merge_rows(self)
     local cache = self.cache
     cache.rows = {}
@@ -73,6 +105,10 @@ local function merge_rows(self)
         if host ~= constants.THIS_MACHINE then
             add(remotes.rows(self, host))
         end
+    end
+    local priorities = shown_priorities(self)
+    if priorities then
+        cache.rows = grouping.sorted(cache.rows, priorities)
     end
 end
 
@@ -162,6 +198,9 @@ end
 ---@return switcher.Row[]
 local function home_rows(self, view)
     local cache, options = self.cache, self.options
+    if view.shows_unread and constants.HAS_APP then
+        cache.seen = seen.read()
+    end
     return view.list({
         server = rex,
         switcher = self.id,
@@ -183,6 +222,19 @@ local function refresh_list(self)
     end
 end
 
+---@param self table
+local function animate(self)
+    local cache = self.cache
+    local animates = cache.views[cache.view].animates
+    for _, row in ipairs(cache.shown) do
+        if animates and animates(row) then
+            cache.tick = cache.tick + 1
+            self:redraw()
+            return
+        end
+    end
+end
+
 local function refresh(self)
     refresh_list(self)
     refresh_preview(self)
@@ -195,14 +247,20 @@ local function select_index(self, index)
     refresh_preview(self)
 end
 
--- whether a row is the first of its host, or of its session in a view grouped by it
+-- whether a row is the first of its group, or of its host in a list with them apart
 ---@param self table
 ---@param index integer
 ---@return boolean
 local function starts_group(self, index)
     local cache = self.cache
     local row, previous = cache.shown[index], cache.shown[index - 1]
-    if not previous or previous.host ~= row.host then
+    if not previous then
+        return true
+    end
+    if shown_priorities(self) then
+        return group_title(self, previous) ~= group_title(self, row)
+    end
+    if previous.host ~= row.host then
         return true
     end
     return cache.views[cache.view].by_session == true and previous.session ~= row.session
@@ -368,6 +426,17 @@ local BROWSE = {
     ["}"] = function(self)
         step_group(self, 1)
     end,
+    s = function(self)
+        local cache = self.cache
+        local view = cache.views[cache.view]
+        if not view.priorities then
+            return
+        end
+        cache.by_priority[view.name] = not cache.by_priority[view.name]
+        grouping.save(view.name, cache.by_priority[view.name])
+        merge_rows(self)
+        refilter(self)
+    end,
     space = jump,
     q = focus.back,
     esc = clear_or_close,
@@ -433,28 +502,43 @@ local function draw_header(self, frame)
     end
 end
 
-local function draw_count(self, frame)
-    local x = frame:print(1, 1, DIM(string.format("%d/%d ", #self.cache.shown, #self.cache.rows)))
-    frame:print(x, 1, DIM(string.rep("─", math.max(0, frame.width - x + 1))))
+---@param self table
+---@param count switcher.Count
+---@return integer
+local function matching(self, count)
+    local total = 0
+    for _, row in ipairs(self.cache.shown) do
+        if count.matches(row, self) then
+            total = total + 1
+        end
+    end
+    return total
 end
 
--- the view's art, and its legend under a blank row, centred in the art's usual rows so
--- lists start at the same one; returns the frame below, whose first row is the list's gap
+-- "5/5 · 1 blocked · 2 working ───", with the counts that aren't zero and fit
+local function draw_count(self, frame)
+    local cache = self.cache
+    local x = frame:print(1, 1, DIM(string.format("%d/%d", #cache.shown, #cache.rows)))
+    for _, count in ipairs(cache.views[cache.view].counts or {}) do
+        local total = matching(self, count)
+        local text = string.format("%d %s", total, count.text)
+        if total > 0 and x + rex.text.width(" · " .. text) <= frame.width then
+            x = frame:print(x, 1, DIM(" · "), (count.style or DIM)(text))
+        end
+    end
+    frame:print(x + 1, 1, DIM(string.rep("─", math.max(0, frame.width - x))))
+end
+
+-- the view's art, at the bottom of the same rows in every view so lists start at the same one;
+-- returns the frame below, whose first row is the list's gap
 local function draw_art(self, frame)
-    local view = self.cache.views[self.cache.view]
-    local lines = view.art(self.cache.colours, selected_row(self))
-    local needed = #lines + (view.legend and 2 or 0)
-    -- one row too many goes in the blank row above
-    local rows = needed > logo.HEIGHT + 1 and needed or logo.HEIGHT
-    if frame.width < MIN_LIST_COLUMNS or frame.height - rows < MIN_LIST_ROWS then
+    local lines = self.cache.views[self.cache.view].art(self.cache.colours, selected_row(self))
+    if frame.width < MIN_LIST_COLUMNS or frame.height - logo.HEIGHT < MIN_LIST_ROWS then
         return frame
     end
-    local top, rest = frame:cut_top(rows + 1)
-    local above = 1 + math.floor((rows - needed) / 2)
+    local top, rest = frame:cut_top(logo.HEIGHT + 1)
+    local above = 1 + logo.HEIGHT - #lines
     frames.lines(frames.sub(top, 0, above, top.width, #lines), ansi.lines(table.concat(lines, "\n")))
-    if view.legend then
-        frames.lines(frames.sub(top, 0, above + #lines + 1, top.width, 1), { view.legend })
-    end
     return rest
 end
 
@@ -489,36 +573,106 @@ local function draw_more(frame, arrow, rows)
     frame:print(1, 1, DIM(rows > 0 and string.format("%s %d more", arrow, rows) or arrow .. " more"))
 end
 
--- the list, under a header per host when others are connected, and per session in a
--- view grouped by it
-local function draw_list(self, frame)
+-- a title cut to leave room for the place after it
+---@param title string
+---@param place string
+---@param width integer
+---@return rex.Text[]
+local function title_and_place(title, place, width)
+    place = rex.text.truncate(place, math.floor(width / 2), "…")
+    local room = math.max(1, width - rex.text.width(place) - 1)
+    return { rex.text.truncate(title, room, "…"), " ", DIM(place) }
+end
+
+-- a view with status: icon, title, status as wide as the widest, and the current pane's mark
+---@param self table
+---@param width integer the list's
+---@return table[] columns, table[] cells
+local function status_columns(self, width)
     local cache = self.cache
     local view = cache.views[cache.view]
+    local by_priority = shown_priorities(self) ~= nil
+    local statuses, widest = {}, 1
+    for i, row in ipairs(cache.shown) do
+        local text, style = view.status(row, by_priority)
+        local spans = view.animates(row) and frames.working(cache.tick) or {}
+        if #spans > 0 and text ~= "" then
+            text = " " .. text
+        end
+        widest = math.max(widest, #spans + rex.text.width(text))
+        table.insert(spans, style(text))
+        statuses[i] = spans
+    end
+    -- the marker, the mark and the spaces between columns take 5
+    local title_width = math.max(1, width - widest - 5 - (view.icon and 3 or 0))
+    local columns = { { width = 1 }, { width = title_width }, { width = widest, align = "right" }, { width = 1 } }
+    if view.icon then
+        table.insert(columns, 2, { width = 2 })
+    end
+    local cells = {}
+    for i, row in ipairs(cache.shown) do
+        local title = view.title(row)
+        if by_priority then
+            title = title_and_place(title, grouping.place(row, self.options.host), title_width)
+        end
+        local current = row.block == self.options.block and "✓" or ""
+        cells[i] = { title, statuses[i], current }
+        if view.icon then
+            table.insert(cells[i], 1, view.icon(row, self))
+        end
+    end
+    return columns, cells
+end
+
+-- the list's columns, the selection marker's first, and each shown row's cells after it
+---@param self table
+---@param width integer the list's
+---@return table[] columns, table[] cells
+local function list_columns(self, width)
+    local cache = self.cache
+    local view = cache.views[cache.view]
+    if view.status then
+        return status_columns(self, width)
+    end
+    local cells = {}
+    for i, row in ipairs(cache.shown) do
+        cells[i] = view.cells(row)
+    end
+    return { { width = 1 }, unpack(view.columns) }, cells
+end
+
+-- the list, under a header per host when others are connected and it isn't by priority,
+-- and per group in a view with them
+local function draw_list(self, frame)
+    local cache = self.cache
+    local columns, cells = list_columns(self, frame.width)
     local gutter = rex.tui.style({ fg = cache.colours.highlight })
     local blank = {}
-    for i = 1, #view.columns + 1 do
+    for i = 1, #columns do
         blank[i] = ""
     end
-    local grouped = #(self.options.hosts or {}) > 0
+    local by_host = #(self.options.hosts or {}) > 0 and not shown_priorities(self)
     local items, headers, positions = {}, {}, {}
     for i, row in ipairs(cache.shown) do
         local previous = cache.shown[i - 1]
-        if grouped and (not previous or previous.host ~= row.host) then
+        local starts_host = by_host and (not previous or previous.host ~= row.host)
+        if starts_host then
             if previous then
                 table.insert(items, blank)
             end
             table.insert(items, blank)
             headers[#items] = HOST(host_header(row.host or self.options.host or constants.THIS_MACHINE))
         end
-        if view.by_session and starts_group(self, i) then
-            if previous and previous.host == row.host then
+        local title = group_title(self, row)
+        if title and starts_group(self, i) then
+            if previous and not starts_host then
                 table.insert(items, blank)
             end
             table.insert(items, blank)
-            headers[#items] = SESSION(row.place:match("^(.*):"))
+            headers[#items] = GROUP(title)
         end
         local marker = i == cache.selected and frames.ACCENT or gutter
-        table.insert(items, { marker("▌"), unpack(view.cells(row)) })
+        table.insert(items, { marker("▌"), unpack(cells[i]) })
         positions[i] = #items
     end
     local above, below
@@ -530,7 +684,7 @@ local function draw_list(self, frame)
         items = items,
         selected = positions[cache.selected] or 1,
         selected_style = highlight_style(self),
-        columns = { { width = 1 }, unpack(view.columns) },
+        columns = columns,
     })
     -- a header is wider than the first column, so it's printed over its blank row
     for i, header in pairs(headers) do
@@ -593,8 +747,14 @@ local function draw_footer(self, frame)
         { key = "h/l", label = "view" },
     }
     local view = self.cache.views[self.cache.view]
-    if view.by_session or has_other_hosts(self.cache.rows) then
+    local by_priority = shown_priorities(self) ~= nil
+    if by_priority then
+        table.insert(hints, { key = "{/}", label = "group" })
+    elseif view.by_session or has_other_hosts(self.cache.rows) then
         table.insert(hints, { key = "{/}", label = view.by_session and "session" or "host" })
+    end
+    if view.priorities then
+        table.insert(hints, { key = "s", label = by_priority and "by session" or "by priority" })
     end
     for _, binding in ipairs(view.keys) do
         if binding.label then
@@ -684,6 +844,7 @@ local function sync(self, report)
         merge_rows(self)
         refilter(self)
     end
+    cache.seen = report.seen or cache.seen
     local row = selected_row(self)
     local key = row and row.host == report.host and preview_key(self, row)
     if received == "preview" and report.preview.key == key then
@@ -701,6 +862,7 @@ local function sync(self, report)
     return {
         view = cache.views[cache.view].name,
         revision = cache.revision,
+        wants_seen = cache.views[cache.view].shows_unread and not constants.HAS_APP or nil,
         stepped_tabs = cache.stepped_tabs,
         calls = #calls > 0 and calls or nil,
         -- after the calls, which may move the tab it goes to
@@ -735,6 +897,7 @@ rex.block_type({
         self.cache.pane_only = false
         self.cache.preview = {}
         self.cache.revision = 0
+        self.cache.tick = 0
         self.cache.stepped_tabs = {}
         -- by view index, the row and pane ids it was left on
         self.cache.left_on = {}
@@ -747,8 +910,10 @@ rex.block_type({
             green = colours.green,
         }
         self.cache.views = {}
+        self.cache.by_priority = {}
         for i, name in ipairs(self.options.views) do
             self.cache.views[i] = require("switcher.views." .. name)
+            self.cache.by_priority[name] = self.cache.views[i].priorities and grouping.is_by_priority(name)
         end
         show_view(self, view_index(self.cache.views, self.options.view))
         self:every(PREVIEW_SECONDS, function()
@@ -758,6 +923,9 @@ rex.block_type({
         self:every(LIST_SECONDS, function()
             refresh_list(self)
             self:redraw()
+        end)
+        self:every(ANIMATION_SECONDS, function()
+            animate(self)
         end)
     end,
     methods = {
@@ -773,6 +941,7 @@ rex.block_type({
                 revision = "number?",
                 rows = "any?",
                 sessions = "any?",
+                seen = "any?",
                 preview = "any?",
                 error = "string?",
                 jumped = "boolean?",

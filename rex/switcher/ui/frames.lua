@@ -5,6 +5,19 @@ local M = {}
 M.DIM = rex.tui.style({ dim = true })
 -- the palette blue, which rex's accent matches
 M.ACCENT = rex.tui.style({ fg = 4 })
+M.ERROR = rex.tui.style({ fg = "#c07878" })
+M.BRIGHT = rex.tui.style({ bold = true })
+
+-- three dots for something running, lit one after another
+---@param tick integer
+---@return rex.Span[]
+function M.working(tick)
+    local dots = {}
+    for i = 1, 3 do
+        dots[i] = (i == tick % 3 + 1 and M.BRIGHT or M.DIM)("•")
+    end
+    return dots
+end
 
 -- the part of a frame at a 0-based offset
 ---@param x integer
