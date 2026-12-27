@@ -704,6 +704,30 @@ over dot-dev
 open_with open_launcher
 assert_success "the launchers are listed" comes_up btop
 close_picker
+mkdir -p "$FAKE_HOME/code/site.nvim"
+open_with switch_session
+key shift+n
+sleep 0.7
+key /
+typed site
+key enter
+site_here() { grep -qw site-nvim <<<"$(names here)"; }
+assert_success "N names a session as the launcher does" wait_for 3 site_here
+over dot-dev
+open_with open_launcher
+comes_up btop
+key /
+typed "neovim project"
+key enter
+comes_up "code/site.nvim"
+key shift+g
+assert_success "a launcher lists the extra project dirs too" shows "/notes"
+key g
+assert_equals "and the last picked first" "site.nvim" "$(basename "$(selected)")"
+key enter
+assert_success "and finds the session N made" comes_up "Already running"
+close_picker
+api here session.destroy "{\"session_id\":\"$(session_id here site-nvim)\"}" >/dev/null
 open_with kill_session
 key j
 assert_success "the kill key asks" shows "Kill session 'dot-dev'?"

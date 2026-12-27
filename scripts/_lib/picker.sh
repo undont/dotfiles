@@ -136,11 +136,11 @@ sanitise_launcher_name() {
     printf '%s' "$raw"
 }
 
-# sanitise session name (convert spaces, dots, and invalid chars to dashes, then trim trailing dashes)
+# sanitise session name (convert spaces, dots, and invalid chars to dashes, then trim dashes from both ends)
 # note: dots are replaced because tmux uses '.' as a separator in target syntax (session:window.pane)
 sanitise_session_name() {
     local name="$1"
-    echo "$name" | tr -c '[:alnum:]_-' '-' | sed 's/-*$//'
+    echo "$name" | tr -c '[:alnum:]_-' '-' | sed 's/^-*//; s/-*$//'
 }
 
 # a popup starts from the rex server's environment, without what ~/.zshrc

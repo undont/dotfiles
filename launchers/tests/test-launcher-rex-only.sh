@@ -68,11 +68,10 @@ in_copy bash "$COPY/launchers/bin/query.sh" launch btop >/dev/null 2>&1 || true
 assert_equals "a launch puts its launcher first" "btop" \
     "$(in_copy bash "$COPY/launchers/bin/query.sh" list | jq -r '.[0].name')"
 
-mkdir -p "$TEST_DIR/cache/zsh" "$TEST_DIR/projects/one"
-printf "export DEV_ROOT='%s'\nexport PROJECT_DIRS='%s'\n" "$TEST_DIR" "$TEST_DIR/projects" >"$TEST_DIR/cache/zsh/project-env.sh"
-assert_equals "query.sh lists the project folders and roots" "$TEST_DIR/projects/one DEV_ROOT" \
-    "$(in_copy env -u PROJECT_DIRS bash "$COPY/launchers/bin/query.sh" folders |
-        jq -r '"\(.folders[0]) \(.roots[0].name)"')"
+mkdir -p "$TEST_DIR/cache/zsh"
+printf "export DEV_ROOT='%s'\n" "$TEST_DIR" >"$TEST_DIR/cache/zsh/project-env.sh"
+assert_equals "query.sh lists the project roots" "DEV_ROOT $TEST_DIR" \
+    "$(in_copy env -u DEV_ROOT bash "$COPY/launchers/bin/query.sh" roots | jq -r '.[0] | "\(.name) \(.path)"')"
 
 for script in run capture picker save delete duplicate settings new new-dir prompt; do
     # the libraries a script sources, without running it

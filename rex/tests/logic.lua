@@ -215,6 +215,12 @@ same(
 same("dirs: a worktree has its project", "acme", tostring(owner["/h/code/acme-worktrees/fix"]))
 found = dirs.list(lister, "/h/playground", {})
 same("dirs: PROJECT_DIRS replaces the usual roots", "/h/playground/toy", table.concat(found, ","))
+local names = {}
+for i, dir in ipairs({ "/h/code/jiru.nvim", "/h/.ai", "/h/mind palace/", "/h/code/acme_2" }) do
+    names[i] = dirs.session_name(dir)
+end
+same("dirs: a session's name is launch.sh's for the same dir", "jiru-nvim ai mind-palace acme_2", table.concat(names, " "))
+same("dirs: ~ only stands in for home itself", "~/code /home2/code", dirs.short("/h/code", "/h") .. " " .. dirs.short("/home2/code", "/h"))
 _G.rex.fs.read = function()
     return "pi:/b\n/c\n"
 end

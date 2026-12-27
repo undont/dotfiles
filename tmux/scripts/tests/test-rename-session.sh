@@ -104,6 +104,10 @@ assert_equals "Special chars converted to dashes" "my-session" "$result"
 result=$(sanitise_session_name "test   ")
 assert_equals "Trailing dashes removed" "test" "$result"
 
+# test leading dash removal, as in a hidden folder's name
+result=$(sanitise_session_name ".config")
+assert_equals "Leading dashes removed" "config" "$result"
+
 # test valid name unchanged
 result=$(sanitise_session_name "valid-name_123")
 assert_equals "Valid name unchanged" "valid-name_123" "$result"

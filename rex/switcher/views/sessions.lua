@@ -1,6 +1,7 @@
 -- the session view: every session on this server
 
 local constants = require("switcher.constants")
+local dirs = require("switcher.projects.dirs")
 local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
 local kills = require("switcher.kills")
@@ -71,8 +72,7 @@ local function new_in_dir(self, row)
     remotes.ask(self, host, title, "Listing project dirs.", call, function(reply)
         local home, items = reply.result.home, {}
         for i, dir in ipairs(reply.result.dirs or {}) do
-            local text = dir:sub(1, #home + 1) == home .. "/" and "~" .. dir:sub(#home + 1) or dir
-            items[i] = { id = dir, text = text, name = dir:match("[^/]*$") }
+            items[i] = { id = dir, text = dirs.short(dir, home), name = dir:match("[^/]*$") }
         end
         if #items == 0 then
             prompt.notice(self, title, "There are no project dirs. PROJECT_DIRS sets where to look.")
@@ -81,7 +81,7 @@ local function new_in_dir(self, row)
         prompt.search(self, title, items, function(dir)
             local record = { action = "switcher_record_project_dir", args = { dir = dir } }
             if remotes.perform(self, host, title, { { method = "client.action", args = record } }) then
-                create(self, host, title, dir:match("[^/]*$"), dir)
+                create(self, host, title, dirs.session_name(dir), dir)
             end
         end)
     end)

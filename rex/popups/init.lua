@@ -5,8 +5,16 @@
 local PLUGIN = require("popups.plugin")
 local commands = require("popups.commands")
 local constants = require("switcher.constants")
+local extra = require("switcher.projects.extra")
 local layers = require("switcher.layers")
 local theme = require("theme")
+-- the launcher's folders come from its action
+require("switcher.projects.actions")
+
+local M = {
+    -- local.lua's project_dirs, set by block-plugins.lua
+    project_dirs = {},
+}
 
 local BOUNDS = { 0.15, 0.15, 0.7, 0.7 }
 local THEME_BOUNDS = { 0.25, 0.15, 0.5, 0.7 }
@@ -60,5 +68,10 @@ layers.action("`>t", "switch_theme", "Switch Theme", function(ctx)
 end)
 
 layers.action("`>p", "open_launcher", "Launch Session", function(ctx)
-    layers.open_block(ctx, PLUGIN .. ".launchers", LAUNCHER_BOUNDS, { colours = theme.read() })
+    layers.open_block(ctx, PLUGIN .. ".launchers", LAUNCHER_BOUNDS, {
+        colours = theme.read(),
+        extra_dirs = extra.on(ctx, ctx.server, M.project_dirs),
+    })
 end)
+
+return M

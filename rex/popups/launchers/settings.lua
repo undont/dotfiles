@@ -11,13 +11,13 @@ local M = {}
 ---@param self table
 function M.show(self)
     screens.after_message(self, "Loading…", function()
-        local output, err = data.query({}, "folders")
+        local output, err = data.query({}, "roots")
         if not output then
             prompt.notice(self, "Settings", err)
             return
         end
         local values, choices = {}, {}
-        for _, root in ipairs(rex.json.decode(output).roots) do
+        for _, root in ipairs(rex.json.decode(output)) do
             values[root.name] = root.path
             local shown = root.path ~= "" and root.path or "not set"
             table.insert(choices, { id = root.name, text = root.name .. "  " .. shown })

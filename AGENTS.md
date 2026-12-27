@@ -132,7 +132,9 @@ and the hub reading "this mac" sends them through `sync`.
 `N` in the sessions view lists project dirs through actions in the same way
 (`rex/switcher/projects/actions.lua`). `project_dirs` comes from the `local.lua` of the
 machine running the app, for every host; `PROJECT_DIRS` and the recent picks are each
-host's own.
+host's own. Rex's launcher lists its folders through the same action. A project's session
+is named by `dirs.session_name` in Rex and `sanitise_session_name` in `launch.sh`: keep the
+two the same, or one folder ends up with two sessions.
 
 `rex/lua/fingers.lua` sets up rex-fingers, a third-party plugin that
 `scripts/install/install-rex-fingers.sh` puts in the gitignored `rex/plugins/`, on macOS
