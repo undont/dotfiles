@@ -25,7 +25,8 @@ set -euo pipefail
 # rectangle is 0 0 0 0
 #
 # <command> is the pane's foreground job with its arguments, empty when the
-# pane sits at a shell prompt. <note> is empty, or a short reason the command
+# pane sits at a shell prompt. in rex, nvim's file argument is the file it's
+# showing. <note> is empty, or a short reason the command
 # may not replay well from a launcher
 
 SCRIPT_DIR="${BASH_SOURCE%/*}"
@@ -118,12 +119,45 @@ portable_arg() {
     fi
 }
 
+# the file an nvim is showing, from the session file that
+# nvim/lua/features/rex-resume.lua keeps for it. a bare nvim loads that file and
+# reports the focused window's file, or another window's if that has none
+# usage: nvim_shown_file PID
+nvim_shown_file() {
+    local session_file="${XDG_STATE_HOME:-$HOME/.local/state}/nvim/rex-sessions/$1.vim"
+    [[ -f "$session_file" ]] || return 0
+    nvim --headless -u NONE -i NONE -n -S "$session_file" -c 'lua
+        local wins = vim.api.nvim_tabpage_list_wins(0)
+        table.insert(wins, 1, vim.api.nvim_get_current_win())
+        for _, win in ipairs(wins) do
+            local path = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))
+            if vim.fn.filereadable(path) == 1 then
+                io.stdout:write(path)
+                break
+            end
+        end' -c 'qa!' </dev/null 2>/dev/null || true
+}
+
+# whether nvim's arguments only say which file to open: none, one file, or the
+# session file rex restored it from
+# usage: opens_one_file CWD [ARG...]
+opens_one_file() {
+    local cwd="$1" path
+    shift
+    [[ $# -eq 0 ]] && return 0
+    [[ $# -eq 2 && "$1" == -S && "$2" =~ (^|/)rex-sessions/[0-9]+\.vim$ ]] && return 0
+    [[ $# -eq 1 ]] || return 1
+    path="$1"
+    [[ "$path" == /* ]] || path="$cwd/$path"
+    [[ -f "$path" ]]
+}
+
 # a process's arguments, shell-quoted into one command line. linux exposes the
 # exact argv (/proc/PID/cmdline, NUL-separated); elsewhere ps's space-joined
 # args are split and paths with spaces rejoined
 # usage: quoted_command PID CWD
 quoted_command() {
-    local pid="$1" cwd="$2" arg out="" i=0
+    local pid="$1" cwd="$2" arg out="" i=0 shown
     local -a args=()
     if [[ -r "/proc/$pid/cmdline" ]]; then
         while IFS= read -r -d '' arg; do
@@ -136,6 +170,10 @@ quoted_command() {
         while IFS= read -r arg; do
             args+=("$arg")
         done < <(rejoin_path_words "$cwd" "${words[@]}")
+    fi
+    if [[ "${args[0]##*/}" == nvim && "$(launcher_backend)" == rex ]] && opens_one_file "$cwd" "${args[@]:1}"; then
+        shown=$(nvim_shown_file "$pid")
+        [[ -n "$shown" ]] && args=("${args[0]}" "$shown")
     fi
     for arg in "${args[@]}"; do
         out+="${out:+ }$(portable_arg "$i" "$arg" "$cwd")"
@@ -175,6 +213,12 @@ replay_note() {
             # only with an id: a bare `claude -r` opens the resume picker,
             # which replays fine
             if [[ " $cmd " =~ \ (--resume|-r|--session|-s|--session-id|--fork)(=[^\ ]+|\ [^-\ ][^\ ]*)\  ]]; then
+                printf 'resumes a specific session'
+            fi
+            ;;
+        nvim)
+            # the files nvim/lua/features/rex-resume.lua writes, named by pid
+            if [[ "$cmd " =~ \ -S\ ([^\ ]*/)?rex-sessions/[0-9]+\.vim\  ]]; then
                 printf 'resumes a specific session'
             fi
             ;;

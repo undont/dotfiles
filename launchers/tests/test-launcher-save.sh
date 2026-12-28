@@ -92,6 +92,9 @@ assert_equals "pi --fork=<id> is dropped, other flags kept" "pi -c" "$(strip_res
 assert_equals "a bare -r at the end is kept" "claude -r" "$(strip_resume_args "claude -r")"
 assert_equals "--resume=<id> is dropped" "codex" "$(strip_resume_args "codex --resume=xyz")"
 assert_equals "--continue is kept" "claude --continue" "$(strip_resume_args "claude --continue")"
+assert_equals "nvim's rex session file is dropped" "nvim" "$(strip_resume_args "nvim -S ~/.local/state/nvim/rex-sessions/123.vim")"
+assert_equals "nvim's other args are kept" "nvim a.lua" "$(strip_resume_args "nvim -S ~/.local/state/nvim/rex-sessions/123.vim a.lua")"
+assert_equals "another nvim session file is kept" "nvim -S Session.vim" "$(strip_resume_args "nvim -S Session.vim")"
 assert_equals "other programs are untouched" "npm run -r x" "$(strip_resume_args "npm run -r x")"
 
 assert_equals "dots become dashes (not a pane target)" "2-1-308" "$(sanitise_window_name "2.1.308")"
