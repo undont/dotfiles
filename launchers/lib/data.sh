@@ -291,6 +291,17 @@ worktree_dir() {
     fi
 }
 
+# the session a folder gets: its own name, which only tmux can't always use. rex's
+# pickers name theirs the same way (rex/switcher/projects/dirs.lua)
+# usage: folder_session_name DIR
+folder_session_name() {
+    if declare -F launcher_backend >/dev/null && [[ "$(launcher_backend)" == rex ]]; then
+        printf '%s\n' "${1##*/}"
+    else
+        sanitise_session_name "${1##*/}"
+    fi
+}
+
 # resolve a launcher file for a run: SESSION_NAME picks an instance, and a
 # launcher without a session key needs the directory argument
 # usage: launcher_resolve FILE [DIR]
@@ -328,7 +339,7 @@ launcher_resolve() {
         if [[ -d "$root" ]]; then
             root=$(cd "$root" && pwd)
         fi
-        session="${SESSION_NAME:-$(sanitise_session_name "${root##*/}")}"
+        session="${SESSION_NAME:-$(folder_session_name "$root")}"
     fi
     if [[ ! -d "$root" ]]; then
         error "Project directory not found: $root"

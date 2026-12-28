@@ -50,6 +50,7 @@ local MIN_LIST_COLUMNS, MIN_LIST_ROWS = 40, 12
 ---@field title? fun(row: switcher.Row): string
 ---@field status? fun(row: switcher.Row, by_priority: boolean): string, rex.Style by_priority: under a header with its state
 ---@field counts? switcher.Count[] rows counted in the line under the tabs, most important first
+---@field new? fun(self: table, row: switcher.Row) starts a session on the row's host; a view with it lists hosts without one
 ---@field animates? fun(row: switcher.Row): boolean whether its status starts with moving dots
 ---@field keys switcher.Key[]
 
@@ -86,6 +87,19 @@ local function group_title(self, row)
     return self.cache.views[self.cache.view].by_session and grouping.session_name(row) or nil
 end
 
+-- another host's rows, or one to start a session from when it has none
+---@param self table
+---@param host string
+---@return switcher.Row[]
+local function host_rows(self, host)
+    local rows = remotes.rows(self, host)
+    local view = self.cache.views[self.cache.view]
+    if view.new and remotes.is_empty(self, host, view.name) then
+        return { { id = "empty " .. host, host = host, is_empty = true, view = { layers = {} }, text = "" } }
+    end
+    return rows
+end
+
 -- every host's rows: the machine running the app first, as in rex's own switcher,
 -- then this server's, then the rest. a list by priority mixes them
 local function merge_rows(self)
@@ -98,12 +112,12 @@ local function merge_rows(self)
     end
     local hosts = self.options.hosts or {}
     if hosts[1] == constants.THIS_MACHINE then
-        add(remotes.rows(self, constants.THIS_MACHINE))
+        add(host_rows(self, constants.THIS_MACHINE))
     end
     add(cache.home_rows)
     for _, host in ipairs(hosts) do
         if host ~= constants.THIS_MACHINE then
-            add(remotes.rows(self, host))
+            add(host_rows(self, host))
         end
     end
     local priorities = shown_priorities(self)
@@ -349,7 +363,9 @@ end
 
 local function jump(self)
     local row = selected_row(self)
-    if row then
+    if row and row.is_empty then
+        self.cache.views[self.cache.view].new(self, row)
+    elseif row then
         focus.jump_to(self, {
             host = row.host,
             session = row.session,
@@ -452,7 +468,7 @@ local function browse_key(self, ev)
     end
     for _, binding in ipairs(self.cache.views[self.cache.view].keys) do
         local row = selected_row(self)
-        if binding.key == key and (row or not binding.needs_row) then
+        if binding.key == key and (row and not row.is_empty or not binding.needs_row) then
             binding.run(self, row)
             self.cache.revision = self.cache.revision + 1
             if not self.cache.closed then
@@ -515,10 +531,22 @@ local function matching(self, count)
     return total
 end
 
+---@param rows switcher.Row[]
+---@return integer
+local function count_rows(rows)
+    local total = 0
+    for _, row in ipairs(rows) do
+        if not row.is_empty then
+            total = total + 1
+        end
+    end
+    return total
+end
+
 -- "5/5 · 1 blocked · 2 working ───", with the counts that aren't zero and fit
 local function draw_count(self, frame)
     local cache = self.cache
-    local x = frame:print(1, 1, DIM(string.format("%d/%d", #cache.shown, #cache.rows)))
+    local x = frame:print(1, 1, DIM(string.format("%d/%d", count_rows(cache.shown), count_rows(cache.rows))))
     for _, count in ipairs(cache.views[cache.view].counts or {}) do
         local total = matching(self, count)
         local text = string.format("%d %s", total, count.text)
@@ -846,7 +874,7 @@ local function sync(self, report)
     end
     cache.seen = report.seen or cache.seen
     local row = selected_row(self)
-    local key = row and row.host == report.host and preview_key(self, row)
+    local key = row and not row.is_empty and row.host == report.host and preview_key(self, row)
     if received == "preview" and report.preview.key == key then
         cache.preview, cache.previewed = preview.parse(report.preview.boxes), key
     end

@@ -74,12 +74,12 @@ function M.list(lister, roots, extra)
     return dirs, owner
 end
 
--- the same as launch.sh's (sanitise_session_name): tmux allows no dots, and the two
+-- the folder's own name, as launch.sh names it in rex (folder_session_name): the two
 -- have to agree to find each other's sessions
 ---@param dir string
 ---@return string
 function M.session_name(dir)
-    return (dir:match("([^/]*)/*$"):gsub("[^%w_-]", "-"):gsub("^%-+", ""):gsub("%-+$", ""))
+    return dir:match("([^/]*)/*$")
 end
 
 ---@param dir string

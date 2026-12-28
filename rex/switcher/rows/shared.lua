@@ -27,6 +27,7 @@ local M = {}
 ---@field directory? string a program's
 ---@field since? number when its state started, for a list by priority
 ---@field text string what a search matches, besides the host
+---@field is_empty? boolean stands in for a host without sessions, so it has no session, window or panes
 
 -- the row's quoted place and its host, for a message about it
 ---@param row switcher.Row

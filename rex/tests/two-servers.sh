@@ -565,6 +565,67 @@ assert_failure "and not here" grep -qw acme <<<"$(names here)"
 close_picker
 api there session.destroy "{\"session_id\":\"$(session_id there acme)\"}" >/dev/null
 
+api there session.create '{"label":"lone","initial_windows":[{"layout":{"block":{"flavor":"com.superlogical.terminal.shell","options":{"initial_input":"nvim --clean\r"}}}}]}' >/dev/null
+open_switcher nvim
+start_hub
+comes_up "  there"
+key shift+g
+key x
+assert_success "x on a program in a session's only pane asks about the session" shows "close its session?"
+key y
+lone_gone() { ! grep -qw lone <<<"$(names there)"; }
+assert_success "and ends it" wait_for 3 lone_gone
+close_picker
+for name in $(names there); do
+    [[ "$name" == gamma ]] || api there session.destroy "{\"session_id\":\"$(session_id there "$name")\"}" >/dev/null
+done
+open_switcher sessions
+start_hub
+comes_up gamma
+sleep 1
+key shift+g
+key x
+key y
+none_there() { [[ -z "$(names there)" ]]; }
+assert_success "a host's last session can be killed" wait_for 3 none_there
+assert_success "which leaves a row for the host" comes_up "no sessions"
+before=$(names here)
+key shift+g
+for unused in r x "[" t; do key "$unused"; done
+key f1
+assert_success "which the keys for a session skip" shows "no sessions"
+assert_failure "without a question" shows "esc cancel"
+key enter
+key f1
+assert_success "enter names a new one there" shows "New session on there"
+key esc
+key n
+typed gamma
+key enter
+gamma_there() { grep -qw gamma <<<"$(names there)"; }
+assert_success "and n makes it" wait_for 3 gamma_there
+assert_equals "but none here" "$before" "$(names here)"
+comes_up gamma
+assert_failure "the row goes once there's one" shows "no sessions"
+close_picker
+api there session.destroy "{\"session_id\":\"$(session_id there gamma)\"}" >/dev/null
+open_switcher sessions
+start_hub
+comes_up "no sessions"
+key shift+g
+key shift+n
+sleep 1
+key f1
+assert_success "N lists its project dirs" shows "/code/acme"
+key /
+typed acme
+key enter
+assert_success "and starts there" wait_for 3 starts_in there acme /code/acme
+close_picker
+api there session.destroy "{\"session_id\":\"$(session_id there acme)\"}" >/dev/null
+new_session there gamma
+new_session there delta
+
 # no hub, so only the rows remembered from the last time
 open_switcher sessions
 sleep 0.3
@@ -711,8 +772,8 @@ sleep 0.7
 key /
 typed site
 key enter
-site_here() { grep -qw site-nvim <<<"$(names here)"; }
-assert_success "N names a session as the launcher does" wait_for 3 site_here
+site_here() { grep -qw 'site\.nvim' <<<"$(names here)"; }
+assert_success "N gives a session its dir's name, dot and all" wait_for 3 site_here
 over dot-dev
 open_with open_launcher
 comes_up btop
@@ -727,7 +788,18 @@ assert_equals "and the last picked first" "site.nvim" "$(basename "$(selected)")
 key enter
 assert_success "and finds the session N made" comes_up "Already running"
 close_picker
-api here session.destroy "{\"session_id\":\"$(session_id here site-nvim)\"}" >/dev/null
+api here session.destroy "{\"session_id\":\"$(session_id here site.nvim)\"}" >/dev/null
+open_with open_launcher
+comes_up btop
+key /
+typed "neovim project"
+key enter
+comes_up "code/site.nvim"
+key g
+key enter
+assert_success "and names one the same way" wait_for 5 site_here
+close_picker
+api here session.destroy "{\"session_id\":\"$(session_id here site.nvim)\"}" >/dev/null
 open_with kill_session
 key j
 assert_success "the kill key asks" shows "Kill session 'dot-dev'?"
@@ -781,6 +853,19 @@ there=$(session_id there gamma)
 resize there "$there" "$(view there "$there" | jq -r '.windows[0].layers[0].blocks[0].block_id')" 101 31
 assert_equals "visits are recorded on both servers" "$session $there" \
     "$(cut -f2 "$T/here/cache/rex/nav/history" 2>/dev/null | tail -2 | paste -sd' ' -)"
+
+section "the last session"
+
+over alpha
+for name in $(names here); do
+    [[ "$name" == alpha ]] || api here session.destroy "{\"session_id\":\"$(session_id here "$name")\"}" >/dev/null
+done
+open_with kill_session
+key j
+assert_success "the kill key asks about it too" shows "Kill session 'alpha'?"
+key y
+none_here() { [[ -z "$(names here)" ]]; }
+assert_success "and kills it" wait_for 3 none_here
 
 section "logs"
 

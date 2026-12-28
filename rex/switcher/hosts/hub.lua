@@ -128,7 +128,7 @@ end
 ---@return table report
 local function list(want)
     if app and not app_there() then
-        return { revision = want.revision, rows = {}, sessions = {} }
+        return { revision = want.revision, rows = {} }
     end
     local sessions = {}
     for _, found in ipairs(servers.sessions(remote)) do

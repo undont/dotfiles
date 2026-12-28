@@ -273,7 +273,7 @@ handle_parameterised() {
 
     # derive expected session name (parameterised launchers use the directory basename)
     local expected_session
-    expected_session="$(sanitise_session_name "$(basename "$dir")")"
+    expected_session="$(folder_session_name "${dir%/}")"
     if [[ -n "$expected_session" ]] && launcher_session_exists "$expected_session"; then
         handle_session_collision "$expected_session" "$dir"
     fi

@@ -235,6 +235,10 @@ mkdir -p "$WORK/My Project.v2"
 r=$(launcher_resolve "$f" "$WORK/My Project.v2")
 assert_equals "a directory launcher roots at its argument" "$WORK/My Project.v2" "$(q "$r" .root)"
 assert_equals "its session is the sanitised directory name" "My-Project-v2" "$(q "$r" .session)"
+launcher_backend() { echo rex; }
+assert_equals "in rex the session has the directory's own name" "My Project.v2" \
+    "$(launcher_resolve "$f" "$WORK/My Project.v2" | jq -r .session)"
+unset -f launcher_backend
 assert_failure "a directory launcher needs its argument" launcher_resolve "$f"
 
 section "launcher_write"

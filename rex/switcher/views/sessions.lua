@@ -102,7 +102,11 @@ return {
     starts_on = "session",
     list = rows.list,
     columns = { { max_width = 40 }, {} },
+    new = new,
     cells = function(row)
+        if row.is_empty then
+            return { frames.DIM("no sessions"), "" }
+        end
         local position = #row.windows == 1 and "1 tab" or string.format("tab %d/%d", row.tab, #row.windows)
         return { row.place, frames.DIM(position) }
     end,
