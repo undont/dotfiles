@@ -46,7 +46,7 @@
   },
   "go-style print": {
     "prefix": "fp",
-    "body": "std::cout << \"$1\" << '\\n';",
+    "body": "std::cout << \"$1\" << std::endl;",
     "description": "cout line"
   },
   "go-style printf": {
