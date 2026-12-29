@@ -11,11 +11,7 @@
   },
   "go-style struct": {
     "prefix": "tys",
-    "body": [
-      "typedef struct ${1:Name} {",
-      "\t$0",
-      "} $1;"
-    ],
+    "body": ["typedef struct ${1:Name} {", "\t$0", "} $1;"],
     "description": "typedef struct"
   },
   "go-style func type": {
@@ -30,11 +26,7 @@
   },
   "go-style error return": {
     "prefix": "ir",
-    "body": [
-      "if (${1:status} < 0) {",
-      "\treturn ${2:-1};",
-      "}"
-    ],
+    "body": ["if (${1:status} < 0) {", "\treturn ${2:-1};", "}"],
     "description": "early error return"
   },
   "go-style make": {
@@ -73,13 +65,7 @@
   },
   "go-style ife": {
     "prefix": "ife",
-    "body": [
-      "if (${1:condition}) {",
-      "\t$2",
-      "} else {",
-      "\t$0",
-      "}"
-    ],
+    "body": ["if (${1:condition}) {", "\t$2", "} else {", "\t$0", "}"],
     "description": "if else"
   },
   "go-style main": {
