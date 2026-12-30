@@ -601,15 +601,26 @@ local function draw_more(frame, arrow, rows)
     frame:print(1, 1, DIM(rows > 0 and string.format("%s %d more", arrow, rows) or arrow .. " more"))
 end
 
--- a title cut to leave room for the place after it
----@param title string
----@param place string
+-- each title padded or cut so the places after them line up
+---@param titles string[]
+---@param places string[]
 ---@param width integer
----@return rex.Text[]
-local function title_and_place(title, place, width)
-    place = rex.text.truncate(place, math.floor(width / 2), "…")
-    local room = math.max(1, width - rex.text.width(place) - 1)
-    return { rex.text.truncate(title, room, "…"), " ", DIM(place) }
+---@return rex.Text[][]
+local function titles_and_places(titles, places, width)
+    local widest_title, widest_place = 0, 0
+    for i, title in ipairs(titles) do
+        widest_title = math.max(widest_title, rex.text.width(title))
+        widest_place = math.max(widest_place, rex.text.width(places[i]))
+    end
+    local place_width = math.min(widest_place, math.floor(width / 2))
+    local title_width = math.min(widest_title, math.max(1, width - place_width - 2))
+    local cells = {}
+    for i, title in ipairs(titles) do
+        title = rex.text.truncate(title, title_width, "…")
+        local gap = string.rep(" ", title_width - rex.text.width(title) + 2)
+        cells[i] = { title, gap, DIM(rex.text.truncate(places[i], place_width, "…")) }
+    end
+    return cells
 end
 
 -- a view with status: icon, title, status as wide as the widest, and the current pane's mark
@@ -637,14 +648,18 @@ local function status_columns(self, width)
     if view.icon then
         table.insert(columns, 2, { width = 2 })
     end
+    local titles, places = {}, {}
+    for i, row in ipairs(cache.shown) do
+        titles[i] = view.title(row)
+        places[i] = grouping.place(row, self.options.host)
+    end
+    if by_priority then
+        titles = titles_and_places(titles, places, title_width)
+    end
     local cells = {}
     for i, row in ipairs(cache.shown) do
-        local title = view.title(row)
-        if by_priority then
-            title = title_and_place(title, grouping.place(row, self.options.host), title_width)
-        end
         local current = row.block == self.options.block and "✓" or ""
-        cells[i] = { title, statuses[i], current }
+        cells[i] = { titles[i], statuses[i], current }
         if view.icon then
             table.insert(cells[i], 1, view.icon(row, self))
         end

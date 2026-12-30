@@ -717,7 +717,7 @@ start_hub
 assert_success "another host's are under its name" comes_up "  there"
 assert_success "and counted with this one's" shows " 2 running"
 key s
-assert_success "by priority they're mixed, and name the host" shows "sleep 96 gamma · there"
+assert_success "by priority they're mixed, and name the host" shows "sleep 96  gamma · there"
 assert_failure "with no header for it" shows "  there"
 key s
 close_picker
