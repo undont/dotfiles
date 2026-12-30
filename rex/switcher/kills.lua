@@ -22,15 +22,6 @@ local M = {}
 ---@param self table
 ---@param row kills.Row
 ---@param title string
----@return boolean? nil when its host hasn't said yet, with a notice open
-local function has_other_session(self, row, title)
-    local sessions = remotes.sessions(self, row.host, title)
-    return sessions and #sessions > 1
-end
-
----@param self table
----@param row kills.Row
----@param title string
 ---@param call remotes.Call
 ---@param ends_this boolean whether this block goes with what it was opened over
 local function perform(self, row, title, call, ends_this)
@@ -45,22 +36,61 @@ end
 ---@param title string
 local function destroy(self, row, title)
     local ends_this = not row.host and row.session == self.options.session
-    if ends_this then
-        focus.select(self.options.client, recent.other_session(row.session))
+    local other = ends_this and recent.other_session(row.session)
+    if other then
+        focus.select(self.options.client, other)
     end
     perform(self, row, title, { method = "session.destroy", args = { session_id = row.session } }, ends_this)
+end
+
+---@param self table
+---@param row kills.Row
+---@param title string
+local function close_tab(self, row, title)
+    if row.siblings == 0 then
+        destroy(self, row, title)
+        return
+    end
+    local args = { session_id = row.session, window_id = row.window }
+    local ends_this = not row.host and row.window == self.options.window
+    perform(self, row, title, { method = "session.close_window", args = args }, ends_this)
+end
+
+---@param row switcher.Row a pane's
+---@return boolean
+local function is_only_pane(row)
+    return #server.tiled_blocks(row.view) < 2
+end
+
+-- what closing a pane ends
+---@param row switcher.Row
+---@return "pane"|"tab"|"session"
+function M.ends(row)
+    if not is_only_pane(row) then
+        return "pane"
+    end
+    return row.siblings > 0 and "tab" or "session"
+end
+
+-- closes a pane without asking, with whatever it was the last of
+---@param self table
+---@param row switcher.Row
+---@param title string
+function M.close_pane(self, row, title)
+    if is_only_pane(row) then
+        close_tab(self, row, title)
+        return
+    end
+    local args = { session_id = row.session, block_id = row.block }
+    perform(self, row, title, { method = "block.close", args = args }, false)
 end
 
 ---@param self table
 ---@param row kills.Row a session's
 function M.session(self, row)
     local title = "Kill session"
-    local has_other = has_other_session(self, row, title)
-    if has_other == nil then
-        return
-    end
-    if not has_other then
-        prompt.notice(self, title, "Can't kill " .. shared.where(row) .. ": it's the only session there.")
+    -- a remembered row waits for its host
+    if not remotes.sessions(self, row.host, title) then
         return
     end
     prompt.confirm(self, "Kill session " .. shared.where(row) .. "?", function()
@@ -72,37 +102,24 @@ end
 ---@param row kills.Row a tab's
 function M.tab(self, row)
     local title = "Kill tab"
-    if row.siblings > 0 then
-        prompt.confirm(self, "Kill tab '" .. row.label .. "'?", function()
-            local args = { session_id = row.session, window_id = row.window }
-            local ends_this = not row.host and row.window == self.options.window
-            perform(self, row, title, { method = "session.close_window", args = args }, ends_this)
-        end)
+    if not remotes.sessions(self, row.host, title) then
         return
     end
-    local has_other = has_other_session(self, row, title)
-    if has_other == nil then
-        return
-    end
-    if has_other then
-        prompt.confirm(self, "Kill tab '" .. row.label .. "' and its session?", function()
-            destroy(self, row, title)
-        end)
-    else
-        prompt.notice(self, title, "Can't kill '" .. row.label .. "': it's the only tab of the only session there.")
-    end
+    local with_session = row.siblings == 0 and " and its session" or ""
+    prompt.confirm(self, "Kill tab '" .. row.label .. "'" .. with_session .. "?", function()
+        close_tab(self, row, title)
+    end)
 end
 
 ---@param self table
 ---@param row switcher.Row a pane's
 function M.pane(self, row)
-    if #server.tiled_blocks(row.view) < 2 then
+    if is_only_pane(row) then
         M.tab(self, row)
         return
     end
     prompt.confirm(self, "Kill pane '" .. row.label .. "'?", function()
-        local args = { session_id = row.session, block_id = row.block }
-        perform(self, row, "Kill pane", { method = "block.close", args = args }, false)
+        M.close_pane(self, row, "Kill pane")
     end)
 end
 

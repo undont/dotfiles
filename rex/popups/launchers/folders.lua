@@ -1,6 +1,7 @@
 -- the folders a launcher can start in, and a typed or new one
 
 local data = require("popups.launchers.data")
+local dirs = require("switcher.projects.dirs")
 local frames = require("switcher.ui.frames")
 local picklist = require("popups.picklist")
 local prompt = require("switcher.ui.prompt")
@@ -106,20 +107,26 @@ function M.show(self, launcher)
         needs_no_row = { enter = true, n = true },
     })
     screens.after_message(self, "Loading…", function()
-        local output, err = data.query({}, "folders")
+        local output, err = data.query({}, "roots")
         if not output then
             prompt.notice(self, "Folders", err)
             return
         end
-        local found = rex.json.decode(output)
-        roots = found.roots
-        local items = {}
-        for _, folder in ipairs(found.folders) do
-            table.insert(items, { text = folder, name = folder:match("[^/]*$") })
+        roots = rex.json.decode(output)
+        local reply, failed = rex.call("client.action", {
+            action = "switcher_list_project_dirs",
+            args = { extra = self.options.extra_dirs },
+        })
+        if not reply then
+            prompt.notice(self, "Folders", tostring(failed))
+            return
+        end
+        local home, items = reply.result.home, {}
+        for i, dir in ipairs(reply.result.dirs or {}) do
+            items[i] = { text = dirs.short(dir, home), name = dir:match("[^/]*$") }
         end
         if #items == 0 then
-            local dirs = found.project_dirs ~= "" and found.project_dirs or "not set"
-            table.insert(heading, { screens.WARNING("No project folders found. PROJECT_DIRS: " .. dirs) })
+            table.insert(heading, { screens.WARNING("No project folders found. PROJECT_DIRS sets where to look.") })
         end
         picklist.set(self, items)
     end)

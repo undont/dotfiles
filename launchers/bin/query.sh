@@ -5,7 +5,7 @@ set -euo pipefail
 # usage:
 #   query.sh list               [{name, source, session, instance, description,
 #                               path, problem}], the last two on user ones
-#   query.sh folders            {folders, roots: [{name, path}], project_dirs}
+#   query.sh roots              [{name, path}]
 #   query.sh new NAME DIR       (these two print the new file's path)
 #   query.sh copy NAME NEW_NAME
 #   query.sh launch NAME [DIR]  (SESSION_NAME picks an instance name)
@@ -80,14 +80,10 @@ copy() {
 }
 
 # shellcheck disable=SC2016 # jq source
-folders() {
+roots() {
     import_shell_env
-    list_project_dirs | jq -cRn --arg dev "${DEV_ROOT:-}" --arg projects "${PROJECTS_ROOT:-}" \
-        --arg dirs "${PROJECT_DIRS:-}" '{
-            folders: [inputs],
-            roots: [{name: "DEV_ROOT", path: $dev}, {name: "PROJECTS_ROOT", path: $projects}],
-            project_dirs: $dirs
-        }'
+    jq -cn --arg dev "${DEV_ROOT:-}" --arg projects "${PROJECTS_ROOT:-}" \
+        '[{name: "DEV_ROOT", path: $dev}, {name: "PROJECTS_ROOT", path: $projects}]'
 }
 
 # shellcheck disable=SC2016 # jq source
@@ -150,13 +146,13 @@ case "${1:-}" in
         "$1" "${2:?name required}" "${3:-}"
         ;;
     list) list ;;
-    folders) folders ;;
+    roots) roots ;;
     launch)
         record_launch "${2:?launcher name required}"
         exec "$SCRIPT_DIR/launch.sh" "${@:2}"
         ;;
     *)
-        error "usage: query.sh list | folders | launch NAME [DIR] | new NAME DIR | copy NAME NEW_NAME | capture SESSION | check NAME | save NAME"
+        error "usage: query.sh list | roots | launch NAME [DIR] | new NAME DIR | copy NAME NEW_NAME | capture SESSION | check NAME | save NAME"
         exit 2
         ;;
 esac

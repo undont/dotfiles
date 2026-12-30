@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.182] - 2026-12-30
+
+### Added
+
+- The rex switcher's sessions view has a row for a connected host with no sessions, to start new sessions there. `rex/switcher/block.lua`, `rex/switcher/hosts/remotes.lua`, `rex/switcher/views/sessions.lua`
+- The rex launcher lists `project_dirs` from `local.lua`, and the last picked folders first. `rex/popups/launchers/folders.lua`, `rex/switcher/projects/extra.lua`
+- Launchers saved from rex reopen the file nvim is showing. `launchers/bin/capture.sh`, `launchers/bin/save.sh`
+
+### Changed
+
+- The rex switcher can kill a host's last session. `rex/switcher/kills.lua`
+- Killing a program in the rex switcher also closes the tab or session it's the last of. `rex/switcher/programs.lua`, `rex/switcher/kills.lua`
+- Sessions the rex launcher starts in a folder have the folder's own name. `launchers/lib/data.sh`, `rex/switcher/projects/dirs.lua`
+- Session and host names line up in the rex switcher's by-priority lists. `rex/switcher/block.lua`
+- The cpp `fp` snippet ends with `std::endl` instead of `'\n'`. `nvim/snippets/cpp.json`
+
 ## [0.2.181] - 2026-12-27
 
 ### Added

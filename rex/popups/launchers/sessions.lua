@@ -1,6 +1,7 @@
 -- starting a launcher's session, or going to one that's running
 
 local data = require("popups.launchers.data")
+local dirs = require("switcher.projects.dirs")
 local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
 local picklist = require("popups.picklist")
@@ -110,19 +111,13 @@ function M.show(self, launcher, base, folder)
     picklist.set(self, sessions)
 end
 
--- the session launch.sh names after a folder (sanitise_session_name)
----@param folder string
----@return string
-local function session_name(folder)
-    return (folder:match("([^/]*)/*$"):gsub("[^%w_-]", "-"):gsub("%-+$", ""))
-end
-
 -- shows the folder's session when one is running
 ---@param self table
 ---@param launcher launchers.Launcher
 ---@param folder string one that exists
 function M.open_folder(self, launcher, folder)
-    local base = session_name(folder)
+    dirs.record(folder)
+    local base = dirs.session_name(folder)
     if has(M.running(base), base) then
         M.show(self, launcher, base, folder)
     else

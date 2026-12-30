@@ -45,13 +45,21 @@ cap_worktrees_dir="" # parent of its linked worktrees, empty without any
 cap_worktree_prefix=""
 declare -a save_notes=()
 
-# drop the args that resume one specific agent conversation. a flag without an
-# id after it is kept: a bare `claude -r` opens the resume picker
+# drop the args that resume one specific agent conversation, or the session file
+# rex restored nvim from. a flag without an id after it is kept: a bare
+# `claude -r` opens the resume picker
 strip_resume_args() {
     local cmd="$1" prog i w
     prog="${cmd%% *}"
     case "${prog##*/}" in
         claude | codex | opencode | pi) ;;
+        nvim)
+            if [[ "$cmd " =~ \ -S\ ([^\ ]*/)?rex-sessions/[0-9]+\.vim\  ]]; then
+                cmd="${cmd/"${BASH_REMATCH[0]% }"/}"
+            fi
+            printf '%s' "$cmd"
+            return
+            ;;
         *)
             printf '%s' "$cmd"
             return

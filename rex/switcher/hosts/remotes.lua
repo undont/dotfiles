@@ -22,6 +22,7 @@ local SILENT_SECONDS = 8
 ---@class remotes.Remote
 ---@field rows switcher.Row[]
 ---@field heard_at number when its hub last reported
+---@field listed? string the view rows were last read for, nil while the app isn't connected to it
 ---@field sessions? { id: string, text: string }[] nil until its hub first lists them
 ---@field calls remotes.Call[]
 ---@field jump? { session: string, window?: string, block?: string }
@@ -44,6 +45,16 @@ end
 function M.rows(self, host)
     local remote = self.cache.remotes[host]
     return remote and remote.rows or {}
+end
+
+-- whether a host is connected and has nothing to list in a view
+---@param self table
+---@param host string
+---@param view string
+---@return boolean
+function M.is_empty(self, host, view)
+    local remote = self.cache.remotes[host]
+    return remote ~= nil and remote.listed == view and #remote.rows == 0
 end
 
 -- a server's sessions, most recently viewed first on this one. nil and a notice
@@ -75,7 +86,7 @@ function M.drop_silent(self)
     for _, remote in pairs(self.cache.remotes) do
         if rex.time.monotonic() - remote.heard_at > SILENT_SECONDS then
             remote.rows, remote.calls = {}, {}
-            remote.sessions, remote.jump, remote.asked = nil, nil, nil
+            remote.sessions, remote.jump, remote.asked, remote.listed = nil, nil, nil, nil
         end
     end
 end
@@ -219,7 +230,8 @@ function M.receive(self, remote, report, view)
         end
         return "answer"
     elseif report.rows and report.revision == self.cache.revision then
-        remote.rows, remote.sessions = report.rows, report.sessions or {}
+        remote.rows, remote.sessions = report.rows, report.sessions
+        remote.listed = report.sessions and view or nil
         -- a tab reached with [/] is only for this switcher
         if next(self.cache.stepped_tabs) == nil then
             remembered.write(report.host, view, report.rows)

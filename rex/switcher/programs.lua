@@ -1,6 +1,7 @@
 -- opening and killing the panes that run a given program
 
 local constants = require("switcher.constants")
+local kills = require("switcher.kills")
 local prompt = require("switcher.ui.prompt")
 local remotes = require("switcher.hosts.remotes")
 local server = require("switcher.server")
@@ -58,17 +59,17 @@ local function stop(self, row, pid)
     return true
 end
 
--- stop the program, then close its pane. a pid only means something on this
+-- stop the program, then close its pane, with the tab and session it's the last of. a pid only means something on this
 -- machine, so on another host closing the pane is what ends it
 ---@param self table
 ---@param row switcher.Row its label is the program
 function M.kill(self, row)
     local title = "Kill " .. row.label
-    local close = { { method = "block.close", args = { session_id = row.session, block_id = row.block } } }
+    local ends = kills.ends(row)
     if row.host then
-        local message = string.format("Kill %s in %s and close its pane?", row.label, shared.where(row))
+        local message = string.format("Kill %s in %s and close its %s?", row.label, shared.where(row), ends)
         prompt.confirm(self, message, function()
-            remotes.perform(self, row.host, title, close)
+            kills.close_pane(self, row, title)
         end)
         return
     end
@@ -76,10 +77,10 @@ function M.kill(self, row)
     if not fg or not fg.pid then
         return
     end
-    local message = string.format("Kill %s (pid %d) and close its pane?", row.label, fg.pid)
+    local message = string.format("Kill %s (pid %d) and close its %s?", row.label, fg.pid, ends)
     prompt.confirm(self, message, function()
         if stop(self, row, fg.pid) then
-            remotes.perform(self, nil, title, close)
+            kills.close_pane(self, row, title)
         end
     end)
 end

@@ -75,6 +75,8 @@ assert_equals "bare --resume before another flag is not flagged" "" "$(replay_no
 assert_equals "claude --continue is not flagged" "" "$(replay_note "claude --continue")"
 assert_equals "pi --fork <id> is flagged" "resumes a specific session" "$(replay_note "pi --fork abc")"
 assert_equals "claude --session-id <id> is flagged" "resumes a specific session" "$(replay_note "claude --session-id abc")"
+assert_equals "nvim restored by rex is flagged" "resumes a specific session" "$(replay_note "nvim -S ~/.local/state/nvim/rex-sessions/123.vim")"
+assert_equals "nvim -S with another session file is not flagged" "" "$(replay_note "nvim -S Session.vim")"
 assert_equals "nvim is not flagged" "" "$(replay_note "nvim")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -188,6 +190,47 @@ else
 fi
 
 cleanup_test_server
+
+# ═══════════════════════════════════════════════════════════════════════════
+section "The file nvim is showing"
+# ═══════════════════════════════════════════════════════════════════════════
+
+one_file() { opens_one_file "$TEST_DIR/proj" "$@" && echo yes || echo no; }
+touch "$TEST_DIR/proj/left.txt" "$TEST_DIR/proj/right side.txt"
+assert_equals "a bare nvim can be given a file" "yes" "$(one_file)"
+assert_equals "so can one opened on a file" "yes" "$(one_file left.txt)"
+assert_equals "so can one restored by rex" "yes" "$(one_file -S "$HOME/.local/state/nvim/rex-sessions/1.vim")"
+assert_equals "one opened on a directory keeps it" "no" "$(one_file .)"
+assert_equals "one with its own session file keeps it" "no" "$(one_file -S Session.vim)"
+assert_equals "one with other flags keeps them" "no" "$(one_file -d left.txt "right side.txt")"
+
+if command -v nvim >/dev/null 2>&1; then
+    sessions="$TEST_DIR/state/nvim/rex-sessions"
+    # past any real pid, so there's no /proc entry to read
+    big=99999999
+    mkdir -p "$sessions"
+    (
+        cd "$TEST_DIR/proj"
+        nvim --headless -u NONE -i NONE -n -c 'edit left.txt' -c 'rightbelow vsplit right\ side.txt' \
+            -c "mksession $sessions/${big}1.vim" -c 'qa!' </dev/null >/dev/null 2>&1
+        nvim --headless -u NONE -i NONE -n -c "mksession $sessions/${big}2.vim" -c 'qa!' </dev/null >/dev/null 2>&1
+    )
+    # the command line of an nvim with pid $2, started with the arguments in $3
+    nvim_command() {
+        (
+            nvim_args="${3:-}"
+            # shellcheck disable=SC2329  # the arguments of a stub pid
+            ps() { printf 'nvim%s\n' "$nvim_args"; }
+            XDG_STATE_HOME="$TEST_DIR/state" LAUNCHER_BACKEND="$1" \
+                quoted_command "$2" "$TEST_DIR/proj"
+        )
+    }
+    assert_equals "the focused window's file is the argument" "nvim 'right side.txt'" "$(nvim_command rex "${big}1")"
+    assert_equals "it replaces the file nvim was opened on" "nvim 'right side.txt'" "$(nvim_command rex "${big}1" " left.txt")"
+    assert_equals "an nvim showing no file has no argument" "nvim" "$(nvim_command rex "${big}2")"
+    assert_equals "an nvim without a session file is unchanged" "nvim" "$(nvim_command rex "${big}3")"
+    assert_equals "nvim in tmux is unchanged" "nvim" "$(nvim_command tmux "${big}1")"
+fi
 
 # ═══════════════════════════════════════════════════════════════════════════
 section "Rex session capture"

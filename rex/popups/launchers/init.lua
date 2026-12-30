@@ -90,7 +90,14 @@ end
 rex.block_type({
     name = PLUGIN .. ".launchers",
     title = "Launchers",
-    options = { client = "string", session = "string", window = "string", block = "string", colours = "any" },
+    options = {
+        client = "string",
+        session = "string",
+        window = "string",
+        block = "string",
+        colours = "any",
+        extra_dirs = "any",
+    },
     create = function(self)
         self:set_title("Launchers")
         self.cache.colours = self.options.colours

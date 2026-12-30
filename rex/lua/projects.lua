@@ -4,13 +4,12 @@
 
 local constants = require("switcher.constants")
 local dirs = require("switcher.projects.dirs")
+local extra = require("switcher.projects.extra")
 local hosts = require("switcher.hosts")
 local layers = require("switcher.layers")
 
 local M = {
-    -- local.lua's project_dirs, set by init.lua: extra dirs offered as they are,
-    -- `~` allowed. list entries are every host's, a table under a rex label is
-    -- that host's. this machine's label is the app's
+    -- local.lua's project_dirs, set by block-plugins.lua
     extra_dirs = {},
 }
 
@@ -77,17 +76,11 @@ end
 ---@param lister projects.Lister
 ---@return string[], table<string, string>
 local function project_dirs(ctx, host, lister)
-    local extra = {}
-    for _, listed in ipairs({ M.extra_dirs, M.extra_dirs[host or hosts.client_label(ctx.client_id)] or {} }) do
-        for _, dir in ipairs(dirs.expand(listed, lister.home)) do
-            table.insert(extra, dir)
-        end
-    end
     local roots
     if not host then
         roots = os.getenv("PROJECT_DIRS")
     end
-    return dirs.list(lister, roots, extra)
+    return dirs.list(lister, roots, dirs.expand(extra.on(ctx, host, M.extra_dirs), lister.home))
 end
 
 ---@param ctx rex.Context
@@ -105,7 +98,7 @@ end
 ---@param host? string
 ---@param dir string
 local function open(ctx, host, dir)
-    local label = dir:match("([^/]+)$")
+    local label = dirs.session_name(dir)
     for _, session in ipairs(call(ctx, host, "session.list", {}).sessions) do
         if session.label == label then
             hosts.show_session(ctx, host, session.session_id)
@@ -131,10 +124,7 @@ local function new_session(ctx, host)
     -- before the dir in another host's recorded picks
     local prefix = host and host .. ":" or ""
     for _, dir in ipairs(dirs.by_recency(found, prefix)) do
-        local path = dir
-        if dir:sub(1, #lister.home + 1) == lister.home .. "/" then
-            path = "~" .. dir:sub(#lister.home + 1)
-        end
+        local path = dirs.short(dir, lister.home)
         local subtitle = owner[dir] and ("worktree of " .. owner[dir] .. "  " .. path) or path
         table.insert(items, { id = dir, title = dir:match("([^/]+)$"), subtitle = subtitle })
     end

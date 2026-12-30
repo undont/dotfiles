@@ -74,6 +74,24 @@ function M.list(lister, roots, extra)
     return dirs, owner
 end
 
+-- the folder's own name, as launch.sh names it in rex (folder_session_name): the two
+-- have to agree to find each other's sessions
+---@param dir string
+---@return string
+function M.session_name(dir)
+    return dir:match("([^/]*)/*$")
+end
+
+---@param dir string
+---@param home string
+---@return string path starting with ~ when it's in home
+function M.short(dir, home)
+    if dir:sub(1, #home + 1) ~= home .. "/" then
+        return dir
+    end
+    return "~" .. dir:sub(#home + 1)
+end
+
 ---@param key string
 function M.record(key)
     local lines = { key }

@@ -3,6 +3,7 @@
 -- is, so each host needs the plugin
 
 local constants = require("switcher.constants")
+local extra = require("switcher.projects.extra")
 local focus = require("switcher.focus")
 local hosts = require("switcher.hosts")
 local layers = require("switcher.layers")
@@ -103,13 +104,7 @@ end
 local function project_dirs(ctx, home, others, listed)
     local by_host = {}
     for _, host in ipairs({ home, unpack(others) }) do
-        local label = host == constants.THIS_MACHINE and hosts.client_label(ctx.client_id) or host
-        by_host[host] = {}
-        for _, dirs in ipairs({ listed, listed[label] or {} }) do
-            for _, dir in ipairs(dirs) do
-                table.insert(by_host[host], dir)
-            end
-        end
+        by_host[host] = extra.on(ctx, host ~= constants.THIS_MACHINE and host or nil, listed)
     end
     return by_host
 end

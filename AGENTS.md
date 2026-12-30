@@ -129,10 +129,16 @@ The agents view's unread dots come from the Rex Mac app's own preferences
 Only the machine with the app has them, so a switcher on another host sets `wants_seen`
 and the hub reading "this mac" sends them through `sync`.
 
+The sessions view has a row for a connected host with no sessions, so `n` and `N` work
+there: a row with `is_empty` has no session, and a key that needs one skips it.
+
 `N` in the sessions view lists project dirs through actions in the same way
 (`rex/switcher/projects/actions.lua`). `project_dirs` comes from the `local.lua` of the
 machine running the app, for every host; `PROJECT_DIRS` and the recent picks are each
-host's own.
+host's own. Rex's launcher lists its folders through the same action. A project's session
+has its folder's own name in Rex, from `dirs.session_name` and `launch.sh`'s
+`folder_session_name`: keep the two the same, or one folder ends up with two sessions. In
+tmux it has dashes for what tmux doesn't allow.
 
 `rex/lua/fingers.lua` sets up rex-fingers, a third-party plugin that
 `scripts/install/install-rex-fingers.sh` puts in the gitignored `rex/plugins/`, on macOS
