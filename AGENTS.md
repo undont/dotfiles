@@ -10,6 +10,8 @@ make test         # Run all tests
 make lint         # Run all linters (shell, zsh, lua, theme contrast)
 ```
 
+`scripts/install/install-packages.sh` handles native installs outside the Brewfile. Ollama is `full` only on both platforms. Switching to `core` leaves an existing installation in place.
+
 ## Config Ownership Patterns
 
 Three patterns are used for configuration files. Choose based on whether the tool

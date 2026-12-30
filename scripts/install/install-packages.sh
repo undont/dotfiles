@@ -199,7 +199,7 @@ if should_install "core" && is_linux; then
 fi
 
 # ollama: native install in place of the brew formula
-if should_install "core"; then
+if should_install "full"; then
     if brew list ollama &>/dev/null; then
         echo "Removing Homebrew Ollama formula (switching to native install)..."
         brew uninstall ollama || warn "Failed to uninstall brew ollama"
@@ -256,10 +256,13 @@ fi
 # zig and zls: anyzig picks the version per project, in place of the brew formula
 if should_install "core"; then
     "$SCRIPT_DIR/install-anyzig.sh" || warn "anyzig install failed — see output above."
-    # brew zig stays until anyzig answers: install-anyzig.sh exits 0 when it skips
-    if "$HOME/.local/bin/zig" any version &>/dev/null && command_exists brew && brew list zig &>/dev/null; then
-        echo "Removing Homebrew zig (switching to anyzig)..."
-        brew uninstall zig || warn "Failed to uninstall brew zig"
+    # install-anyzig.sh exits 0 on a skipped download. brew zls depends on zig
+    if "$HOME/.local/bin/zig" any version &>/dev/null && "$HOME/.local/bin/zls" any version &>/dev/null; then
+        for formula in zls zig; do
+            brew list "$formula" &>/dev/null || continue
+            echo "Removing Homebrew $formula (switching to any$formula)..."
+            brew uninstall "$formula" || { warn "Failed to uninstall brew $formula"; break; }
+        done
     fi
 fi
 

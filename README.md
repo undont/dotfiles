@@ -38,7 +38,7 @@ cd ~/dotfiles
 | ----------- | ------------------------------------------------- | --------------------------------- |
 | `--minimal` | zsh, tmux                                         | servers, remote machines, SSH     |
 | `--core`    | + nvim, ghostty, AI/CLI tools, launchers          | Linux desktop, cross-platform dev |
-| `--full`    | + Karabiner, Raycast, music-presence              | macOS power user (default)        |
+| `--full`    | + Ollama, macOS apps or keyd (Linux)              | Primary workstation (default)     |
 
 The installer backs up existing configs, installs Homebrew packages filtered by preset, creates symlinks, sets up plugin managers, and runs a health check. Your preset is saved so `dotfiles update` remembers it.
 
@@ -158,7 +158,7 @@ My own tools installed by it (gh-bench as a `gh` extension, the rest from the Br
 
 Homebrew requires explicit trust for non-official taps. The taps these tools come from are trusted during install; to add your own, approve it once with `brew trust --tap <user/repo>`.
 
-The full preset adds macOS-only pieces (Karabiner remapping, Raycast) and Linux picks up keyd as the Karabiner equivalent.
+The full preset adds Ollama on both platforms, plus Karabiner, Raycast and music-presence on macOS or keyd on Linux.
 
 ---
 

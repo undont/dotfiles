@@ -14,7 +14,7 @@ source "$DOTFILES_DIR/scripts/_lib/rollback.sh"
 # preset definitions:
 #   minimal - zsh + tmux only (servers, remote machines)
 #   core    - minimal + nvim + ghostty + AI/CLI tools + session launch scripts (cross-platform dev)
-#   full    - core + karabiner on macOS, keyd on linux
+#   full    - core + ollama, karabiner on macOS, keyd on linux
 
 # prints rollback instructions on failure
 on_error() {
@@ -99,7 +99,7 @@ while [[ $# -gt 0 ]]; do
             echo "Presets (pick one; default --full):"
             echo "  --minimal        Install zsh + tmux only (servers, remote machines)"
             echo "  --core           Install zsh, tmux, nvim, ghostty, CLI/AI tools"
-            echo "  --full           Install everything including macOS apps (default)"
+            echo "  --full           Install everything including Ollama (default)"
             echo ""
             echo "Options:"
             echo "  --skip-backup    Skip backing up existing config files"
@@ -202,9 +202,9 @@ if [[ $UPDATE_MODE -eq 0 ]]; then
             ;;
         full)
             if is_macos; then
-                echo "Components: Everything (core + Karabiner)"
+                echo "Components: Everything (core + Ollama, Karabiner)"
             else
-                echo "Components: Everything (core + keyd keyboard remapping)"
+                echo "Components: Everything (core + Ollama, keyd keyboard remapping)"
             fi
             ;;
     esac
