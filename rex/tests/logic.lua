@@ -126,6 +126,8 @@ same("setup: and no keys", "", keys)
 actions, keys = setup({ views = { { "nvim", key = "ctrl+g" }, { "blocks" } } })
 same("setup: only the listed views, in order", "switch_nvim switch_block", actions)
 same("setup: with their keys", "ctrl+g", keys)
+local _, pin_keys = setup({ views = { { "sessions" } }, pin_prefix = "`>" })
+same("setup: the prefix and a number go to a pin", "`>1 `>2 `>3 `>4 `>5 `>6 `>7 `>8 `>9", pin_keys)
 actions, keys = setup({ views = { { "nvim", key = { "ctrl+g", "cmd+g" } } } })
 same("setup: a view can have several keys", "ctrl+g cmd+g", keys)
 same("setup: and one action for them", "switch_nvim", actions)
@@ -367,3 +369,28 @@ for _, case in ipairs({
 }) do
     same("places: " .. case[1], case[4], grouping.place({ place = "dot-dev:2.1", host = case[2] }, case[3]))
 end
+
+local pins = require("switcher.pins.saved")
+local function pinned(session, host)
+    return { host = host or "this mac", session = session, label = "name-" .. session }
+end
+---@param by_slot pins.Pins
+---@return string
+local function slots(by_slot)
+    local out = {}
+    for slot = 1, pins.SLOTS do
+        local pin = by_slot[tostring(slot)]
+        table.insert(out, pin and slot .. "=" .. pin.host .. ":" .. pin.session or nil)
+    end
+    return table.concat(out, " ")
+end
+local one = pins.toggle({}, "1", pinned("a"))
+same("pins: a session goes in its slot", "1=this mac:a", slots(one))
+same("pins: its own number unpins it", "", slots(pins.toggle(one, "1", pinned("a"))))
+same("pins: another number moves it", "2=this mac:a", slots(pins.toggle(one, "2", pinned("a"))))
+same("pins: a taken slot goes to the new one", "1=this mac:b", slots(pins.toggle(one, "1", pinned("b"))))
+same("pins: hosts are apart", "1=this mac:a 2=pi:a", slots(pins.toggle(one, "2", pinned("a", "pi"))))
+local listed = { { session_id = "new", label = "name-a" }, { session_id = "a", label = "renamed" } }
+same("pins: a session is found by id first", "a", pins.find(listed, pinned("a")).session_id)
+same("pins: then by name", "new", pins.find({ listed[1] }, pinned("a")).session_id)
+check("pins: a closed one isn't found", pins.find({}, pinned("a")) == nil)

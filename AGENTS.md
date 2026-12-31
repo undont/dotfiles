@@ -134,6 +134,12 @@ and the hub reading "this mac" sends them through `sync`.
 The sessions view has a row for a connected host with no sessions, so `n` and `N` work
 there: a row with `is_empty` has no session, and a key that needs one skips it.
 
+A number in the sessions view pins the selected session, and `` ` `` with it goes there.
+Pins are kept on the machine running the app (`~/.local/state/rex/switcher-pins.json`), so
+a key goes to the same session from any host. A switcher gets them as a block option and
+saves them with an action sent there (`rex/switcher/pins/actions.lua`). A pin finds its
+session by id, then by name, and holds the host's Rex label.
+
 `N` in the sessions view lists project dirs through actions in the same way
 (`rex/switcher/projects/actions.lua`). `project_dirs` comes from the `local.lua` of the
 machine running the app, for every host; `PROJECT_DIRS` and the recent picks are each
