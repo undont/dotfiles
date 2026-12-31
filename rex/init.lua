@@ -37,6 +37,6 @@ if plugins then
 end
 
 -- every terminal's font size, not only the focused one's
-rex.bind("cmd+=", "client.setting.terminal.typography.size", { increase = 1 })
-rex.bind("cmd+-", "client.setting.terminal.typography.size", { decrease = 1 })
+rex.bind("cmd+=", "client.setting.terminal.typography.size", { increase = 2 })
+rex.bind("cmd+-", "client.setting.terminal.typography.size", { decrease = 2 })
 rex.bind("cmd+0", "client.setting.terminal.typography.size", { value = overrides.font_size or 17 })
