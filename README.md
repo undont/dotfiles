@@ -38,7 +38,7 @@ cd ~/dotfiles
 | ----------- | ------------------------------------------------- | --------------------------------- |
 | `--minimal` | zsh, tmux                                         | servers, remote machines, SSH     |
 | `--core`    | + nvim, ghostty, AI/CLI tools, launchers          | Linux desktop, cross-platform dev |
-| `--full`    | + Karabiner, Raycast, music-presence              | macOS power user (default)        |
+| `--full`    | + Ollama, macOS apps or keyd (Linux)              | Primary workstation (default)     |
 
 The installer backs up existing configs, installs Homebrew packages filtered by preset, creates symlinks, sets up plugin managers, and runs a health check. Your preset is saved so `dotfiles update` remembers it.
 
@@ -82,7 +82,7 @@ Modular config based on kickstart.nvim with lazy.nvim, Treesitter, and Mason-man
 
 - **Session save and restore** with resurrect + continuum, extended to split the combined save into per-session backups, so one session can be restored without bringing back everything else
 - **Rex program resume**: after a rex server restart, Claude Code, OpenCode, pi and nvim come back in their panes, each on the session it had open
-- **Rex pickers**: one switcher for sessions, blocks, agents, nvim and processes on every connected host, with a live preview, plus lists for launchers, themes, and URLs and paths from scrollback. Drawn by Rex's own plugins, without fzf. These, the kill prompts, back/forward and project sessions need Rex server 1.1.0, which is still in preview (1.1.0-preview.3 or later); on stable Rex the rest of the config loads without them
+- **Rex pickers**: one switcher for sessions, blocks, agents, nvim and processes on every connected host, with a live preview and sessions pinned to `` ` `` `1` to `9`, plus lists for launchers, themes, and URLs and paths from scrollback. Drawn by Rex's own plugins, without fzf. These, the kill prompts, back/forward and project sessions need Rex server 1.1.0, which is still in preview (1.1.0-preview.3 or later); on stable Rex the rest of the config loads without them
 - **Rex hints** (macOS): `` ` `` then `Space` puts letters on the URLs, paths and hashes in a pane, to copy or open them with [rex-fingers](https://github.com/xeind/rex-fingers)
 - **fzf pickers everywhere**: sessions, windows, running nvim instances, AI agent instances, themes, and URLs from scrollback
 - **Multi-agent alerts** show coloured indicators when Claude, OpenCode, Codex or pi need attention, clearing when you switch to the session. The Claude and OpenCode switchers also show live per-instance state and how long it has been waiting. See [docs/AGENT-HOOKS.md](docs/AGENT-HOOKS.md)
@@ -158,7 +158,7 @@ My own tools installed by it (gh-bench as a `gh` extension, the rest from the Br
 
 Homebrew requires explicit trust for non-official taps. The taps these tools come from are trusted during install; to add your own, approve it once with `brew trust --tap <user/repo>`.
 
-The full preset adds macOS-only pieces (Karabiner remapping, Raycast) and Linux picks up keyd as the Karabiner equivalent.
+The full preset adds Ollama on both platforms, plus Karabiner, Raycast and music-presence on macOS or keyd on Linux.
 
 ---
 

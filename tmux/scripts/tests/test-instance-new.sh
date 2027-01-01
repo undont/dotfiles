@@ -48,11 +48,11 @@ test_tmux kill-session -t "$SEM_SESSION" 2>/dev/null || true
 section "new.sh with a window named after its session"
 
 # new.sh resolves the current session via display-message, so leave exactly one
-# session on the test server for it to find
-test_tmux kill-session -t test-bootstrap 2>/dev/null || true
-
+# session on the test server for it to find. killing the last one first would
+# exit the server and drop its default-command
 NEW_SESSION="test-newwin-$$"
 test_tmux new-session -d -s "$NEW_SESSION" -n "$NEW_SESSION" -c /tmp
+test_tmux kill-session -t test-bootstrap 2>/dev/null || true
 sleep 0.2
 
 # switch-client fails on a headless server, so ignore the exit status and

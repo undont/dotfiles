@@ -5,16 +5,19 @@ local M = {}
 --- idempotent
 function M.remove_shadowed()
   local parser_dir = vim.fn.stdpath 'data' .. '/site/parser'
+  local query_dir = vim.fn.stdpath 'data' .. '/site/queries'
   local plugin_dir = vim.fn.stdpath 'data' .. '/lazy/nvim-treesitter'
 
   -- nvim-treesitter copies of parsers bundled with nvim are removed, so nvim's
-  -- own are used
+  -- own are used. its queries go too: they only match its own parsers
   local nvim_bundled = { 'lua', 'vim', 'vimdoc', 'query', 'markdown', 'markdown_inline' }
   for _, lang in ipairs(nvim_bundled) do
     local so = parser_dir .. '/' .. lang .. '.so'
     if vim.uv.fs_stat(so) then
       os.remove(so)
     end
+    -- a symlink into the plugin: delete() removes the link, not its target
+    vim.fn.delete(query_dir .. '/' .. lang, 'rf')
   end
 
   -- the plugin dir is a legacy parser location (main installs to site).

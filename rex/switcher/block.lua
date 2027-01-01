@@ -679,7 +679,7 @@ local function list_columns(self, width)
     end
     local cells = {}
     for i, row in ipairs(cache.shown) do
-        cells[i] = view.cells(row)
+        cells[i] = view.cells(row, self)
     end
     return { { width = 1 }, unpack(view.columns) }, cells
 end
@@ -931,6 +931,7 @@ rex.block_type({
         view = "string",
         views = "any",
         colours = "any?",
+        pins = "any?",
         host = "string?",
         hosts = "any?",
         project_dirs = "any?",
@@ -945,6 +946,7 @@ rex.block_type({
         -- by view index, the row and pane ids it was left on
         self.cache.left_on = {}
         self.cache.remotes = {}
+        self.cache.pins = self.options.pins or {}
         local colours = self.options.colours or {}
         self.cache.colours = {
             highlight = colours.highlight or HIGHLIGHT,
@@ -976,6 +978,16 @@ rex.block_type({
             description = "Shows a view, or closes the switcher when it's already on it.",
             args = { view = "string" },
             run = show_or_close,
+        },
+        close = {
+            description = "Closes the switcher.",
+            args = {},
+            run = function(self)
+                self:after(0, function()
+                    focus.back(self)
+                end)
+                return {}
+            end,
         },
         sync = {
             description = "Takes what hosts/hub.lua read on another host, and returns what to read or do there next.",

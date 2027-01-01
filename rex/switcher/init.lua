@@ -7,6 +7,7 @@ local extra = require("switcher.projects.extra")
 local focus = require("switcher.focus")
 local hosts = require("switcher.hosts")
 local layers = require("switcher.layers")
+local saved_pins = require("switcher.pins.saved")
 local server = require("switcher.server")
 
 local M = {}
@@ -35,6 +36,7 @@ local VIEWS = {
 ---@class switcher.Config
 ---@field views? switcher.ViewConfig[] the ones to have, in order; all of them, without keys, when nil
 ---@field colours? fun(): switcher.Colours called each time the switcher opens
+---@field pin_prefix? string the keys before the number that goes to a pinned session, such as "`>"
 ---@field project_dirs? table extra dirs N offers, `~` allowed: list entries on every host, a table under a rex label on that one
 
 ---@class switcher.EnabledView
@@ -122,6 +124,7 @@ local function open(ctx, window, view, names, config)
         host = home,
         hosts = others,
         colours = config.colours and config.colours(),
+        pins = saved_pins.read(),
         project_dirs = config.project_dirs and project_dirs(ctx, home, others, config.project_dirs),
     })
     if layer then
@@ -176,6 +179,10 @@ function M.setup(config)
             require("switcher.processes.actions")
         elseif view.name == "sessions" then
             require("switcher.projects.actions")
+            local pins = require("switcher.pins.actions")
+            if config.pin_prefix then
+                pins.bind(config.pin_prefix)
+            end
         end
     end
     rex.plugin({ name = constants.PLUGIN, module = "switcher.block" })

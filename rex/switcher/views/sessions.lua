@@ -6,6 +6,7 @@ local focus = require("switcher.focus")
 local frames = require("switcher.ui.frames")
 local kills = require("switcher.kills")
 local logo = require("switcher.ui.logo")
+local pins = require("switcher.pins.saved")
 local prompt = require("switcher.ui.prompt")
 local remotes = require("switcher.hosts.remotes")
 local rows = require("switcher.rows.sessions")
@@ -96,19 +97,42 @@ local function rename(self, row)
     end)
 end
 
-return {
+---@param self table
+---@param row switcher.Row
+---@return string
+local function host_of(self, row)
+    return row.host or self.options.host or constants.THIS_MACHINE
+end
+
+---@param slot string
+---@return fun(self: table, row: switcher.Row)
+local function pin(slot)
+    return function(self, row)
+        local pinned = { host = host_of(self, row), session = row.session, label = row.label }
+        local changed = pins.toggle(self.cache.pins, slot, pinned)
+        local home = self.options.host or constants.THIS_MACHINE
+        local app = home ~= constants.THIS_MACHINE and constants.THIS_MACHINE or nil
+        local call = { method = "client.action", args = { action = "switcher_save_pins", args = { pins = changed } } }
+        if remotes.perform(self, app, "Pin session", { call }) then
+            self.cache.pins = changed
+        end
+    end
+end
+
+local view = {
     art = logo.rex,
     name = "sessions",
     starts_on = "session",
     list = rows.list,
-    columns = { { max_width = 40 }, {} },
+    columns = { { width = 1 }, { max_width = 40 }, {} },
     new = new,
-    cells = function(row)
+    cells = function(row, self)
         if row.is_empty then
-            return { frames.DIM("no sessions"), "" }
+            return { "", frames.DIM("no sessions"), "" }
         end
         local position = #row.windows == 1 and "1 tab" or string.format("tab %d/%d", row.tab, #row.windows)
-        return { row.place, frames.DIM(position) }
+        local slot = pins.slot_of(self.cache.pins, host_of(self, row), row.session)
+        return { frames.ACCENT(slot or ""), row.place, frames.DIM(position) }
     end,
     keys = {
         { key = "[", hint = "[/]", label = "tab", needs_row = true, run = step_tab(-1) },
@@ -119,3 +143,16 @@ return {
         { key = "x", label = "kill", needs_row = true, run = kills.session },
     },
 }
+
+for slot = 1, pins.SLOTS do
+    local first = slot == 1
+    table.insert(view.keys, {
+        key = tostring(slot),
+        hint = first and "1-" .. pins.SLOTS or nil,
+        label = first and "pin" or nil,
+        needs_row = true,
+        run = pin(tostring(slot)),
+    })
+end
+
+return view

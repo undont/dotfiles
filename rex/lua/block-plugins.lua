@@ -24,6 +24,7 @@ function M.setup(overrides)
             { "nvim", key = "`>n" },
             { "processes", key = "`>shift+p" },
         },
+        pin_prefix = "`>",
         colours = require("theme").read,
         project_dirs = overrides.project_dirs,
     })

@@ -66,7 +66,7 @@ The installer supports three presets to customise what gets installed:
 | ----------- | ----------- | ------------------------------------------------------------------------ | ------------------------------------------ |
 | **Minimal** | `--minimal` | zsh, tmux                                                                | Servers, remote machines, SSH environments |
 | **Core**    | `--core`    | + nvim, ghostty, AI/CLI tools, session launch scripts                    | Linux desktop, cross-platform development  |
-| **Full**    | `--full`    | + Karabiner, Raycast, music-presence (macOS) / keyd (Linux)              | Primary workstation (default)              |
+| **Full**    | `--full`    | + Ollama, Karabiner, Raycast, music-presence (macOS) / keyd (Linux)      | Primary workstation (default)              |
 
 ### Preset Details
 
@@ -89,6 +89,7 @@ The installer supports three presets to customise what gets installed:
 **Full** (`--full`, default):
 
 - Everything in Core, plus:
+- Ollama (native installer)
 - macOS: Karabiner Elements (keyboard customisation), Raycast, music-presence
 - Linux: keyd (keyboard remapping daemon, Karabiner equivalent)
 - Ideal for: Primary workstations (macOS or Linux)

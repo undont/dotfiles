@@ -34,7 +34,7 @@ trap 'pkill -f "$T/h/" || true; echo "logs are in $T"' EXIT
 # usage: in_env SERVER COMMAND...
 in_env() {
     env -i HOME="$FAKE_HOME" USER="$USER" SHELL=/bin/zsh PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-        XDG_CACHE_HOME="$T/$1/cache" REX_SERVER="unix://$T/$1.sock" "${@:2}"
+        XDG_CACHE_HOME="$T/$1/cache" XDG_STATE_HOME="$T/$1/pins" REX_SERVER="unix://$T/$1.sock" "${@:2}"
 }
 rex_on() { in_env "$1" "$REX" --autostart=false "${@:2}"; }
 api() { rex_on "$1" api call "$2" "$3"; }
@@ -279,6 +279,58 @@ press switch_session
 find_picker
 assert_equals "a view's key does nothing over another picker" "$opened" "$picker"
 close_picker
+
+section "pins"
+
+pins() { jq -c 'with_entries(.value |= .host + ":" + .label)' "$T/here/pins/rex/switcher-pins.json"; }
+over dot-dev
+open_with switch_session
+key 2
+assert_equals "a number pins the selected session" '{"2":"this mac:dot-dev"}' "$(pins)"
+assert_equals "and shows on its row" 2 "$(selected)"
+key 1
+assert_equals "another number moves it" '{"1":"this mac:dot-dev"}' "$(pins)"
+close_picker
+open_with switch_session
+key f1
+assert_equals "the next switcher shows it" 1 "$(selected)"
+# an empty slot, since showing a session needs an app
+in_env here "$REX" --autostart=false "do" -s "$session" -b "$picker" go_to_pinned_session slot=9 >/dev/null
+assert_success "a pin's key closes the switcher" wait_for 2 is_closed
+open_with switch_session
+key 1
+assert_equals "its own number unpins it" 0 "$(pins | jq length)"
+close_picker
+
+open_switcher sessions
+start_hub
+comes_up gamma
+key /
+typed "gamma there"
+key esc
+key 3
+assert_equals "another host's session can be pinned" '{"3":"there:gamma"}' "$(pins)"
+close_picker
+
+# a switcher over a session on "there" saves its pins on "here"
+there=$(session_id there gamma)
+far=$(api there session.new_layer "$(jq -n --arg s "$there" --argjson pins "$(cat "$T/here/pins/rex/switcher-pins.json")" '{
+    session_id: $s, bounds: [0.02, 0.02, 0.96, 0.96], focus: true,
+    layout: {block: {flavor: "com.dotfiles.switcher.switcher", label: "picker", options: {
+        client: "client:none", session: $s, view: "sessions", host: "there", pins: $pins,
+        views: ["sessions"], hosts: ["this mac"]}}}}')" | jq -r '.block_ids[0]')
+in_env here "$REX" "do" --all "$FAKE_HOME/.config/rex/switcher/hosts/hub.lua" "host=this mac" seat=there \
+    session="$there" block="$far" client=client:none >>"$T/hub.log" 2>&1 &
+far_key() { rex_on there block send-key -s "$there" -b "$far" "$1"; }
+sleep 1
+for pressed in / g a m m a esc 4; do
+    far_key "$pressed"
+    sleep 0.25
+done
+far_pinned() { [[ "$(pins)" == '{"4":"there:gamma"}' ]]; }
+assert_success "a switcher there saves a pin here" wait_for 3 far_pinned
+assert_failure "and nothing there" test -e "$T/there/pins/rex/switcher-pins.json"
+rex_on there block close -s "$there" "$far" >/dev/null
 
 section "a session in a project dir"
 

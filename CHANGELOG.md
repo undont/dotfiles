@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.183] - 2026-12-31
+
+### Added
+
+- `1` to `9` in the rex switcher's sessions view pins a session, and `` ` `` with the number goes to it. `rex/switcher/pins/`, `rex/switcher/views/sessions.lua`
+- Comet cursor shader for ghostty. `ghostty/shaders/comet.glsl`
+
+### Changed
+
+- Ollama is only installed by the full preset. `scripts/install/install-packages.sh`
+- `cmd+=` and `cmd+-` in rex change the font size by 2. `rex/init.lua`
+- `nuke-nvim` force-kills stale nvims. `zsh/dotfiles.zsh`
+
+### Fixed
+
+- Nvim's command line no longer errors when an old nvim-treesitter query link is left over. `nvim/lua/features/treesitter-parsers.lua`
+- The installer removes homebrew zls before zig when switching to anyzig. `scripts/install/install-packages.sh`
+
 ## [0.2.182] - 2026-12-30
 
 ### Added
